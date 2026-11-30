@@ -9,7 +9,6 @@ import {
   deleteCategory,
   restoreCategory,
   updateCategory,
-  type FieldKind,
 } from "@/server/inventory/categories";
 import {
   archiveItem,
@@ -60,7 +59,7 @@ function categoryFields(form: FormData) {
     .map((name, index) => ({
       id: ids[index] || undefined,
       name,
-      kind: (kinds[index] === "number" ? "number" : "text") as FieldKind,
+      kind: kinds[index] ?? "",
     }))
     .filter((field) => field.id || field.name.trim());
 }

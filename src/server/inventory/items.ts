@@ -169,7 +169,12 @@ export async function getItem(
         archivedAt: variants.archivedAt,
       })
       .from(variants)
-      .where(eq(variants.itemId, row.id))
+      .where(
+        and(
+          eq(variants.workspaceId, ctx.workspaceId),
+          eq(variants.itemId, row.id),
+        ),
+      )
       .orderBy(asc(variants.createdAt), asc(variants.id)),
   ]);
   return {

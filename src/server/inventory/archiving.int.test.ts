@@ -115,6 +115,21 @@ describe("variants", () => {
     expect(result).toEqual({ ok: false, error: "last-variant" });
   });
 
+  test("an item's last active variant can't be deleted while the others are archived", async ({
+    ctx,
+  }) => {
+    const yarn = await yarnWithTwoColours(ctx);
+    await archiveVariant(ctx, yarn.blueId);
+
+    const result = await deleteVariant(ctx, yarn.redId);
+
+    expect(result).toEqual({ ok: false, error: "last-variant" });
+    expect(await variantNames(ctx, yarn.itemId)).toEqual([
+      { name: "Red", archived: false },
+      { name: "Blue", archived: true },
+    ]);
+  });
+
   test("an item's last active variant can't be archived: the item is archived instead", async ({
     ctx,
   }) => {
@@ -282,6 +297,17 @@ describe("categories", () => {
       name: "Baby wool",
       unit: "skein",
     });
+
+    expect(result).toEqual({ ok: false, error: "category-archived" });
+  });
+
+  test("an archived one takes no new variants for its items", async ({
+    ctx,
+  }) => {
+    const yarn = await yarnWithTwoColours(ctx);
+    await archiveCategory(ctx, yarn.categoryId);
+
+    const result = await addVariant(ctx, { itemId: yarn.itemId, name: "Pink" });
 
     expect(result).toEqual({ ok: false, error: "category-archived" });
   });

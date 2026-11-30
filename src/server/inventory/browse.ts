@@ -195,6 +195,7 @@ export async function fieldValueOptions(
     .innerJoin(items, eq(items.id, variants.itemId))
     .where(
       and(
+        eq(items.workspaceId, ctx.workspaceId),
         eq(items.categoryId, category.id),
         isNull(items.archivedAt),
         isNull(variants.archivedAt),

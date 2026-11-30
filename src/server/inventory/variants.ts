@@ -9,6 +9,9 @@ import { getCategory } from "./categories";
 import { deleteUnlessInHistory } from "./history";
 import { isId, normalizeFieldValues } from "./values";
 
+/** A workspace context whose queries may run inside a transaction. */
+type Scope = { db: Executor; workspaceId: string };
+
 /** One of the workspace's items, with what its variants are checked against. */
 async function findItem(ctx: WorkspaceContext, itemId: string) {
   if (!isId(itemId)) return undefined;
@@ -22,7 +25,11 @@ async function findItem(ctx: WorkspaceContext, itemId: string) {
     .where(and(eq(items.id, itemId), eq(items.workspaceId, ctx.workspaceId)));
   if (!item) return undefined;
   const category = await getCategory(ctx, item.categoryId);
-  return { ...item, fields: category!.fields };
+  return {
+    ...item,
+    fields: category!.fields,
+    categoryArchived: category!.archived,
+  };
 }
 
 /**
@@ -35,7 +42,11 @@ export async function addVariant(
 ): Promise<
   Result<
     { id: string },
-    "item-not-found" | "item-archived" | "name-required" | "invalid-number"
+    | "item-not-found"
+    | "item-archived"
+    | "category-archived"
+    | "name-required"
+    | "invalid-number"
   >
 > {
   const name = input.name.trim();
@@ -43,6 +54,7 @@ export async function addVariant(
   const item = await findItem(ctx, input.itemId);
   if (!item) return err("item-not-found");
   if (item.archivedAt) return err("item-archived");
+  if (item.categoryArchived) return err("category-archived");
   const fieldValues = normalizeFieldValues(item.fields, input.fieldValues);
   if (!fieldValues.ok) return fieldValues;
 
@@ -68,41 +80,58 @@ export async function updateVariant(
 ): Promise<
   Result<undefined, "not-found" | "name-required" | "invalid-number">
 > {
-  const variant = await findVariant(ctx.db, ctx.workspaceId, input.id);
+  const variant = await findVariant(ctx, input.id);
   if (!variant) return err("not-found");
   const item = await findItem(ctx, variant.itemId);
   const fieldValues = normalizeFieldValues(item!.fields, input.fieldValues);
   if (!fieldValues.ok) return fieldValues;
   const name = input.name.trim();
-  if (!name && (await variantCount(ctx.db, variant.itemId)) > 1) {
+  if (!name && (await otherVariantCount(ctx, variant)) > 0) {
     return err("name-required");
   }
 
   await ctx.db
     .update(variants)
     .set({ name, fieldValues: fieldValues.value })
-    .where(eq(variants.id, variant.id));
+    .where(theVariant(ctx, variant.id));
   return ok();
 }
 
-async function findVariant(db: Executor, workspaceId: string, id: string) {
+/** The condition picking one of the workspace's variants. */
+function theVariant(scope: Scope, id: string) {
+  return and(eq(variants.id, id), eq(variants.workspaceId, scope.workspaceId));
+}
+
+async function findVariant(scope: Scope, id: string) {
   if (!isId(id)) return undefined;
-  const [variant] = await db
+  const [variant] = await scope.db
     .select({
       id: variants.id,
       itemId: variants.itemId,
       archivedAt: variants.archivedAt,
     })
     .from(variants)
-    .where(and(eq(variants.id, id), eq(variants.workspaceId, workspaceId)));
+    .where(theVariant(scope, id));
   return variant;
 }
 
-async function variantCount(db: Executor, itemId: string) {
-  const [{ value }] = await db
+/** How many other variants the variant's item has (`active`: not archived). */
+async function otherVariantCount(
+  scope: Scope,
+  variant: { id: string; itemId: string },
+  { active = false } = {},
+) {
+  const [{ value }] = await scope.db
     .select({ value: count() })
     .from(variants)
-    .where(eq(variants.itemId, itemId));
+    .where(
+      and(
+        eq(variants.workspaceId, scope.workspaceId),
+        eq(variants.itemId, variant.itemId),
+        ne(variants.id, variant.id),
+        active ? isNull(variants.archivedAt) : undefined,
+      ),
+    );
   return value;
 }
 
@@ -115,23 +144,16 @@ export async function archiveVariant(
   id: string,
 ): Promise<Result<undefined, "not-found" | "last-variant">> {
   return ctx.db.transaction(async (tx) => {
-    const variant = await lockVariantItem(tx, ctx.workspaceId, id);
+    const scope = { db: tx, workspaceId: ctx.workspaceId };
+    const variant = await lockVariantItem(scope, id);
     if (!variant) return err("not-found");
-    const [{ others }] = await tx
-      .select({ others: count() })
-      .from(variants)
-      .where(
-        and(
-          eq(variants.itemId, variant.itemId),
-          ne(variants.id, variant.id),
-          isNull(variants.archivedAt),
-        ),
-      );
-    if (!others) return err("last-variant");
+    if (!(await otherVariantCount(scope, variant, { active: true }))) {
+      return err("last-variant");
+    }
     await tx
       .update(variants)
       .set({ archivedAt: new Date() })
-      .where(eq(variants.id, variant.id));
+      .where(theVariant(scope, variant.id));
     return ok();
   });
 }
@@ -141,29 +163,33 @@ export async function restoreVariant(
   ctx: WorkspaceContext,
   id: string,
 ): Promise<Result<undefined, "not-found">> {
-  const variant = await findVariant(ctx.db, ctx.workspaceId, id);
+  const variant = await findVariant(ctx, id);
   if (!variant) return err("not-found");
   await ctx.db
     .update(variants)
     .set({ archivedAt: null })
-    .where(eq(variants.id, variant.id));
+    .where(theVariant(ctx, variant.id));
   return ok();
 }
 
 /**
  * Deletes the variant. Refused when history refers to it (archive it
- * instead), and for an item's last variant (delete the item instead).
+ * instead), and for an item's last variant that isn't archived (delete the
+ * item instead).
  */
 export function deleteVariant(ctx: WorkspaceContext, id: string) {
   return deleteUnlessInHistory(() =>
     ctx.db.transaction(
       async (tx): Promise<Result<undefined, "not-found" | "last-variant">> => {
-        const variant = await lockVariantItem(tx, ctx.workspaceId, id);
+        const scope = { db: tx, workspaceId: ctx.workspaceId };
+        const variant = await lockVariantItem(scope, id);
         if (!variant) return err("not-found");
-        if ((await variantCount(tx, variant.itemId)) <= 1) {
+        // An archived variant can go: the item keeps its active ones.
+        const active = !variant.archivedAt;
+        if (!(await otherVariantCount(scope, variant, { active }))) {
           return err("last-variant");
         }
-        await tx.delete(variants).where(eq(variants.id, variant.id));
+        await tx.delete(variants).where(theVariant(scope, variant.id));
         return ok();
       },
     ),
@@ -174,13 +200,18 @@ export function deleteVariant(ctx: WorkspaceContext, id: string) {
  * Finds the variant and locks its item, so checks on the item's variants
  * and the change that depends on them happen one at a time.
  */
-async function lockVariantItem(tx: Executor, workspaceId: string, id: string) {
-  const variant = await findVariant(tx, workspaceId, id);
+async function lockVariantItem(scope: Scope, id: string) {
+  const variant = await findVariant(scope, id);
   if (!variant) return undefined;
-  await tx
+  await scope.db
     .select({ id: items.id })
     .from(items)
-    .where(eq(items.id, variant.itemId))
+    .where(
+      and(
+        eq(items.id, variant.itemId),
+        eq(items.workspaceId, scope.workspaceId),
+      ),
+    )
     .for("update");
   return variant;
 }

@@ -51,6 +51,16 @@ describe("createCategory", () => {
     expect(result).toEqual({ ok: false, error: "field-name-required" });
   });
 
+  test("refuses a field kind other than text or number", async ({ ctx }) => {
+    const result = await createCategory(ctx, {
+      name: "Yarn",
+      fields: [{ name: "Color", kind: "colour-picker" }],
+    });
+
+    expect(result).toEqual({ ok: false, error: "invalid-field-kind" });
+    expect(await listCategories(ctx)).toEqual([]);
+  });
+
   test("refuses two fields with the same name", async ({ ctx }) => {
     const result = await createCategory(ctx, {
       name: "Yarn",

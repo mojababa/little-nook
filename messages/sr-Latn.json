@@ -359,6 +359,7 @@
     "errors": {
       "name-required": "Unesi naziv.",
       "field-name-required": "Svako polje mora imati naziv.",
+      "invalid-field-kind": "Vrsta polja mora biti tekst ili broj.",
       "duplicate-field-name": "Dva polja imaju isti naziv.",
       "invalid-unit": "Izaberi u čemu se stavka meri.",
       "invalid-skein-size": "Grami i metri po klupku moraju biti brojevi veći od 0.",

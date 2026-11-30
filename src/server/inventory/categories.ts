@@ -10,6 +10,10 @@ import { isId } from "./values";
 export type FieldKind = (typeof categoryFields.$inferSelect)["kind"];
 export const fieldKinds: readonly FieldKind[] = ["text", "number"];
 
+function isFieldKind(value: string): value is FieldKind {
+  return (fieldKinds as readonly string[]).includes(value);
+}
+
 export type CategoryField = { id: string; name: string; kind: FieldKind };
 
 export type Category = {
@@ -20,16 +24,26 @@ export type Category = {
   fields: CategoryField[];
 };
 
-type FieldInput = { name: string; kind: FieldKind };
+/** A field as sent in: its kind is checked to be one of `fieldKinds`. */
+type FieldInput = { name: string; kind: string };
 
 type CategoryError =
-  "name-required" | "field-name-required" | "duplicate-field-name";
+  | "name-required"
+  | "field-name-required"
+  | "invalid-field-kind"
+  | "duplicate-field-name";
 
-/** Trims the names and checks them: names are required and fields unique. */
+/**
+ * Trims the names and checks them: names are required, fields unique and of
+ * a known kind.
+ */
 function validateCategory<F extends FieldInput>(input: {
   name: string;
   fields: F[];
-}): Result<{ name: string; fields: F[] }, CategoryError> {
+}): Result<
+  { name: string; fields: (F & { kind: FieldKind })[] },
+  CategoryError
+> {
   const name = input.name.trim();
   if (!name) return err("name-required");
   const fields = input.fields.map((field) => ({
@@ -37,9 +51,12 @@ function validateCategory<F extends FieldInput>(input: {
     name: field.name.trim(),
   }));
   if (fields.some((field) => !field.name)) return err("field-name-required");
+  if (!fields.every((field) => isFieldKind(field.kind))) {
+    return err("invalid-field-kind");
+  }
   const keys = new Set(fields.map((field) => field.name.toLowerCase()));
   if (keys.size !== fields.length) return err("duplicate-field-name");
-  return ok({ name, fields });
+  return ok({ name, fields: fields as (F & { kind: FieldKind })[] });
 }
 
 /** Adds a category whose items record `fields` (in that order). */
@@ -117,7 +134,12 @@ export async function updateCategory(
     if (removedIds.length) {
       await tx
         .delete(categoryFields)
-        .where(inArray(categoryFields.id, removedIds));
+        .where(
+          and(
+            eq(categoryFields.categoryId, category.id),
+            inArray(categoryFields.id, removedIds),
+          ),
+        );
       const removedKeys = sql`array[${sql.join(
         removedIds.map((id) => sql`${id}`),
         sql`, `,
@@ -126,12 +148,20 @@ export async function updateCategory(
         .update(variants)
         .set({ fieldValues: sql`${variants.fieldValues} - ${removedKeys}` })
         .where(
-          inArray(
-            variants.itemId,
-            tx
-              .select({ id: items.id })
-              .from(items)
-              .where(eq(items.categoryId, category.id)),
+          and(
+            eq(variants.workspaceId, ctx.workspaceId),
+            inArray(
+              variants.itemId,
+              tx
+                .select({ id: items.id })
+                .from(items)
+                .where(
+                  and(
+                    eq(items.workspaceId, ctx.workspaceId),
+                    eq(items.categoryId, category.id),
+                  ),
+                ),
+            ),
           ),
         );
     }
@@ -140,7 +170,12 @@ export async function updateCategory(
         await tx
           .update(categoryFields)
           .set({ name: field.name, position })
-          .where(eq(categoryFields.id, field.id));
+          .where(
+            and(
+              eq(categoryFields.categoryId, category.id),
+              eq(categoryFields.id, field.id),
+            ),
+          );
       } else {
         await tx.insert(categoryFields).values({
           categoryId: category.id,
@@ -216,7 +251,7 @@ export async function listCategories(
   }));
 }
 
-/** The fields of the given categories (already scoped to the workspace). */
+/** The fields of the given categories of the workspace, in display order. */
 async function fieldsOf(
   ctx: WorkspaceContext,
   categoryIds: string[],
@@ -231,7 +266,13 @@ async function fieldsOf(
       kind: categoryFields.kind,
     })
     .from(categoryFields)
-    .where(inArray(categoryFields.categoryId, categoryIds))
+    .innerJoin(categories, eq(categories.id, categoryFields.categoryId))
+    .where(
+      and(
+        eq(categories.workspaceId, ctx.workspaceId),
+        inArray(categoryFields.categoryId, categoryIds),
+      ),
+    )
     .orderBy(asc(categoryFields.position));
   for (const { categoryId, ...field } of rows) {
     byCategory.set(categoryId, [...(byCategory.get(categoryId) ?? []), field]);

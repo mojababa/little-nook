@@ -359,6 +359,7 @@
     "errors": {
       "name-required": "Enter a name.",
       "field-name-required": "Every field needs a name.",
+      "invalid-field-kind": "A field's type must be text or number.",
       "duplicate-field-name": "Two fields have the same name.",
       "invalid-unit": "Choose what the item is counted in.",
       "invalid-skein-size": "Grams and meters per skein must be numbers above 0.",
