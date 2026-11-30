@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { getDb } from "@/db";
-import { defaultLocale, isLocale } from "@/i18n/config";
+import { toLocale } from "@/i18n/config";
 import {
   workspaceContextForUser,
   type MemberContext,
@@ -33,7 +33,7 @@ export async function currentUser() {
     name,
     email,
     /** The interface language saved on their account. */
-    locale: isLocale(locale) ? locale : defaultLocale,
+    locale: toLocale(locale),
   };
 }
 

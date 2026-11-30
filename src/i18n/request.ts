@@ -1,7 +1,7 @@
 import { getRequestConfig } from "next-intl/server";
 import { locale as localeParam } from "next/root-params";
 
-import { defaultLocale, isLocale } from "./config";
+import { toLocale } from "./config";
 import { messages } from "./messages";
 
 // URLs carry no locale: the proxy (src/proxy.ts) rewrites every page request
@@ -10,7 +10,6 @@ import { messages } from "./messages";
 // Server actions and route handlers can't read root params: they pass the
 // locale explicitly (e.g. the user's saved one).
 export default getRequestConfig(async ({ locale: requested }) => {
-  const param = requested ?? (await localeParam());
-  const locale = isLocale(param) ? param : defaultLocale;
+  const locale = toLocale(requested ?? (await localeParam()));
   return { locale, messages: messages[locale] };
 });

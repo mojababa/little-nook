@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
+import { localeCookie } from "@/i18n/config";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { workspaceContextForUser } from "@/server/accounts/workspace-context";
 import { getUserLocale, setUserLocale } from "@/server/accounts/preferences";
@@ -22,7 +23,7 @@ describe("signing up", () => {
   test("saves the language the visitor was browsing in, and speaks it in the email and workspace name", async () => {
     const { auth, outbox } = createTestAuth();
     const browser = createBrowser(auth);
-    browser.setCookie("NEXT_LOCALE", "sr-Latn");
+    browser.setCookie(localeCookie.name, "sr-Latn");
     const email = uniqueEmail();
 
     const response = await browser.post("/api/auth/sign-up/email", {
@@ -58,7 +59,7 @@ describe("signing up", () => {
     try {
       const { auth } = createTestAuth();
       const browser = createBrowser(auth);
-      browser.setCookie("NEXT_LOCALE", "sr-Latn");
+      browser.setCookie(localeCookie.name, "sr-Latn");
 
       await browser.continueWithGoogle(googleProfile());
 
@@ -85,14 +86,14 @@ describe("logging in", () => {
       email,
       password,
     });
-    await setUserLocale(testDb(), user.id, "sr-Latn");
+    await setUserLocale(testDb(), { userId: user.id, locale: "sr-Latn" });
 
     // A device that has been showing English.
     const browser = createBrowser(testAuth.auth);
-    browser.setCookie("NEXT_LOCALE", "en");
+    browser.setCookie(localeCookie.name, "en");
     await browser.logIn(email, password);
 
-    expect(browser.cookie("NEXT_LOCALE")).toBe("sr-Latn");
+    expect(browser.cookie(localeCookie.name)).toBe("sr-Latn");
     // Logging in doesn't overwrite the account's language with the device's.
     expect(await getUserLocale(testDb(), user.id)).toBe("sr-Latn");
   });
@@ -103,12 +104,12 @@ describe("logging in", () => {
     const first = createBrowser(auth);
     await first.continueWithGoogle(profile);
     const user = await first.currentUser();
-    await setUserLocale(testDb(), user!.id, "sr-Latn");
+    await setUserLocale(testDb(), { userId: user!.id, locale: "sr-Latn" });
 
     const second = createBrowser(auth);
     await second.continueWithGoogle(profile);
 
-    expect(second.cookie("NEXT_LOCALE")).toBe("sr-Latn");
+    expect(second.cookie(localeCookie.name)).toBe("sr-Latn");
   });
 });
 
@@ -116,7 +117,7 @@ test("password reset emails are in the account's language", async () => {
   const testAuth = createTestAuth();
   const email = uniqueEmail();
   const user = await signUpVerified(testAuth, { name: "Ana", email, password });
-  await setUserLocale(testDb(), user.id, "sr-Latn");
+  await setUserLocale(testDb(), { userId: user.id, locale: "sr-Latn" });
 
   await testAuth.auth.api.requestPasswordReset({
     body: { email, redirectTo: "/reset-password" },

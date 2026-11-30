@@ -1,3 +1,9 @@
+/**
+ * When the Privacy Policy and Terms of Service last changed. Noon UTC, so the
+ * date reads the same in every time zone.
+ */
+export const legalDocumentsUpdatedAt = new Date("2026-11-24T12:00:00Z");
+
 type LegalDocumentProps = {
   title: string;
   lastUpdated: string;

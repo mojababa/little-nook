@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { currencyName } from "@/lib/currencies";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { requireUser, requireWorkspaceContext } from "@/server/session";
 
@@ -42,10 +43,7 @@ async function Welcome() {
       <p className="text-muted-foreground">
         {t("workspace", {
           workspace: workspace.name,
-          currency:
-            new Intl.DisplayNames([locale], { type: "currency" }).of(
-              workspace.currency,
-            ) ?? workspace.currency,
+          currency: currencyName(workspace.currency, locale),
           example: format.number(1234.5, {
             style: "currency",
             currency: workspace.currency,

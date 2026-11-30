@@ -49,6 +49,11 @@ export const currencies = [
 
 export type Currency = (typeof currencies)[number];
 
+/** The currency's name in `locale`, e.g. "Serbian Dinar" or "srpski dinar". */
+export function currencyName(code: Currency, locale: string): string {
+  return new Intl.DisplayNames([locale], { type: "currency" }).of(code) ?? code;
+}
+
 export function isCurrency(value: unknown): value is Currency {
   return (currencies as readonly unknown[]).includes(value);
 }

@@ -207,7 +207,7 @@
     "home": {
       "title": "Početna",
       "greeting": "Zdravo, {name}!",
-      "workspace": "Nalaziš se u radnom prostoru {workspace}. Iznosi su u valuti {currency}, na primer {example}."
+      "workspace": "Nalaziš se u radnom prostoru {workspace}. Valuta je {currency}, na primer {example}."
     },
     "inventory": {
       "title": "Zalihe"

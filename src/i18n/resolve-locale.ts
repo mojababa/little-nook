@@ -1,10 +1,9 @@
-import { defaultLocale, isLocale, type Locale } from "./config";
-
-/** Which interface language a browser language (primary subtag) gets. */
-const byLanguage: Record<string, Locale> = {
-  en: "en",
-  sr: "sr-Latn",
-};
+import {
+  defaultLocale,
+  isLocale,
+  localeForLanguage,
+  type Locale,
+} from "./config";
 
 /**
  * The language to show a visitor: the one saved in the locale cookie, else
@@ -19,7 +18,7 @@ export function resolveLocale({
 }): Locale {
   if (isLocale(cookie)) return cookie;
   for (const language of preferredLanguages(acceptLanguage ?? "")) {
-    const locale = byLanguage[language];
+    const locale = localeForLanguage[language];
     if (locale) return locale;
   }
   return defaultLocale;

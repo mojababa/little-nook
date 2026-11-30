@@ -8,8 +8,8 @@ import type { Db } from "@/db/client";
 import * as schema from "@/db/schema";
 import {
   defaultLocale,
-  isLocale,
   localeCookie,
+  toLocale,
   type Locale,
 } from "@/i18n/config";
 import { messages } from "@/i18n/messages";
@@ -35,10 +35,9 @@ export type AuthDeps = {
 
 const emailSignUpPath = "/sign-up/email";
 
-/** The language saved on a user Better Auth hands over. */
-function localeOf(user: object): Locale {
-  const { locale } = user as { locale?: unknown };
-  return isLocale(locale) ? locale : defaultLocale;
+/** The language saved on the account (Better Auth's additional field). */
+function accountLocale(user: object): Locale {
+  return toLocale((user as { locale?: unknown }).locale);
 }
 
 function translator<N extends "Emails" | "Workspace">(
@@ -94,7 +93,7 @@ export function createAuth({
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
       async sendResetPassword({ user, url }) {
-        const t = translator(localeOf(user), "Emails");
+        const t = translator(accountLocale(user), "Emails");
         await mailer.send({
           to: user.email,
           subject: t("resetPassword.subject"),
@@ -108,7 +107,7 @@ export function createAuth({
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       async sendVerificationEmail({ user, url }) {
-        const t = translator(localeOf(user), "Emails");
+        const t = translator(accountLocale(user), "Emails");
         await mailer.send({
           to: user.email,
           subject: t("verifyEmail.subject"),
@@ -150,7 +149,7 @@ export function createAuth({
         if (!newSession) return;
         ctx.setCookie(
           localeCookie.name,
-          localeOf(newSession.user),
+          accountLocale(newSession.user),
           localeCookie.options,
         );
       }),
@@ -180,9 +179,12 @@ export function createAuth({
             try {
               await createPersonalWorkspace(db, {
                 ownerId: user.id,
-                name: translator(localeOf(user), "Workspace")("personalName", {
-                  name: user.name,
-                }),
+                name: translator(accountLocale(user), "Workspace")(
+                  "personalName",
+                  {
+                    name: user.name,
+                  },
+                ),
                 currency: ctx!.body.currency,
               });
             } catch (error) {

@@ -19,7 +19,7 @@ async function setLocaleCookie(locale: Locale) {
 export async function changeLocale(locale: string): Promise<void> {
   if (!isLocale(locale)) return;
   const user = await currentUser();
-  if (user) await setUserLocale(getDb(), user.id, locale);
+  if (user) await setUserLocale(getDb(), { userId: user.id, locale });
   await setLocaleCookie(locale);
 }
 

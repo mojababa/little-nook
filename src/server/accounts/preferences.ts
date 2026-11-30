@@ -17,9 +17,9 @@ export async function getUserLocale(db: Db, userId: string): Promise<Locale> {
 /** Saves the user's interface language, for every device they log in on. */
 export async function setUserLocale(
   db: Db,
-  userId: string,
-  locale: string,
+  input: { userId: string; locale: string },
 ): Promise<Result<undefined, "unsupported-locale">> {
+  const { userId, locale } = input;
   if (!isLocale(locale)) return err("unsupported-locale");
   await db
     .update(users)

@@ -12,8 +12,19 @@ export const localeNames: Record<Locale, string> = {
   "sr-Latn": "Srpski",
 };
 
+/** Which locale a browser language (its primary subtag) gets. */
+export const localeForLanguage: Record<string, Locale> = {
+  en: "en",
+  sr: "sr-Latn",
+};
+
 export function isLocale(value: unknown): value is Locale {
   return (locales as readonly unknown[]).includes(value);
+}
+
+/** `value` when it is a supported locale, else the default one. */
+export function toLocale(value: unknown): Locale {
+  return isLocale(value) ? value : defaultLocale;
 }
 
 /**
