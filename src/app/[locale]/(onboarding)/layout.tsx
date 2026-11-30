@@ -1,6 +1,8 @@
 import { useTranslations } from "next-intl";
+import { Suspense } from "react";
 
 import { LogOutButton } from "@/components/app/log-out-button";
+import { AccountLocaleSync } from "@/components/i18n/account-locale-sync";
 
 // Steps a logged-in user goes through before the app: no app navigation yet,
 // but a way out.
@@ -19,6 +21,9 @@ export default function OnboardingLayout({
         <LogOutButton />
       </header>
       {children}
+      <Suspense>
+        <AccountLocaleSync />
+      </Suspense>
     </>
   );
 }

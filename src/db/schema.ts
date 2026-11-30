@@ -9,6 +9,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { Locale } from "@/i18n/config";
 import type { Currency } from "@/lib/currencies";
 
 const timestamps = {
@@ -27,6 +28,8 @@ export const users = pgTable("users", {
   email: text().notNull().unique(),
   emailVerified: boolean().notNull().default(false),
   image: text(),
+  /** The interface language, applied on every device the user logs in on. */
+  locale: text().$type<Locale>().notNull().default("en"),
   ...timestamps,
 });
 

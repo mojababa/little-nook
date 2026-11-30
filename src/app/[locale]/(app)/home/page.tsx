@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { getWorkspace } from "@/server/accounts/workspaces";
@@ -26,7 +26,11 @@ export default async function HomePage() {
 }
 
 async function Welcome() {
-  const t = await getTranslations("AppPages.home");
+  const [t, format, locale] = await Promise.all([
+    getTranslations("AppPages.home"),
+    getFormatter(),
+    getLocale(),
+  ]);
   const [user, ctx] = await Promise.all([
     requireUser(),
     requireWorkspaceContext(),
@@ -38,7 +42,14 @@ async function Welcome() {
       <p className="text-muted-foreground">
         {t("workspace", {
           workspace: workspace.name,
-          currency: workspace.currency,
+          currency:
+            new Intl.DisplayNames([locale], { type: "currency" }).of(
+              workspace.currency,
+            ) ?? workspace.currency,
+          example: format.number(1234.5, {
+            style: "currency",
+            currency: workspace.currency,
+          }),
         })}
       </p>
     </>

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { SessionGate } from "@/components/app/session-gate";
 import { SignInMethods } from "@/components/app/sign-in-methods";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { GoogleErrorNotice } from "@/components/auth/google-sign-in";
 import { isGoogleSignInEnabled } from "@/server/auth";
 import { requireSignInMethods } from "@/server/session";
@@ -23,6 +24,24 @@ export default function SettingsPage() {
         {/* Linking Google comes back here with ?error= when it fails. */}
         <GoogleErrorNotice />
       </Suspense>
+      <section className="flex flex-col gap-3">
+        <h2
+          id="settings-language"
+          className="text-lg font-semibold tracking-tight"
+        >
+          {t("language.title")}
+        </h2>
+        <LanguageSwitcher
+          className="w-full max-w-xs [&_select]:h-10"
+          aria-describedby="settings-language-hint"
+        />
+        <p
+          id="settings-language-hint"
+          className="text-sm text-muted-foreground"
+        >
+          {t("language.hint")}
+        </p>
+      </section>
       <Suspense>
         <SessionGate>
           <SignInMethodsSection />

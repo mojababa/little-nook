@@ -1,38 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
+import { logIn, logOut, signUp, verifyEmail } from "./support/account";
 import { linkFromEmail, newEmailAddress } from "./support/mailbox";
-
-const password = "chunky-yarn-2026";
-
-async function signUp(page: Page, email: string) {
-  await page.goto("/signup");
-  await page.getByLabel("Your name").fill("Ana");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByLabel("Currency").selectOption("RSD");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Check your email" }),
-  ).toBeVisible();
-}
-
-async function verifyEmail(page: Page, email: string) {
-  await page.goto(await linkFromEmail(email, "Confirm your email"));
-  await expect(page).toHaveURL("/home");
-}
-
-async function logIn(page: Page, email: string, withPassword = password) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(withPassword);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page).toHaveURL("/home");
-}
-
-async function logOut(page: Page) {
-  await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page).toHaveURL("/login");
-}
 
 test("visitor signs up, verifies their email, then logs out and back in", async ({
   page,
@@ -47,7 +16,9 @@ test("visitor signs up, verifies their email, then logs out and back in", async 
   await verifyEmail(page, email);
   await expect(page.getByText("Hi, Ana!")).toBeVisible();
   await expect(
-    page.getByText("You're in Ana's nook. Amounts are in RSD."),
+    page.getByText(
+      "You're in Ana's nook. Amounts are shown in Serbian Dinar, like RSD 1,234.50.",
+    ),
   ).toBeVisible();
 
   const nav = page.getByRole("navigation", { name: "Main" });

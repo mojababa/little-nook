@@ -1,17 +1,22 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { eq } from "drizzle-orm";
 import { createTranslator } from "next-intl";
 
 import type { Db } from "@/db/client";
 import * as schema from "@/db/schema";
-import { defaultLocale } from "@/i18n/config";
+import {
+  defaultLocale,
+  isLocale,
+  localeCookie,
+  type Locale,
+} from "@/i18n/config";
+import { messages } from "@/i18n/messages";
+import { resolveLocale } from "@/i18n/resolve-locale";
 import { isCurrency } from "@/lib/currencies";
 import { createPersonalWorkspace } from "@/server/accounts/workspace-context";
 import type { Mailer } from "@/server/email/mailer";
-
-import messages from "../../../messages/en.json";
 
 export type AuthDeps = {
   db: Db;
@@ -30,12 +35,29 @@ export type AuthDeps = {
 
 const emailSignUpPath = "/sign-up/email";
 
+/** The language saved on a user Better Auth hands over. */
+function localeOf(user: object): Locale {
+  const { locale } = user as { locale?: unknown };
+  return isLocale(locale) ? locale : defaultLocale;
+}
+
+function translator<N extends "Emails" | "Workspace">(
+  locale: Locale,
+  namespace: N,
+) {
+  return createTranslator({ locale, messages: messages[locale], namespace });
+}
+
 /**
  * Better Auth configured for Little Nook: email + password with required email
  * verification and password reset by email, and "Continue with Google" when a
  * Google client is configured. Signing up with email also creates the user's
  * personal workspace in the currency they chose (`currency` in the sign-up
  * body); Google sign-ups choose it on first login (/welcome).
+ *
+ * New users get the language they were browsing in (the locale cookie, else
+ * their browser's), and emails speak the user's language. Logging in sets the
+ * device's locale cookie to the language saved on the account.
  *
  * The app's instance comes from `getAuth()` (`@/server/auth`); tests build one
  * on the test database.
@@ -48,19 +70,6 @@ export function createAuth({
   disableRateLimit,
   google,
 }: AuthDeps) {
-  // Emails and the workspace name are in the default locale until users have
-  // a language preference.
-  const t = createTranslator({
-    locale: defaultLocale,
-    messages,
-    namespace: "Emails",
-  });
-  const tWorkspace = createTranslator({
-    locale: defaultLocale,
-    messages,
-    namespace: "Workspace",
-  });
-
   return betterAuth({
     appName: "Little Nook",
     baseURL,
@@ -69,11 +78,23 @@ export function createAuth({
     advanced: { database: { generateId: "uuid" } },
     telemetry: { enabled: false },
     ...(disableRateLimit && { rateLimit: { enabled: false } }),
+    user: {
+      additionalFields: {
+        // Set on sign-up (see databaseHooks), then changed from settings.
+        locale: {
+          type: "string",
+          required: false,
+          defaultValue: defaultLocale,
+          input: false,
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
       revokeSessionsOnPasswordReset: true,
       async sendResetPassword({ user, url }) {
+        const t = translator(localeOf(user), "Emails");
         await mailer.send({
           to: user.email,
           subject: t("resetPassword.subject"),
@@ -87,6 +108,7 @@ export function createAuth({
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       async sendVerificationEmail({ user, url }) {
+        const t = translator(localeOf(user), "Emails");
         await mailer.send({
           to: user.email,
           subject: t("verifyEmail.subject"),
@@ -122,17 +144,35 @@ export function createAuth({
         },
       },
     }),
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        const { newSession } = ctx.context;
+        if (!newSession) return;
+        ctx.setCookie(
+          localeCookie.name,
+          localeOf(newSession.user),
+          localeCookie.options,
+        );
+      }),
+    },
     databaseHooks: {
       user: {
         create: {
-          async before(_user, ctx) {
-            if (ctx?.path !== emailSignUpPath) return;
-            if (!isCurrency(ctx.body?.currency)) {
+          async before(user, ctx) {
+            if (
+              ctx?.path === emailSignUpPath &&
+              !isCurrency(ctx.body?.currency)
+            ) {
               throw APIError.from("BAD_REQUEST", {
                 code: "INVALID_CURRENCY",
                 message: "Choose a supported currency",
               });
             }
+            const locale = resolveLocale({
+              cookie: ctx?.getCookie(localeCookie.name),
+              acceptLanguage: ctx?.headers?.get("accept-language"),
+            });
+            return { data: { ...user, locale } };
           },
           async after(user, ctx) {
             // Google sign-ups choose their currency on first login (/welcome).
@@ -140,7 +180,9 @@ export function createAuth({
             try {
               await createPersonalWorkspace(db, {
                 ownerId: user.id,
-                name: tWorkspace("personalName", { name: user.name }),
+                name: translator(localeOf(user), "Workspace")("personalName", {
+                  name: user.name,
+                }),
                 currency: ctx!.body.currency,
               });
             } catch (error) {

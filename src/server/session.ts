@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { getDb } from "@/db";
+import { defaultLocale, isLocale } from "@/i18n/config";
 import {
   workspaceContextForUser,
   type MemberContext,
@@ -21,16 +22,26 @@ const getSession = cache(async () => {
   return getAuth().api.getSession({ headers: requestHeaders });
 });
 
-/** The logged-in user. Redirects to /login when there is none. */
-export async function requireUser() {
+/** The logged-in user, or null when no one is logged in. */
+export async function currentUser() {
   const session = await getSession();
   // Sessions are only created for verified users; the check is belt and braces.
-  if (!session?.user.emailVerified) redirect("/login");
+  if (!session?.user.emailVerified) return null;
+  const { id, name, email, locale } = session.user;
   return {
-    id: session.user.id,
-    name: session.user.name,
-    email: session.user.email,
+    id,
+    name,
+    email,
+    /** The interface language saved on their account. */
+    locale: isLocale(locale) ? locale : defaultLocale,
   };
+}
+
+/** The logged-in user. Redirects to /login when there is none. */
+export async function requireUser() {
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  return user;
 }
 
 /**

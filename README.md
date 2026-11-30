@@ -99,7 +99,7 @@ export async function renameWorkspace(
 - Signing up with email creates the user's personal workspace in the currency they picked, with them as `owner` (`workspace_members`). Signing up with Google creates the user without one: `requireWorkspaceContext()` (and so every app page) sends them to `/welcome` to choose the currency, which calls `setUpPersonalWorkspace()`.
 - Account linking: continuing with Google links to an existing account with the same email only when Google and the account have both verified it; otherwise it fails with `account_not_linked` and creates nothing. Logged-in users link and unlink Google in settings (the Google address may differ); the only remaining way to log in can't be unlinked. The rules are tested in `src/server/auth/google.int.test.ts`. Every user has exactly one workspace for now; `workspaceContextForUser()` resolves it. It and `createPersonalWorkspace()` take a `db` rather than a context, because they run before there is one.
 - `src/proxy.ts` redirects app routes to `/login` when there is no session cookie, but that is only an optimisation. **Every page, server action and route handler that reads or changes data calls `requireUser()` or `requireWorkspaceContext()` itself**, because layouts don't re-render on client-side navigation. Under Cache Components, those calls read the request, so the components making them sit inside `<Suspense>`.
-- The app's sections are listed in `src/lib/app-sections.ts`; a new section also needs its path in the proxy matcher.
+- The app's sections are listed in `src/lib/app-sections.ts`; the proxy treats their paths as logged-in only.
 
 ### Tests
 
@@ -109,7 +109,11 @@ export async function renameWorkspace(
 
 ### i18n
 
-All UI text comes from the message catalogues in `messages/` (English: `messages/en.json`) via next-intl: `useTranslations` / `getTranslations`. Message keys are type-checked against the English catalogue. There is no locale routing; the locale will come from the user's saved preference (see `src/i18n/request.ts`).
+The interface is in English (`en`) and Serbian in Latin script (`sr-Latn`), listed in `src/i18n/config.ts`. All UI text comes from the message catalogues in `messages/` via next-intl: `useTranslations` / `getTranslations`. Message keys are type-checked against the English catalogue, and a unit test (`src/i18n/messages.test.ts`) fails CI when a key exists in one catalogue but not another, so **add every new key to every catalogue**. Format dates, numbers and money with next-intl's formatter (`useFormatter` / `getFormatter`, or ICU arguments such as `{date, date, long}`), never by hand.
+
+- URLs carry no locale. `src/proxy.ts` rewrites every page request to the hidden `[locale]` root segment (`src/app/[locale]/`), choosing the language from the `NEXT_LOCALE` cookie, else the browser's Accept-Language, else English. Pages read it as a root param (`src/i18n/request.ts`), so each locale prerenders statically. Server actions can't read root params: pass the locale to `getTranslations({ locale, namespace })` (e.g. `requireUser().locale`).
+- The language is saved on the user (`users.locale`). New users get the one they were browsing in; logging in sets the device's cookie from the account; `AccountLocaleSync` in the app layouts catches devices that stayed logged in while it changed elsewhere. Emails and the personal workspace name use the account's language.
+- Users switch language with `LanguageSwitcher` (in settings and the public footer). The language is the root segment, so switching reloads the page.
 
 ### PWA
 
