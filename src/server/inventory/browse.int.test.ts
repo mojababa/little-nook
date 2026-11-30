@@ -1,0 +1,216 @@
+import { describe, expect } from "vitest";
+
+import { createWorkspace, test } from "@tests/integration/fixtures";
+import type { WorkspaceContext } from "@/server/context";
+
+import { archiveCategory, createCategory, getCategory } from "./categories";
+import { browseInventory, fieldValueOptions } from "./browse";
+import { archiveItem, createItem } from "./items";
+import { addVariant, archiveVariant, updateVariant } from "./variants";
+
+/**
+ * Yarn (Color): Cotton Gold in Red and Blue, Baby Wool in Red.
+ * Hooks (Size): a 3.5 mm hook without variations.
+ */
+async function stash(ctx: WorkspaceContext) {
+  const yarnCategory = await createCategory(ctx, {
+    name: "Yarn",
+    fields: [{ name: "Color", kind: "text" }],
+  });
+  const hookCategory = await createCategory(ctx, {
+    name: "Hooks",
+    fields: [{ name: "Size (mm)", kind: "number" }],
+  });
+  if (!yarnCategory.ok || !hookCategory.ok) throw new Error("categories");
+  const [color] = (await getCategory(ctx, yarnCategory.value.id))!.fields;
+  const [size] = (await getCategory(ctx, hookCategory.value.id))!.fields;
+
+  const cotton = await createItem(ctx, {
+    categoryId: yarnCategory.value.id,
+    name: "Cotton Gold",
+    unit: "skein",
+    fieldValues: { [color.id]: "Red" },
+  });
+  if (!cotton.ok) throw new Error(cotton.error);
+  await updateVariant(ctx, {
+    id: cotton.value.variantId,
+    name: "Cherry",
+    fieldValues: { [color.id]: "Red" },
+  });
+  const blue = await addVariant(ctx, {
+    itemId: cotton.value.id,
+    name: "Navy",
+    fieldValues: { [color.id]: "Blue" },
+  });
+  const wool = await createItem(ctx, {
+    categoryId: yarnCategory.value.id,
+    name: "Baby Wool",
+    unit: "gram",
+    fieldValues: { [color.id]: "Red" },
+  });
+  const hook = await createItem(ctx, {
+    categoryId: hookCategory.value.id,
+    name: "Ergonomic hook",
+    unit: "piece",
+    fieldValues: { [size.id]: "3.5" },
+  });
+  if (!blue.ok || !wool.ok || !hook.ok) throw new Error("items");
+  return {
+    yarnId: yarnCategory.value.id,
+    hooksId: hookCategory.value.id,
+    color,
+    size,
+    cottonId: cotton.value.id,
+    cherryId: cotton.value.variantId,
+    navyId: blue.value.id,
+    woolId: wool.value.id,
+    hookId: hook.value.id,
+  };
+}
+
+/** What a browse shows, as "Item: variant, variant" lines. */
+async function shown(
+  ctx: WorkspaceContext,
+  filter: Parameters<typeof browseInventory>[1] = {},
+) {
+  const items = await browseInventory(ctx, filter);
+  return items.map(
+    (item) =>
+      `${item.name}: ${item.variants.map((variant) => variant.name || "—").join(", ")}`,
+  );
+}
+
+describe("browseInventory", () => {
+  test("lists the workspace's items by name, with their category and variants", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+    await stash(await createWorkspace());
+
+    const items = await browseInventory(ctx);
+
+    expect(items.map(({ name }) => name)).toEqual([
+      "Baby Wool",
+      "Cotton Gold",
+      "Ergonomic hook",
+    ]);
+    expect(items[1]).toEqual({
+      id: ids.cottonId,
+      name: "Cotton Gold",
+      unit: "skein",
+      archived: false,
+      category: { id: ids.yarnId, name: "Yarn", archived: false },
+      variants: [
+        {
+          id: ids.cherryId,
+          name: "Cherry",
+          fieldValues: { [ids.color.id]: "Red" },
+          archived: false,
+          onHand: 0,
+        },
+        {
+          id: ids.navyId,
+          name: "Navy",
+          fieldValues: { [ids.color.id]: "Blue" },
+          archived: false,
+          onHand: 0,
+        },
+      ],
+    });
+  });
+
+  test("searches item names, case-insensitively and by part", async ({
+    ctx,
+  }) => {
+    await stash(ctx);
+
+    expect(await shown(ctx, { search: "  gold " })).toEqual([
+      "Cotton Gold: Cherry, Navy",
+    ]);
+  });
+
+  test("searches variant names, showing just the matching variants", async ({
+    ctx,
+  }) => {
+    await stash(ctx);
+
+    expect(await shown(ctx, { search: "navy" })).toEqual(["Cotton Gold: Navy"]);
+  });
+
+  test("takes search text literally", async ({ ctx }) => {
+    await stash(ctx);
+
+    expect(await shown(ctx, { search: "%" })).toEqual([]);
+  });
+
+  test("filters by category", async ({ ctx }) => {
+    const ids = await stash(ctx);
+
+    expect(await shown(ctx, { categoryId: ids.hooksId })).toEqual([
+      "Ergonomic hook: —",
+    ]);
+  });
+
+  test("filters by field values, ignoring case, showing just the matching variants", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+
+    expect(
+      await shown(ctx, {
+        categoryId: ids.yarnId,
+        fieldValues: { [ids.color.id]: "RED" },
+      }),
+    ).toEqual(["Baby Wool: —", "Cotton Gold: Cherry"]);
+  });
+
+  test("filters by number field values", async ({ ctx }) => {
+    const ids = await stash(ctx);
+
+    expect(await shown(ctx, { fieldValues: { [ids.size.id]: "3,5" } })).toEqual(
+      ["Ergonomic hook: —"],
+    );
+    expect(await shown(ctx, { fieldValues: { [ids.size.id]: "4" } })).toEqual(
+      [],
+    );
+  });
+
+  test("ignores blank field filters", async ({ ctx }) => {
+    const ids = await stash(ctx);
+
+    expect(
+      await shown(ctx, {
+        categoryId: ids.hooksId,
+        fieldValues: { [ids.size.id]: " " },
+      }),
+    ).toEqual(["Ergonomic hook: —"]);
+  });
+
+  test("hides archived variants, items and categories, and shows only them when asked", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+    await archiveVariant(ctx, ids.navyId);
+    await archiveItem(ctx, ids.woolId);
+    await archiveCategory(ctx, ids.hooksId);
+
+    expect(await shown(ctx)).toEqual(["Cotton Gold: Cherry"]);
+    expect(await shown(ctx, { archived: true })).toEqual([
+      "Baby Wool: —",
+      "Cotton Gold: Navy",
+      "Ergonomic hook: —",
+    ]);
+  });
+});
+
+describe("fieldValueOptions", () => {
+  test("lists each field's values in use in the category, once each, in order", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+
+    expect(await fieldValueOptions(ctx, ids.yarnId)).toEqual({
+      [ids.color.id]: ["Blue", "Red"],
+    });
+  });
+});

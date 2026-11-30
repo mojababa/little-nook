@@ -1,9 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 
-import type { Db } from "@/db/client";
+import type { Db, Tx } from "@/db/client";
 import { users, workspaceMembers, workspaces } from "@/db/schema";
+import type { Locale } from "@/i18n/config";
 import { isCurrency, type Currency } from "@/lib/currencies";
 import type { WorkspaceContext } from "@/server/context";
+import { seedStarterCategories } from "@/server/inventory/starter-categories";
 import { err, ok, type Result } from "@/server/result";
 
 export type WorkspaceRole = (typeof workspaceMembers.$inferSelect)["role"];
@@ -35,12 +37,13 @@ export async function workspaceContextForUser(
 
 /**
  * The first-login step for users who signed up without choosing a currency
- * (Google sign-ups): creates their personal workspace. Refused when they
+ * (Google sign-ups): creates their personal workspace, with the starter
+ * categories named in their language (`locale`). Refused when they
  * already have one, so a form sent twice doesn't create a second.
  */
 export async function setUpPersonalWorkspace(
   db: Db,
-  input: { ownerId: string; name: string; currency: string },
+  input: { ownerId: string; name: string; currency: string; locale: Locale },
 ): Promise<Result<MemberContext, "invalid-currency" | "already-set-up">> {
   const { currency } = input;
   if (!isCurrency(currency)) return err("invalid-currency");
@@ -67,10 +70,18 @@ export async function setUpPersonalWorkspace(
   });
 }
 
-/** Creates a workspace with `ownerId` as its owner. */
+/**
+ * Creates a workspace with `ownerId` as its owner, with the starter
+ * categories named in their language (`locale`).
+ */
 export async function createPersonalWorkspace(
   db: Db,
-  input: { ownerId: string; name: string; currency: Currency },
+  input: {
+    ownerId: string;
+    name: string;
+    currency: Currency;
+    locale: Locale;
+  },
 ): Promise<MemberContext> {
   const workspaceId = await db.transaction((tx) =>
     insertPersonalWorkspace(tx, input),
@@ -78,11 +89,14 @@ export async function createPersonalWorkspace(
   return { db, workspaceId, role: "owner" };
 }
 
-type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
-
 async function insertPersonalWorkspace(
-  tx: Transaction,
-  input: { ownerId: string; name: string; currency: Currency },
+  tx: Tx,
+  input: {
+    ownerId: string;
+    name: string;
+    currency: Currency;
+    locale: Locale;
+  },
 ): Promise<string> {
   const [workspace] = await tx
     .insert(workspaces)
@@ -92,6 +106,10 @@ async function insertPersonalWorkspace(
     workspaceId: workspace.id,
     userId: input.ownerId,
     role: "owner",
+  });
+  await seedStarterCategories(tx, {
+    workspaceId: workspace.id,
+    locale: input.locale,
   });
   return workspace.id;
 }

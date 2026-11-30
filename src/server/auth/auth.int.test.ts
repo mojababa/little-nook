@@ -2,6 +2,7 @@ import { describe, expect } from "vitest";
 
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { workspaceContextForUser } from "@/server/accounts/workspace-context";
+import { listCategories } from "@/server/inventory/categories";
 import {
   createTestAuth,
   signUp,
@@ -36,6 +37,42 @@ describe("signing up", () => {
       currency: "RSD",
       plan: "free",
     });
+  });
+
+  test("seeds the new workspace with crochet categories and their typical fields", async () => {
+    const { auth } = createTestAuth();
+
+    const { user } = await signUp(auth, {
+      name: "Ana",
+      email: uniqueEmail(),
+      password,
+      currency: "EUR",
+    });
+
+    const ctx = await workspaceContextForUser(testDb(), user.id);
+    const categories = await listCategories(ctx!);
+    expect(categories.map(({ name }) => name)).toEqual([
+      "Buttons",
+      "Hooks",
+      "Notions",
+      "Safety eyes",
+      "Stuffing",
+      "Yarn",
+    ]);
+    const fieldsOf = (name: string) =>
+      categories
+        .find((category) => category.name === name)!
+        .fields.map((field) => `${field.name} (${field.kind})`);
+    expect(fieldsOf("Yarn")).toEqual([
+      "Brand (text)",
+      "Weight (text)",
+      "Fiber (text)",
+      "Color (text)",
+    ]);
+    expect(fieldsOf("Hooks")).toEqual([
+      "Size in mm (number)",
+      "Material (text)",
+    ]);
   });
 
   test("refuses a missing or unsupported currency, without creating the account", async () => {

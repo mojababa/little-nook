@@ -1,0 +1,237 @@
+import { and, asc, eq } from "drizzle-orm";
+
+import { categories, items, variants } from "@/db/schema";
+import { isItemUnit, type ItemUnit } from "@/lib/units";
+import type { WorkspaceContext } from "@/server/context";
+import { err, ok, type Result } from "@/server/result";
+
+import { getCategory, type Category } from "./categories";
+import { deleteUnlessInHistory } from "./history";
+import { isId, normalizeFieldValues, parseDecimal } from "./values";
+
+export type Variant = {
+  id: string;
+  /** Empty for the default variant of an item without variations. */
+  name: string;
+  /** By field id; blank values are left out. */
+  fieldValues: Record<string, string>;
+  archived: boolean;
+  /** Always 0 until restocking exists. */
+  onHand: number;
+};
+
+export type Item = {
+  id: string;
+  name: string;
+  unit: ItemUnit;
+  gramsPerSkein: number | null;
+  metersPerSkein: number | null;
+  archived: boolean;
+  category: Category;
+  /** Oldest first: an item without variations has just its default one. */
+  variants: Variant[];
+};
+
+type ItemDetails = {
+  name: string;
+  unit: string;
+  /** Kept only for items counted in skeins; blank for none. */
+  gramsPerSkein?: string;
+  metersPerSkein?: string;
+};
+
+type ItemDetailsError = "name-required" | "invalid-unit" | "invalid-skein-size";
+
+function validateItemDetails(input: ItemDetails): Result<
+  {
+    name: string;
+    unit: ItemUnit;
+    gramsPerSkein: string | null;
+    metersPerSkein: string | null;
+  },
+  ItemDetailsError
+> {
+  const name = input.name.trim();
+  if (!name) return err("name-required");
+  if (!isItemUnit(input.unit)) return err("invalid-unit");
+  const unit = input.unit;
+  const gramsPerSkein = skeinSize(unit, input.gramsPerSkein);
+  const metersPerSkein = skeinSize(unit, input.metersPerSkein);
+  if (gramsPerSkein === false || metersPerSkein === false) {
+    return err("invalid-skein-size");
+  }
+  return ok({ name, unit, gramsPerSkein, metersPerSkein });
+}
+
+/** The stored size, null for none, or false when `input` isn't a valid one. */
+function skeinSize(unit: ItemUnit, input = ""): string | null | false {
+  if (unit !== "skein" || !input.trim()) return null;
+  const size = parseDecimal(input);
+  if (size === undefined || size <= 0 || size >= 1e8) return false;
+  return String(size);
+}
+
+/**
+ * Adds an item to a category, with the default variant every item starts
+ * with holding `fieldValues`. Items without variations keep just that one.
+ */
+export async function createItem(
+  ctx: WorkspaceContext,
+  input: ItemDetails & {
+    categoryId: string;
+    fieldValues?: Record<string, string>;
+  },
+): Promise<
+  Result<
+    { id: string; variantId: string },
+    | ItemDetailsError
+    | "invalid-number"
+    | "category-not-found"
+    | "category-archived"
+  >
+> {
+  const details = validateItemDetails(input);
+  if (!details.ok) return details;
+  const category = isId(input.categoryId)
+    ? await getCategory(ctx, input.categoryId)
+    : undefined;
+  if (!category) return err("category-not-found");
+  if (category.archived) return err("category-archived");
+  const fieldValues = normalizeFieldValues(category.fields, input.fieldValues);
+  if (!fieldValues.ok) return fieldValues;
+
+  return ctx.db.transaction(async (tx) => {
+    const [item] = await tx
+      .insert(items)
+      .values({
+        workspaceId: ctx.workspaceId,
+        categoryId: category.id,
+        ...details.value,
+      })
+      .returning({ id: items.id });
+    const [variant] = await tx
+      .insert(variants)
+      .values({
+        workspaceId: ctx.workspaceId,
+        itemId: item.id,
+        fieldValues: fieldValues.value,
+      })
+      .returning({ id: variants.id });
+    return ok({ id: item.id, variantId: variant.id });
+  });
+}
+
+/** Changes an item's name, unit and skein size. Its category stays. */
+export async function updateItem(
+  ctx: WorkspaceContext,
+  input: ItemDetails & { id: string },
+): Promise<Result<undefined, ItemDetailsError | "not-found">> {
+  const details = validateItemDetails(input);
+  if (!details.ok) return details;
+  if (!isId(input.id)) return err("not-found");
+
+  const [updated] = await ctx.db
+    .update(items)
+    .set(details.value)
+    .where(and(eq(items.id, input.id), eq(items.workspaceId, ctx.workspaceId)))
+    .returning({ id: items.id });
+  return updated ? ok() : err("not-found");
+}
+
+/** One of the workspace's items with its category and all its variants. */
+export async function getItem(
+  ctx: WorkspaceContext,
+  id: string,
+): Promise<Item | undefined> {
+  if (!isId(id)) return undefined;
+  const [row] = await ctx.db
+    .select({
+      id: items.id,
+      name: items.name,
+      unit: items.unit,
+      gramsPerSkein: items.gramsPerSkein,
+      metersPerSkein: items.metersPerSkein,
+      archivedAt: items.archivedAt,
+      categoryId: items.categoryId,
+    })
+    .from(items)
+    .innerJoin(categories, eq(categories.id, items.categoryId))
+    .where(and(eq(items.id, id), eq(items.workspaceId, ctx.workspaceId)));
+  if (!row) return undefined;
+
+  const [category, variantRows] = await Promise.all([
+    getCategory(ctx, row.categoryId),
+    ctx.db
+      .select({
+        id: variants.id,
+        name: variants.name,
+        fieldValues: variants.fieldValues,
+        archivedAt: variants.archivedAt,
+      })
+      .from(variants)
+      .where(eq(variants.itemId, row.id))
+      .orderBy(asc(variants.createdAt), asc(variants.id)),
+  ]);
+  return {
+    id: row.id,
+    name: row.name,
+    unit: row.unit,
+    gramsPerSkein: toNumber(row.gramsPerSkein),
+    metersPerSkein: toNumber(row.metersPerSkein),
+    archived: row.archivedAt !== null,
+    category: category!,
+    variants: variantRows.map(({ archivedAt, ...variant }) => ({
+      ...variant,
+      archived: archivedAt !== null,
+      onHand: 0,
+    })),
+  };
+}
+
+function toNumber(decimal: string | null): number | null {
+  return decimal === null ? null : Number(decimal);
+}
+
+/**
+ * Hides the item with its variants, keeping them for history. Archived items
+ * take no new variants.
+ */
+export function archiveItem(ctx: WorkspaceContext, id: string) {
+  return setItemArchived(ctx, id, new Date());
+}
+
+/** Brings an archived item back. */
+export function restoreItem(ctx: WorkspaceContext, id: string) {
+  return setItemArchived(ctx, id, null);
+}
+
+async function setItemArchived(
+  ctx: WorkspaceContext,
+  id: string,
+  archivedAt: Date | null,
+): Promise<Result<undefined, "not-found">> {
+  if (!isId(id)) return err("not-found");
+  const [updated] = await ctx.db
+    .update(items)
+    .set({ archivedAt })
+    .where(and(eq(items.id, id), eq(items.workspaceId, ctx.workspaceId)))
+    .returning({ id: items.id });
+  return updated ? ok() : err("not-found");
+}
+
+/**
+ * Deletes the item with its variants. Refused when history refers to any of
+ * them: archive it instead.
+ */
+export function deleteItem(ctx: WorkspaceContext, id: string) {
+  return deleteUnlessInHistory(
+    async (): Promise<Result<undefined, "not-found">> => {
+      if (!isId(id)) return err("not-found");
+      const [deleted] = await ctx.db
+        .delete(items)
+        .where(and(eq(items.id, id), eq(items.workspaceId, ctx.workspaceId)))
+        .returning({ id: items.id });
+      return deleted ? ok() : err("not-found");
+    },
+  );
+}

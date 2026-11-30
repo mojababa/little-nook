@@ -24,6 +24,7 @@ export async function setUpWorkspace(
     ownerId: user.id,
     name: t("personalName", { name: user.name }),
     currency: String(form.get("currency")),
+    locale: user.locale,
   });
   if (!result.ok && result.error === "invalid-currency") {
     return { error: "INVALID_CURRENCY" };

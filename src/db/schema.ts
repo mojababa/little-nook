@@ -1,6 +1,9 @@
 import {
   boolean,
   index,
+  integer,
+  jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -11,6 +14,7 @@ import {
 
 import type { Locale } from "@/i18n/config";
 import type { Currency } from "@/lib/currencies";
+import { itemUnits } from "@/lib/units";
 
 const timestamps = {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
@@ -113,4 +117,94 @@ export const workspaceMembers = pgTable(
     primaryKey({ columns: [table.workspaceId, table.userId] }),
     index().on(table.userId),
   ],
+);
+
+// ── Inventory ─────────────────────────────────────────────────────────────────
+//
+// Category → Item → Variant. Records that history refers to (transactions,
+// reservations, patterns, projects) can only be archived, never deleted: the
+// tables holding that history reference them with the default `no action`
+// foreign keys, so the database refuses the delete and the inventory module
+// reports it (see docs/adr/0001-archive-vs-delete-by-foreign-keys.md).
+
+export const categoryFieldKind = pgEnum("category_field_kind", [
+  "text",
+  "number",
+]);
+
+export const itemUnit = pgEnum("item_unit", itemUnits);
+
+export const categories = pgTable(
+  "inventory_categories",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    /** Set while archived: hidden by default, kept for history. */
+    archivedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [index().on(table.workspaceId)],
+);
+
+/** The details a category's items record per variant, e.g. Yarn: Color. */
+export const categoryFields = pgTable(
+  "inventory_category_fields",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    categoryId: uuid()
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    kind: categoryFieldKind().notNull(),
+    /** Display order within the category, from 0. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [index().on(table.categoryId)],
+);
+
+export const items = pgTable(
+  "inventory_items",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    categoryId: uuid()
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    /** What the item's stock is counted in. */
+    unit: itemUnit().notNull(),
+    /** Only for items counted in skeins. */
+    gramsPerSkein: numeric({ precision: 10, scale: 2 }),
+    /** Only for items counted in skeins. */
+    metersPerSkein: numeric({ precision: 10, scale: 2 }),
+    archivedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [index().on(table.workspaceId), index().on(table.categoryId)],
+);
+
+export const variants = pgTable(
+  "inventory_variants",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    itemId: uuid()
+      .notNull()
+      .references(() => items.id, { onDelete: "cascade" }),
+    /** Empty for the default variant of an item without variations. */
+    name: text().notNull().default(""),
+    /** The category's field values, by field id. Blank values are left out. */
+    fieldValues: jsonb().$type<Record<string, string>>().notNull().default({}),
+    archivedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [index().on(table.workspaceId), index().on(table.itemId)],
 );

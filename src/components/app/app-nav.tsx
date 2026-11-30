@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { Suspense } from "react";
 
 import { appSections, type AppSection } from "@/lib/app-sections";
 
@@ -26,15 +27,35 @@ const icons: Record<AppSection["key"], LucideIcon> = {
   settings: Settings,
 };
 
-function useIsCurrent() {
+type IsCurrent = (href: string) => boolean;
+
+function useIsCurrent(): IsCurrent {
   const pathname = usePathname();
-  return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  return (href) => pathname === href || pathname.startsWith(`${href}/`);
 }
+
+const noneCurrent: IsCurrent = () => false;
+
+// The navigation marks the current section, which needs the URL. On pages
+// with a dynamic segment (e.g. /inventory/items/[id]) the URL is only known
+// at request time, so each navigation prerenders unmarked and the marked one
+// streams in (see usePathname with Cache Components in the Next.js docs).
 
 /** Desktop: every section in a sidebar. */
 export function AppSidebarNav() {
+  return (
+    <Suspense fallback={<SidebarNav isCurrent={noneCurrent} />}>
+      <CurrentSidebarNav />
+    </Suspense>
+  );
+}
+
+function CurrentSidebarNav() {
+  return <SidebarNav isCurrent={useIsCurrent()} />;
+}
+
+function SidebarNav({ isCurrent }: { isCurrent: IsCurrent }) {
   const t = useTranslations("AppNav");
-  const isCurrent = useIsCurrent();
   return (
     <nav aria-label={t("label")}>
       <ul className="flex flex-col gap-1">
@@ -60,8 +81,19 @@ export function AppSidebarNav() {
 
 /** Mobile: a bottom tab bar. Settings lives in the top bar instead. */
 export function AppTabBarNav() {
+  return (
+    <Suspense fallback={<TabBarNav isCurrent={noneCurrent} />}>
+      <CurrentTabBarNav />
+    </Suspense>
+  );
+}
+
+function CurrentTabBarNav() {
+  return <TabBarNav isCurrent={useIsCurrent()} />;
+}
+
+function TabBarNav({ isCurrent }: { isCurrent: IsCurrent }) {
   const t = useTranslations("AppNav");
-  const isCurrent = useIsCurrent();
   return (
     <nav
       aria-label={t("label")}
@@ -91,8 +123,19 @@ export function AppTabBarNav() {
 }
 
 export function SettingsLink() {
+  return (
+    <Suspense fallback={<SettingsIconLink isCurrent={noneCurrent} />}>
+      <CurrentSettingsLink />
+    </Suspense>
+  );
+}
+
+function CurrentSettingsLink() {
+  return <SettingsIconLink isCurrent={useIsCurrent()} />;
+}
+
+function SettingsIconLink({ isCurrent }: { isCurrent: IsCurrent }) {
   const t = useTranslations("AppNav");
-  const isCurrent = useIsCurrent();
   return (
     <Link
       href="/settings"

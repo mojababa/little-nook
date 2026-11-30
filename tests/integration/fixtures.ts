@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { inArray, like } from "drizzle-orm";
+import { inArray, like, sql } from "drizzle-orm";
 import { afterAll, test as base } from "vitest";
 
 import { createDb, type Db } from "@/db/client";
@@ -56,6 +56,22 @@ export async function createWorkspace(
     .returning({ id: workspaces.id });
   createdWorkspaceIds.push(workspace.id);
   return { db: testDb(), workspaceId: workspace.id };
+}
+
+/**
+ * Records that history (a transaction, reservation or pattern) refers to an
+ * inventory record, using the stand-in table global-setup creates until the
+ * real history tables exist.
+ */
+export async function recordHistory(
+  ctx: WorkspaceContext,
+  refersTo: { categoryId?: string; itemId?: string; variantId?: string },
+): Promise<void> {
+  await ctx.db.execute(sql`
+    insert into test_history (workspace_id, category_id, item_id, variant_id)
+    values (${ctx.workspaceId}, ${refersTo.categoryId ?? null},
+      ${refersTo.itemId ?? null}, ${refersTo.variantId ?? null})
+  `);
 }
 
 /** A unique email address; its user is deleted when the test file finishes. */

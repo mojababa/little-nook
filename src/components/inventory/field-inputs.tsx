@@ -1,0 +1,54 @@
+"use client";
+
+import { useId } from "react";
+
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { CategoryField } from "@/server/inventory/categories";
+
+/**
+ * An input per category field, sent as `field.<id>`. Values already in use
+ * in the category are suggested, so the same colour is spelled the same way.
+ */
+export function FieldInputs({
+  fields,
+  values = {},
+  suggestions = {},
+}: {
+  fields: CategoryField[];
+  values?: Record<string, string>;
+  /** Values in use, by field id. */
+  suggestions?: Record<string, string[]>;
+}) {
+  const idPrefix = useId();
+  if (!fields.length) return null;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {fields.map((field) => {
+        const id = `${idPrefix}-${field.id}`;
+        const options = suggestions[field.id] ?? [];
+        return (
+          <div key={field.id} className="flex flex-col gap-2">
+            <Label htmlFor={id}>{field.name}</Label>
+            <Input
+              id={id}
+              name={`field.${field.id}`}
+              defaultValue={values[field.id] ?? ""}
+              inputMode={field.kind === "number" ? "decimal" : undefined}
+              list={options.length ? `${id}-options` : undefined}
+              autoComplete="off"
+              className="h-10"
+            />
+            {options.length > 0 && (
+              <datalist id={`${id}-options`}>
+                {options.map((option) => (
+                  <option key={option} value={option} />
+                ))}
+              </datalist>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
