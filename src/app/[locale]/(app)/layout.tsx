@@ -9,6 +9,7 @@ import {
 } from "@/components/app/app-nav";
 import { LogOutButton } from "@/components/app/log-out-button";
 import { SessionGate } from "@/components/app/session-gate";
+import { AccountLocaleSync } from "@/components/i18n/account-locale-sync";
 
 // The logged-in app. The chrome is static; everything under it waits for the
 // session check, which redirects to /login when no one is logged in. Layouts
@@ -43,6 +44,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 flex-col px-4 pt-6 pb-24 md:px-10 md:pb-10">
         <Suspense>
           <SessionGate>{children}</SessionGate>
+        </Suspense>
+        <Suspense>
+          <AccountLocaleSync />
         </Suspense>
       </div>
 

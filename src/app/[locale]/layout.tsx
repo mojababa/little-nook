@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { notFound } from "next/navigation";
+import { locale as localeParam } from "next/root-params";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
+import { isLocale, locales } from "@/i18n/config";
 import { themeColor } from "@/lib/brand";
 
-import "./globals.css";
+import "../globals.css";
 
 const geistSans = Geist({
   variable: "--font-sans",
@@ -17,6 +20,12 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin", "latin-ext"],
 });
+
+// Every page is prerendered once per locale; the proxy picks which one a
+// visitor gets (see src/i18n/request.ts).
+export function generateStaticParams() {
+  return locales.map((locale) => ({ locale }));
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Metadata");
@@ -36,8 +45,12 @@ export const viewport: Viewport = {
   themeColor,
 };
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const locale = await getLocale();
+export default async function RootLayout({
+  children,
+}: LayoutProps<"/[locale]">) {
+  const locale = await localeParam();
+  // Reached only by asking for /<unknown>/… directly: the proxy never does.
+  if (!isLocale(locale)) notFound();
   return (
     <html
       lang={locale}

@@ -1,0 +1,268 @@
+{
+  "Metadata": {
+    "title": "Little Nook",
+    "titleTemplate": "%s · Little Nook",
+    "description": "Tvoja heklerska radionica na jednom mestu: materijal, šeme, projekti i ono što zarađuju."
+  },
+  "Manifest": {
+    "name": "Little Nook",
+    "shortName": "Little Nook",
+    "description": "Tvoja heklerska radionica na jednom mestu: materijal, šeme, projekti i ono što zarađuju."
+  },
+  "PublicHeader": {
+    "home": "Little Nook",
+    "logIn": "Prijava"
+  },
+  "PublicFooter": {
+    "label": "Pravne informacije",
+    "privacy": "Politika privatnosti",
+    "terms": "Uslovi korišćenja",
+    "copyright": "© Little Nook"
+  },
+  "LandingPage": {
+    "title": "Little Nook",
+    "tagline": "Tvoja heklerska radionica na jednom mestu.",
+    "description": "Prati svoju vunu i pribor, zapisuj šeme red po red, vodi svaki projekat od želje do prodaje i vidi koliko te rad zaista košta i koliko donosi.",
+    "signUp": "Registruj se",
+    "logIn": "Prijavi se",
+    "featuresTitle": "Sve što tvom hobiju treba",
+    "features": {
+      "inventory": {
+        "title": "Zalihe",
+        "body": "Svako klupko, heklica i sigurnosno oko na jednom mestu, sa stanjem zaliha, cenama i upozorenjem kad nešto ponestaje."
+      },
+      "patterns": {
+        "title": "Šeme",
+        "body": "Zapisuj šeme standardnim heklerskim oznakama, deo po deo, a uz njih čuvaj PDF-ove, fotografije i linkove ka videima."
+      },
+      "projects": {
+        "title": "Projekti",
+        "body": "Pomeraj radove po tabli, štikliraj redove, označi gde je rad stao i meri vreme rada."
+      },
+      "finances": {
+        "title": "Ponude i finansije",
+        "body": "Dobij predlog cene na osnovu materijala i sati rada i vidi troškove, prihode i zaradu po svakom komadu."
+      }
+    },
+    "install": "Dodaj Little Nook na početni ekran telefona, da ti bude pri ruci dok hekliraš."
+  },
+  "PrivacyPage": {
+    "title": "Politika privatnosti",
+    "lastUpdated": "Poslednja izmena: {date, date, long}",
+    "intro": "Ova politika objašnjava koje podatke Little Nook prikuplja dok ga koristiš, zašto, i šta možeš da uradiš povodom toga.",
+    "sections": {
+      "collect": {
+        "title": "Šta prikupljamo",
+        "body": "Podatke o tvom nalogu (ime, imejl adresu, heš lozinke i, ako to izabereš, profilnu sliku ili povezani Google nalog) i sve što uneseš u svoj radni prostor: materijal, šeme, projekte, fotografije, fajlove, ponude i transakcije."
+      },
+      "use": {
+        "title": "Kako ih koristimo",
+        "body": "Isključivo da bi Little Nook radio za tebe: da te prijavimo, čuvamo i prikazujemo tvoj radni prostor, šaljemo imejlove o nalogu, poput potvrde adrese i promene lozinke, i održavamo bezbednost usluge. Ne prodajemo tvoje podatke i ne koristimo ih za reklame."
+      },
+      "cookies": {
+        "title": "Kolačići i lokalno skladište",
+        "body": "Koristimo samo kolačiće potrebne da bi prijava ostala aktivna i da zapamtimo tvoja podešavanja. Instalirana aplikacija čuva sopstveni kod i slike na tvom uređaju da bi se brzo otvarala; podatke iz radnog prostora ne čuva za rad bez interneta."
+      },
+      "sharing": {
+        "title": "S kim ih delimo",
+        "body": "Tvoje podatke obrađuju pružaoci usluga koji hostuju aplikaciju, njenu bazu podataka i skladište fajlova i koji šalju njene imejlove, kao i Google ako se prijavljuješ preko Google-a. Oni ih obrađuju isključivo u naše ime."
+      },
+      "retention": {
+        "title": "Koliko dugo ih čuvamo",
+        "body": "Tvoje podatke čuvamo dok postoji tvoj nalog. Kada obrišeš nalog, brišu se i tvoj radni prostor i sve što je u njemu."
+      },
+      "rights": {
+        "title": "Tvoji izbori",
+        "body": "Svoje podatke u aplikaciji možeš da pregledaš i menjaš u svakom trenutku, da promeniš imejl adresu ili lozinku, ukloniš vezu sa Google nalogom, odjaviš se sa svih uređaja i obrišeš nalog sa svim njegovim podacima."
+      },
+      "changes": {
+        "title": "Izmene ove politike",
+        "body": "Ako izmenimo ovu politiku, ažuriraćemo datum iznad, a o značajnim izmenama obavestićemo te u aplikaciji."
+      }
+    }
+  },
+  "TermsPage": {
+    "title": "Uslovi korišćenja",
+    "lastUpdated": "Poslednja izmena: {date, date, long}",
+    "intro": "Ovi uslovi važe kada otvoriš nalog ili koristiš Little Nook. Korišćenjem usluge prihvataš ih.",
+    "sections": {
+      "account": {
+        "title": "Tvoj nalog",
+        "body": "Za registraciju ti je potrebna važeća imejl adresa. Čuvaj svoju lozinku; ti odgovaraš za sve što se dešava na tvom nalogu."
+      },
+      "content": {
+        "title": "Tvoj sadržaj",
+        "body": "Ono što uneseš u svoj radni prostor ostaje tvoje. Dozvoljavaš nam da ga čuvamo i prikazujemo samo kako bismo ti pružali uslugu. Otpremaj samo šeme, slike i fajlove koje imaš pravo da koristiš."
+      },
+      "use": {
+        "title": "Prihvatljivo korišćenje",
+        "body": "Ne koristi Little Nook za kršenje zakona ili tuđih prava, niti za ometanje usluge ili pokušaje neovlašćenog pristupa njoj."
+      },
+      "service": {
+        "title": "Usluga",
+        "body": "Za Little Nook je potrebna internet veza. Trudimo se da usluga bude dostupna, a tvoji podaci bezbedni, ali usluga se pruža takva kakva jeste i možemo da menjamo ili ukidamo pojedine funkcije."
+      },
+      "liability": {
+        "title": "Odgovornost",
+        "body": "Cene, troškovi i stanje zaliha u Little Nook-u su procene zasnovane na onome što uneseš. Proveri ih pre nego što se na njih osloniš u poslovnim odlukama. U meri u kojoj zakon dozvoljava, ne odgovaramo za posrednu štetu."
+      },
+      "ending": {
+        "title": "Prestanak korišćenja",
+        "body": "Možeš da prestaneš da koristiš Little Nook i obrišeš nalog u bilo kom trenutku. Naloge koji krše ove uslove možemo da suspendujemo."
+      },
+      "changes": {
+        "title": "Izmene ovih uslova",
+        "body": "Ako izmenimo ove uslove, ažuriraćemo datum iznad, a o značajnim izmenama obavestićemo te u aplikaciji."
+      }
+    }
+  },
+  "Auth": {
+    "name": "Tvoje ime",
+    "email": "Imejl",
+    "password": "Lozinka",
+    "newPassword": "Nova lozinka",
+    "passwordHint": "Najmanje 8 znakova.",
+    "currency": "Valuta",
+    "currencyHint": "Svi troškovi i cene u tvom radnom prostoru biće u ovoj valuti.",
+    "errors": {
+      "INVALID_EMAIL_OR_PASSWORD": "Imejl i lozinka se ne poklapaju. Pokušaj ponovo ili promeni lozinku.",
+      "EMAIL_NOT_VERIFIED": "Prvo potvrdi svoju imejl adresu. Poslali smo ti novi link.",
+      "PASSWORD_TOO_SHORT": "Lozinka mora da ima najmanje 8 znakova.",
+      "PASSWORD_TOO_LONG": "Lozinka je predugačka.",
+      "INVALID_EMAIL": "Unesi ispravnu imejl adresu.",
+      "INVALID_CURRENCY": "Izaberi valutu sa liste.",
+      "INVALID_TOKEN": "Ovaj link nije ispravan ili je istekao.",
+      "TOO_MANY_REQUESTS": "Previše pokušaja. Sačekaj malo pa pokušaj ponovo.",
+      "FAILED_TO_UNLINK_LAST_ACCOUNT": "To je jedini način da se prijaviš, pa ne može da se ukloni.",
+      "SESSION_NOT_FRESH": "Radi tvoje bezbednosti, odjavi se i ponovo prijavi, pa pokušaj ponovo.",
+      "UNKNOWN": "Nešto nije u redu. Pokušaj ponovo."
+    },
+    "continueWithGoogle": "Nastavi sa Google-om",
+    "or": "ili",
+    "googleErrors": {
+      "account_not_linked": "Već postoji Little Nook nalog sa ovom imejl adresom. Prijavi se lozinkom (ili je promeni sa stranice za prijavu), pa poveži Google u Podešavanjima.",
+      "email_not_verified": "Imejl adresa tvog Google naloga još nije potvrđena. Poslali smo ti link da je potvrdiš.",
+      "account_already_linked_to_different_user": "Taj Google nalog je već povezan sa drugim Little Nook nalogom.",
+      "default": "Prijava preko Google-a nije uspela. Pokušaj ponovo."
+    }
+  },
+  "SignupPage": {
+    "title": "Registracija",
+    "intro": "Napravi svoj Little Nook radni prostor.",
+    "submit": "Napravi nalog",
+    "submitting": "Pravimo nalog…",
+    "haveAccount": "Već imaš nalog?",
+    "logIn": "Prijavi se",
+    "agreement": "Registracijom prihvataš <terms>Uslove korišćenja</terms> i <privacy>Politiku privatnosti</privacy>."
+  },
+  "CheckEmailPage": {
+    "title": "Proveri imejl",
+    "body": "Poslali smo ti link za potvrdu imejl adrese. Otvori ga na ovom uređaju i počni da koristiš Little Nook.",
+    "hint": "Nema imejla? Proveri folder za neželjenu poštu ili se prijavi da dobiješ novi link.",
+    "logIn": "Prijavi se"
+  },
+  "LoginPage": {
+    "title": "Prijava",
+    "submit": "Prijavi se",
+    "submitting": "Prijavljivanje…",
+    "forgotPassword": "Zaboravljena lozinka?",
+    "noAccount": "Prvi put u Little Nook-u?",
+    "signUp": "Registruj se",
+    "passwordReset": "Lozinka je promenjena. Prijavi se novom lozinkom."
+  },
+  "WelcomePage": {
+    "title": "Dobro došli u Little Nook",
+    "intro": "Još samo jedan korak: izaberi valutu svog radnog prostora.",
+    "submit": "Napravi moj radni prostor",
+    "submitting": "Pravimo radni prostor…"
+  },
+  "ForgotPasswordPage": {
+    "title": "Promena lozinke",
+    "intro": "Unesi svoj imejl i poslaćemo ti link za izbor nove lozinke.",
+    "submit": "Pošalji link",
+    "submitting": "Šaljemo…",
+    "sent": "Ako postoji nalog sa tom imejl adresom, link za promenu lozinke je na putu. Proveri prijemno sanduče.",
+    "backToLogin": "Nazad na prijavu"
+  },
+  "ResetPasswordPage": {
+    "title": "Izaberi novu lozinku",
+    "submit": "Promeni lozinku",
+    "submitting": "Menjamo lozinku…",
+    "invalidLink": "Ovaj link za promenu lozinke nije ispravan ili je istekao.",
+    "requestNew": "Zatraži novi link"
+  },
+  "AppNav": {
+    "label": "Glavni meni",
+    "home": "Početna",
+    "inventory": "Zalihe",
+    "patterns": "Šeme",
+    "projects": "Projekti",
+    "offers": "Ponude",
+    "finances": "Finansije",
+    "settings": "Podešavanja",
+    "logOut": "Odjavi se"
+  },
+  "AppPages": {
+    "comingSoon": "Ovaj deo stiže uskoro.",
+    "home": {
+      "title": "Početna",
+      "greeting": "Zdravo, {name}!",
+      "workspace": "Nalaziš se u radnom prostoru {workspace}. Valuta je {currency}, na primer {example}."
+    },
+    "inventory": {
+      "title": "Zalihe"
+    },
+    "patterns": {
+      "title": "Šeme"
+    },
+    "projects": {
+      "title": "Projekti"
+    },
+    "offers": {
+      "title": "Ponude"
+    },
+    "finances": {
+      "title": "Finansije"
+    },
+    "settings": {
+      "title": "Podešavanja",
+      "signInMethods": {
+        "title": "Načini prijave",
+        "password": "Imejl i lozinka",
+        "google": "Google",
+        "linked": "Povezano",
+        "notLinked": "Nije povezano",
+        "link": "Poveži Google",
+        "linking": "Otvaramo Google…",
+        "unlink": "Ukloni vezu",
+        "unlinking": "Uklanjamo vezu…",
+        "onlyMethod": "Ovo je jedini način da se prijaviš, pa veza ne može da se ukloni."
+      },
+      "language": {
+        "title": "Jezik",
+        "hint": "Čuva se na tvom nalogu, pa važi na svakom uređaju na kom se prijaviš."
+      }
+    }
+  },
+  "Emails": {
+    "verifyEmail": {
+      "subject": "Potvrdi svoj imejl za Little Nook",
+      "body": "Zdravo, {name},\n\nDobro došli u Little Nook! Potvrdi svoju imejl adresu i počni da koristiš svoj radni prostor:\n\n{url}\n\nLink važi sat vremena. Ako nalog nije tvoj, slobodno zanemari ovaj imejl."
+    },
+    "resetPassword": {
+      "subject": "Promena lozinke za Little Nook",
+      "body": "Zdravo, {name},\n\nStigao nam je zahtev za promenu tvoje Little Nook lozinke. Novu lozinku izaberi ovde:\n\n{url}\n\nLink važi sat vremena. Ako zahtev nije od tebe, slobodno zanemari ovaj imejl i lozinka ostaje ista."
+    }
+  },
+  "OfflinePage": {
+    "title": "Nisi na mreži",
+    "body": "Za Little Nook je potrebna internet veza. Proveri vezu i pokušaj ponovo.",
+    "retry": "Pokušaj ponovo"
+  },
+  "Workspace": {
+    "personalName": "Kutak · {name}"
+  },
+  "LanguageSwitcher": {
+    "label": "Jezik"
+  }
+}

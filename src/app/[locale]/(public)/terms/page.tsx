@@ -2,29 +2,32 @@ import type { Metadata } from "next";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 
-import { LegalDocument } from "@/components/public/legal-document";
+import {
+  LegalDocument,
+  legalDocumentsUpdatedAt,
+} from "@/components/public/legal-document";
 
 const sections = [
-  "collect",
+  "account",
+  "content",
   "use",
-  "cookies",
-  "sharing",
-  "retention",
-  "rights",
+  "service",
+  "liability",
+  "ending",
   "changes",
 ] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("PrivacyPage");
+  const t = await getTranslations("TermsPage");
   return { title: t("title") };
 }
 
-export default function PrivacyPage() {
-  const t = useTranslations("PrivacyPage");
+export default function TermsPage() {
+  const t = useTranslations("TermsPage");
   return (
     <LegalDocument
       title={t("title")}
-      lastUpdated={t("lastUpdated")}
+      lastUpdated={t("lastUpdated", { date: legalDocumentsUpdatedAt })}
       intro={t("intro")}
       sections={sections.map((id) => ({
         id,

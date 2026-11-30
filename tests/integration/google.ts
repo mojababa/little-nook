@@ -138,6 +138,14 @@ export function createBrowser(auth: Auth) {
     request,
     post,
 
+    /** A cookie the browser holds, e.g. one set by the app outside auth. */
+    cookie(name: string): string | undefined {
+      return cookies.get(name);
+    },
+    setCookie(name: string, value: string) {
+      cookies.set(name, value);
+    },
+
     /** Logs in with email and password. */
     async logIn(email: string, password: string) {
       const response = await post("/api/auth/sign-in/email", {

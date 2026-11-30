@@ -1,40 +1,55 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { localeCookie } from "@/i18n/config";
+import { resolveLocale } from "@/i18n/resolve-locale";
+import { appSections } from "@/lib/app-sections";
+
+/** Pages only a logged-in user can open: the app and the first-login step. */
+const loggedInPaths = ["/welcome", ...appSections.map(({ href }) => href)];
+
+function needsSession(pathname: string) {
+  return loggedInPaths.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
+}
+
 /**
+ * Runs before every page.
+ *
  * Optimistic redirects based on whether a session cookie is present. They save
  * a round trip but are not the security check: every app page re-checks the
  * session on the server (src/server/session.ts).
+ *
+ * Then it renders the page in the visitor's language: URLs carry no locale,
+ * so the request is rewritten to the hidden `[locale]` root segment.
  */
 export function proxy(request: NextRequest) {
   const hasSession = getSessionCookie(request) !== null;
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
-  if (pathname === "/") {
-    // The installed app opens on "/": take logged-in users straight in.
-    return hasSession
-      ? NextResponse.redirect(new URL("/home", request.url))
-      : NextResponse.next();
+  // The installed app opens on "/": take logged-in users straight in.
+  if (pathname === "/" && hasSession) {
+    return NextResponse.redirect(new URL("/home", request.url));
   }
-
-  if (!hasSession) {
+  if (needsSession(pathname) && !hasSession) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
-  return NextResponse.next();
+
+  const locale = resolveLocale({
+    cookie: request.cookies.get(localeCookie.name)?.value,
+    acceptLanguage: request.headers.get("accept-language"),
+  });
+  return NextResponse.rewrite(
+    new URL(
+      `/${locale}${pathname === "/" ? "" : pathname}${search}`,
+      request.url,
+    ),
+  );
 }
 
-// Must be literals (Next.js reads them at build time): "/", the first-login
-// /welcome step, plus every entry of appSections in src/lib/app-sections.ts.
 export const config = {
-  matcher: [
-    "/",
-    "/welcome",
-    "/home/:path*",
-    "/inventory/:path*",
-    "/patterns/:path*",
-    "/projects/:path*",
-    "/offers/:path*",
-    "/finances/:path*",
-    "/settings/:path*",
-  ],
+  // Every page: not the auth API, Next.js internals, or files with an
+  // extension (public/, the service worker, the manifest and icons).
+  matcher: ["/((?!api/|_next/|_vercel/|.*\\..*).*)"],
 };

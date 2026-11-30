@@ -48,7 +48,7 @@
   },
   "PrivacyPage": {
     "title": "Privacy Policy",
-    "lastUpdated": "Last updated: 24 November 2026",
+    "lastUpdated": "Last updated: {date, date, long}",
     "intro": "This policy explains what information Little Nook collects when you use it, why, and what you can do about it.",
     "sections": {
       "collect": {
@@ -83,7 +83,7 @@
   },
   "TermsPage": {
     "title": "Terms of Service",
-    "lastUpdated": "Last updated: 24 November 2026",
+    "lastUpdated": "Last updated: {date, date, long}",
     "intro": "These terms apply when you create an account or use Little Nook. By using it, you agree to them.",
     "sections": {
       "account": {
@@ -207,7 +207,7 @@
     "home": {
       "title": "Home",
       "greeting": "Hi, {name}!",
-      "workspace": "You're in {workspace}. Amounts are in {currency}."
+      "workspace": "You're in {workspace}. Amounts are shown in {currency}, like {example}."
     },
     "inventory": {
       "title": "Inventory"
@@ -237,6 +237,10 @@
         "unlink": "Unlink",
         "unlinking": "Unlinking…",
         "onlyMethod": "This is your only way to log in, so it can't be unlinked."
+      },
+      "language": {
+        "title": "Language",
+        "hint": "Saved to your account, so it follows you to every device you log in on."
       }
     }
   },
@@ -257,5 +261,8 @@
   },
   "Workspace": {
     "personalName": "{name}'s nook"
+  },
+  "LanguageSwitcher": {
+    "label": "Language"
   }
 }

@@ -15,7 +15,11 @@ export async function setUpWorkspace(
   form: FormData,
 ): Promise<SetUpWorkspaceState> {
   const user = await requireUser();
-  const t = await getTranslations("Workspace");
+  // Server actions don't get the page's locale: use the account's.
+  const t = await getTranslations({
+    locale: user.locale,
+    namespace: "Workspace",
+  });
   const result = await setUpPersonalWorkspace(getDb(), {
     ownerId: user.id,
     name: t("personalName", { name: user.name }),
