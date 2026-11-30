@@ -56,7 +56,8 @@ test("user resets a forgotten password by email", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 1, name: "Reset your password" }),
   ).toBeVisible();
-  await page.getByLabel("Email").fill(email);
+  // The log-in page stays mounted (hidden) after navigating away: skip its field.
+  await page.getByLabel("Email").filter({ visible: true }).fill(email);
   await page.getByRole("button", { name: "Send reset link" }).click();
   await expect(page.getByRole("status")).toContainText(
     "a reset link is on its way",

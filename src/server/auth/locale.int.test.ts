@@ -4,6 +4,7 @@ import { localeCookie } from "@/i18n/config";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { workspaceContextForUser } from "@/server/accounts/workspace-context";
 import { getUserLocale, setUserLocale } from "@/server/accounts/preferences";
+import { listCategories } from "@/server/inventory/categories";
 import {
   createTestAuth,
   signUpVerified,
@@ -20,7 +21,7 @@ import {
 const password = "correct horse battery";
 
 describe("signing up", () => {
-  test("saves the language the visitor was browsing in, and speaks it in the email and workspace name", async () => {
+  test("saves the language the visitor was browsing in, and speaks it in the email, workspace name and starter categories", async () => {
     const { auth, outbox } = createTestAuth();
     const browser = createBrowser(auth);
     browser.setCookie(localeCookie.name, "sr-Latn");
@@ -38,6 +39,14 @@ describe("signing up", () => {
     expect(await getUserLocale(testDb(), user.id)).toBe("sr-Latn");
     const ctx = await workspaceContextForUser(testDb(), user.id);
     expect(await getWorkspace(ctx!)).toMatchObject({ name: "Kutak · Ana" });
+    expect((await listCategories(ctx!)).map(({ name }) => name)).toEqual([
+      "Dugmad",
+      "Heklice",
+      "Pređa",
+      "Pribor",
+      "Punjenje",
+      "Sigurnosne oči",
+    ]);
     expect(outbox.find((sent) => sent.to === email)?.subject).toBe(
       "Potvrdi svoj imejl za Little Nook",
     );

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 
 import { workspaceMembers } from "@/db/schema";
+import { listCategories } from "@/server/inventory/categories";
 
 import { createTestAuth, test, testDb } from "@tests/integration/fixtures";
 import {
@@ -37,6 +38,7 @@ describe("setUpPersonalWorkspace", () => {
       ownerId: user.id,
       name: "Ana's nook",
       currency: "GBP",
+      locale: "en",
     });
 
     expect(result.ok).toBe(true);
@@ -48,6 +50,28 @@ describe("setUpPersonalWorkspace", () => {
     });
   });
 
+  test("seeds the workspace with starter categories in the user's language", async () => {
+    const user = await newGoogleUser();
+
+    await setUpPersonalWorkspace(testDb(), {
+      ownerId: user.id,
+      name: "Kutak · Ana",
+      currency: "RSD",
+      locale: "sr-Latn",
+    });
+
+    const ctx = await workspaceContextForUser(testDb(), user.id);
+    const yarn = (await listCategories(ctx!)).find(
+      (category) => category.name === "Pređa",
+    );
+    expect(yarn?.fields.map(({ name }) => name)).toEqual([
+      "Proizvođač",
+      "Debljina",
+      "Sastav",
+      "Boja",
+    ]);
+  });
+
   test("refuses an unsupported currency and creates nothing", async () => {
     const user = await newGoogleUser();
 
@@ -55,6 +79,7 @@ describe("setUpPersonalWorkspace", () => {
       ownerId: user.id,
       name: "Ana's nook",
       currency: "XYZ",
+      locale: "en",
     });
 
     expect(result).toEqual({ ok: false, error: "invalid-currency" });
@@ -64,7 +89,12 @@ describe("setUpPersonalWorkspace", () => {
   test("never gives a user a second workspace, even when sent twice at once", async () => {
     const user = await newGoogleUser();
     const setUp = (name: string, currency: string) =>
-      setUpPersonalWorkspace(testDb(), { ownerId: user.id, name, currency });
+      setUpPersonalWorkspace(testDb(), {
+        ownerId: user.id,
+        name,
+        currency,
+        locale: "en",
+      });
 
     const results = await Promise.all([
       setUp("First nook", "EUR"),

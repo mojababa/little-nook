@@ -186,6 +186,7 @@ export function createAuth({
                   },
                 ),
                 currency: ctx!.body.currency,
+                locale: accountLocale(user),
               });
             } catch (error) {
               // Without a workspace the account is unusable: remove it so

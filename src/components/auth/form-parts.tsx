@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -78,7 +78,9 @@ export function Field({
 }: { label: string; hint?: string; name: string } & React.ComponentProps<
   typeof Input
 >) {
-  const id = `field-${input.name}`;
+  // Unique per form: Next.js keeps pages navigated away from mounted (hidden),
+  // so two forms with the same field can be in the document at once.
+  const id = useId();
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>

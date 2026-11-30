@@ -9,3 +9,9 @@ export function createDb(url: string) {
 }
 
 export type Db = ReturnType<typeof createDb>;
+
+/** The handle a `db.transaction` callback receives. */
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** Runs queries: the database handle, or a transaction in progress. */
+export type Executor = Db | Tx;

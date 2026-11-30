@@ -1,0 +1,226 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+
+import {
+  archiveCategory,
+  createCategory,
+  deleteCategory,
+  restoreCategory,
+  updateCategory,
+} from "@/server/inventory/categories";
+import {
+  archiveItem,
+  createItem,
+  deleteItem,
+  restoreItem,
+  updateItem,
+} from "@/server/inventory/items";
+import {
+  addVariant,
+  archiveVariant,
+  deleteVariant,
+  restoreVariant,
+  updateVariant,
+} from "@/server/inventory/variants";
+import type { Result } from "@/server/result";
+import { requireWorkspaceContext } from "@/server/session";
+
+import type { InventoryError } from "./errors";
+
+// The inventory's server actions: each checks the session, calls the
+// inventory module and reports its refusal, if any, as an error code the form
+// shows (messages in `Inventory.errors`). Every action is reachable by a
+// direct POST, so nothing here trusts the form beyond what the module checks.
+
+export type FormState = { error: InventoryError | null; saved?: boolean };
+
+const text = (form: FormData, name: string) => String(form.get(name) ?? "");
+
+/** The `field.<id>` inputs of a form: field values by field id. */
+function fieldValues(form: FormData): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const [name, value] of form.entries()) {
+    if (name.startsWith("field.")) values[name.slice(6)] = String(value);
+  }
+  return values;
+}
+
+/**
+ * The category form's field rows, sent as parallel lists. New rows left
+ * blank are dropped: the form starts with one.
+ */
+function categoryFields(form: FormData) {
+  const ids = form.getAll("fieldId").map(String);
+  const names = form.getAll("fieldName").map(String);
+  const kinds = form.getAll("fieldKind").map(String);
+  return names
+    .map((name, index) => ({
+      id: ids[index] || undefined,
+      name,
+      kind: kinds[index] ?? "",
+    }))
+    .filter((field) => field.id || field.name.trim());
+}
+
+function failed(result: Result<unknown, InventoryError>): FormState | null {
+  return result.ok ? null : { error: result.error };
+}
+
+// ── Categories ────────────────────────────────────────────────────────────────
+
+export async function createCategoryAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await createCategory(ctx, {
+    name: text(form, "name"),
+    fields: categoryFields(form),
+  });
+  if (!result.ok) return { error: result.error };
+  redirect("/inventory/categories");
+}
+
+export async function updateCategoryAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await updateCategory(ctx, {
+    id: text(form, "id"),
+    name: text(form, "name"),
+    fields: categoryFields(form),
+  });
+  if (!result.ok) return { error: result.error };
+  redirect("/inventory/categories");
+}
+
+/** Archive, restore or delete (`intent`) the category `id`. */
+export async function categoryLifecycleAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const id = text(form, "id");
+  const intent = text(form, "intent");
+  if (intent === "delete") {
+    const result = await deleteCategory(ctx, id);
+    if (!result.ok) return { error: result.error };
+    redirect("/inventory/categories");
+  }
+  const result =
+    intent === "restore"
+      ? await restoreCategory(ctx, id)
+      : await archiveCategory(ctx, id);
+  refresh();
+  return failed(result) ?? { error: null };
+}
+
+// ── Items ─────────────────────────────────────────────────────────────────────
+
+export async function createItemAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await createItem(ctx, {
+    categoryId: text(form, "categoryId"),
+    name: text(form, "name"),
+    unit: text(form, "unit"),
+    gramsPerSkein: text(form, "gramsPerSkein"),
+    metersPerSkein: text(form, "metersPerSkein"),
+    fieldValues: fieldValues(form),
+  });
+  if (!result.ok) return { error: result.error };
+  redirect(`/inventory/items/${result.value.id}`);
+}
+
+export async function updateItemAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await updateItem(ctx, {
+    id: text(form, "id"),
+    name: text(form, "name"),
+    unit: text(form, "unit"),
+    gramsPerSkein: text(form, "gramsPerSkein"),
+    metersPerSkein: text(form, "metersPerSkein"),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+/** Archive, restore or delete (`intent`) the item `id`. */
+export async function itemLifecycleAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const id = text(form, "id");
+  const intent = text(form, "intent");
+  if (intent === "delete") {
+    const result = await deleteItem(ctx, id);
+    if (!result.ok) return { error: result.error };
+    redirect("/inventory");
+  }
+  const result =
+    intent === "restore"
+      ? await restoreItem(ctx, id)
+      : await archiveItem(ctx, id);
+  refresh();
+  return failed(result) ?? { error: null };
+}
+
+// ── Variants ──────────────────────────────────────────────────────────────────
+
+export async function addVariantAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await addVariant(ctx, {
+    itemId: text(form, "itemId"),
+    name: text(form, "name"),
+    fieldValues: fieldValues(form),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+export async function updateVariantAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await updateVariant(ctx, {
+    id: text(form, "id"),
+    name: text(form, "name"),
+    fieldValues: fieldValues(form),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+/** Archive, restore or delete (`intent`) the variant `id`. */
+export async function variantLifecycleAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const id = text(form, "id");
+  const intent = text(form, "intent");
+  const result =
+    intent === "delete"
+      ? await deleteVariant(ctx, id)
+      : intent === "restore"
+        ? await restoreVariant(ctx, id)
+        : await archiveVariant(ctx, id);
+  refresh();
+  return failed(result) ?? { error: null };
+}
