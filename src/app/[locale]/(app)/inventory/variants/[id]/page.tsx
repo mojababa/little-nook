@@ -58,7 +58,8 @@ async function VariantDetails({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">
           {/* An item without variations: its only variant is the item. */}
-          {variant.name || item.name}
+          {variant.name ||
+            (item.variants.length === 1 ? item.name : t("unnamed"))}
         </h1>
         <p className="text-muted-foreground">
           <Link

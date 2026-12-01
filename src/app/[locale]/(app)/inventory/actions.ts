@@ -108,6 +108,8 @@ export async function updateCategoryAction(
     typedIn: locale,
   });
   if (!result.ok) return { error: result.error };
+  // Low-stock alerts may follow a new default threshold: the bell too.
+  refresh();
   redirect("/inventory/categories");
 }
 
@@ -122,6 +124,8 @@ export async function categoryLifecycleAction(
   if (intent === "delete") {
     const result = await deleteCategory(ctx, id);
     if (!result.ok) return { error: result.error };
+    // Its variants' alerts go with it: the bell too.
+    refresh();
     redirect("/inventory/categories");
   }
   const result =
@@ -148,6 +152,8 @@ export async function createItemAction(
     fieldValues: fieldValues(form),
   });
   if (!result.ok) return { error: result.error };
+  // It may start out low, raising an alert: the bell too.
+  refresh();
   redirect(`/inventory/items/${result.value.id}`);
 }
 
@@ -179,6 +185,8 @@ export async function itemLifecycleAction(
   if (intent === "delete") {
     const result = await deleteItem(ctx, id);
     if (!result.ok) return { error: result.error };
+    // Its variants' alerts go with it: the bell too.
+    refresh();
     redirect("/inventory");
   }
   const result =

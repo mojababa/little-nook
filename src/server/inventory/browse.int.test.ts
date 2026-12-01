@@ -115,6 +115,7 @@ describe("browseInventory", () => {
     expect(items[1]).toEqual({
       id: ids.cottonId,
       name: "Cotton Gold",
+      hasVariations: true,
       unit: "skein",
       archived: false,
       category: { id: ids.yarnId, name: "Yarn", archived: false },
@@ -240,6 +241,40 @@ describe("browseInventory", () => {
 
     expect(await shown(ctx, { lowStock: true })).toEqual([
       "Cotton Gold: Cherry",
+    ]);
+  });
+
+  test("tells items with variations apart, even when the filter shows only their unnamed variant", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+    await updateCategory(ctx, {
+      id: ids.yarnId,
+      name: "Yarn",
+      fields: [ids.color],
+      defaultLowStockThreshold: "2",
+    });
+    const cream = await addVariant(ctx, { itemId: ids.woolId, name: "Cream" });
+    if (!cream.ok) throw new Error(cream.error);
+    await setLowStockThreshold(ctx, { id: cream.value.id, threshold: "0" });
+    const bought = await recordPurchase(ctx, {
+      variantId: cream.value.id,
+      quantity: "1",
+      totalPrice: "5",
+      date: "2026-11-02",
+    });
+    if (!bought.ok) throw new Error(bought.error);
+
+    const [wool] = await browseInventory(ctx, { lowStock: true });
+    const hooks = await browseInventory(ctx, { categoryId: ids.hooksId });
+
+    expect(wool).toMatchObject({
+      name: "Baby Wool",
+      hasVariations: true,
+      variants: [{ id: ids.woolVariantId, name: "" }],
+    });
+    expect(hooks).toMatchObject([
+      { name: "Ergonomic hook", hasVariations: false },
     ]);
   });
 

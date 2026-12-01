@@ -104,7 +104,11 @@ async function Inventory({
     selected ? fieldValueOptions(ctx, selected.id) : {},
   ]);
   const filtered =
-    current.q || current.category || Object.keys(fieldValues).length;
+    current.q ||
+    current.category ||
+    Object.keys(fieldValues).length ||
+    // Archived and running low: neither message alone is right.
+    (current.archived && current.lowStock);
 
   return (
     <>
@@ -149,7 +153,7 @@ function InventoryItem({
     t("onHand", { quantity: t(`units.${item.unit}`, { count: quantity }) });
   const [only] = item.variants;
   // An item without variations shows its details as its own.
-  const simple = item.variants.length === 1 && !only.name;
+  const simple = !item.hasVariations;
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border p-4">

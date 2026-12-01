@@ -1,10 +1,15 @@
-import { describe, expect } from "vitest";
+import { TransactionRollbackError } from "drizzle-orm";
+import { describe, expect, vi } from "vitest";
 
+import { createDb } from "@/db/client";
+import { notifications } from "@/db/schema";
 import {
   addMember,
   createWorkspace,
   test as workspaceTest,
+  testDb,
 } from "@tests/integration/fixtures";
+import { testDatabaseUrl } from "@tests/integration/test-database-url";
 import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
 import { createCategory, updateCategory } from "@/server/inventory/categories";
@@ -311,6 +316,50 @@ describe("low-stock notifications", () => {
     await markAllNotificationsRead(partner);
     await adjust(ctx, ids.variantId, "-1");
     expect(await unreadNotificationCount(partner)).toBe(0);
+  });
+
+  test("failing to update doesn't fail the stock change, and catch up on the next one", async ({
+    maker: ctx,
+  }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "5");
+    // Another transaction holds an open alert for the variant, so raising
+    // one waits on it, and gives up after lock_timeout.
+    const url = new URL(testDatabaseUrl());
+    url.searchParams.set("lock_timeout", "200");
+    const impatient = { ...ctx, db: createDb(url.toString()) };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    let used: unknown;
+    let errorsLogged = 0;
+    try {
+      await testDb()
+        .transaction(async (tx) => {
+          await tx.insert(notifications).values({
+            workspaceId: ctx.workspaceId,
+            kind: "low_stock",
+            variantId: ids.variantId,
+          });
+          used = await recordAdjustment(impatient, {
+            variantId: ids.variantId,
+            quantity: "-4",
+            date: "2026-11-03",
+          }).catch((error: unknown) => error);
+          tx.rollback();
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof TransactionRollbackError)) throw error;
+        });
+    } finally {
+      errorsLogged = logged.mock.calls.length;
+      logged.mockRestore();
+      await impatient.db.$client.end();
+    }
+    expect(used).toMatchObject({ ok: true });
+    expect(errorsLogged).toBe(1);
+    expect(await lowStockAlerts(ctx)).toEqual([]);
+
+    await adjust(ctx, ids.variantId, "-1");
+    expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
   });
 
   test("belong to their workspace", async ({ maker: ctx }) => {

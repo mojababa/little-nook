@@ -37,6 +37,11 @@ export type BrowseFilter = {
 
 export type BrowsedItem = Pick<Item, "id" | "name" | "unit" | "archived"> & {
   category: { id: string; name: string; archived: boolean };
+  /**
+   * Whether it has variations, i.e. more than its default variant, even
+   * when only one matches the filter.
+   */
+  hasVariations: boolean;
   /** The item's variants that match the filter. */
   variants: Variant[];
 };
@@ -60,6 +65,7 @@ export async function browseInventory(
         name: items.name,
         unit: items.unit,
         archivedAt: items.archivedAt,
+        variantCount: sql<number>`(select count(*)::int from ${variants} as all_variants where all_variants.item_id = ${items.id})`,
       },
       category: {
         id: categories.id,
@@ -99,6 +105,7 @@ export async function browseInventory(
         name: item.name,
         unit: item.unit,
         archived: item.archivedAt !== null,
+        hasVariations: item.variantCount > 1,
         category: {
           id: category.id,
           name: category.name,

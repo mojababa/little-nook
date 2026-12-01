@@ -45,12 +45,21 @@ export type Notification = {
 /**
  * Raises a low-stock notification for each of `variantIds` that runs low
  * and has none open, and resolves the open ones of those that don't. Run
- * after anything that changes their stock or threshold.
+ * after anything that changes their stock or threshold, once that change
+ * is saved.
+ *
+ * Never throws: the change it follows went through, so failing it would
+ * only invite the change again. A failure is logged, and the alerts catch
+ * up on the variants' next change.
  */
 export async function refreshLowStock(
   ctx: WorkspaceContext,
   variantIds: string[],
 ): Promise<void> {
+  await bestEffort(() => updateLowStock(ctx, variantIds));
+}
+
+async function updateLowStock(ctx: WorkspaceContext, variantIds: string[]) {
   if (!variantIds.length) return;
   await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
@@ -117,26 +126,37 @@ export async function refreshLowStock(
 
 /**
  * Refreshes the low-stock notifications of a category's variants, e.g.
- * after its default threshold changed.
+ * after its default threshold changed. Never throws, like refreshLowStock.
  */
 export async function refreshCategoryLowStock(
   ctx: WorkspaceContext,
   categoryId: string,
 ): Promise<void> {
-  const rows = await ctx.db
-    .select({ id: variants.id })
-    .from(variants)
-    .innerJoin(items, eq(items.id, variants.itemId))
-    .where(
-      and(
-        eq(items.workspaceId, ctx.workspaceId),
-        eq(items.categoryId, categoryId),
-      ),
+  await bestEffort(async () => {
+    const rows = await ctx.db
+      .select({ id: variants.id })
+      .from(variants)
+      .innerJoin(items, eq(items.id, variants.itemId))
+      .where(
+        and(
+          eq(items.workspaceId, ctx.workspaceId),
+          eq(items.categoryId, categoryId),
+        ),
+      );
+    await updateLowStock(
+      ctx,
+      rows.map((row) => row.id),
     );
-  await refreshLowStock(
-    ctx,
-    rows.map((row) => row.id),
-  );
+  });
+}
+
+/** Runs `update`, logging instead of throwing when it fails. */
+async function bestEffort(update: () => Promise<void>): Promise<void> {
+  try {
+    await update();
+  } catch (error) {
+    console.error("Updating low-stock notifications failed", error);
+  }
 }
 
 /** The workspace's open notifications, newest first, as the member sees them. */
