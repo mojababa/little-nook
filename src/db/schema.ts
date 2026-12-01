@@ -19,6 +19,7 @@ import {
 
 import type { Locale } from "@/i18n/config";
 import type { Currency } from "@/lib/currencies";
+import { transactionTypes } from "@/lib/transaction-types";
 import { itemUnits } from "@/lib/units";
 
 const timestamps = {
@@ -230,12 +231,11 @@ export const variants = pgTable(
 // weighted-average unit cost are derived from the transactions whenever they
 // are read, so editing or deleting one recalculates both.
 
-export const transactionType = pgEnum("ledger_transaction_type", [
-  /** Stock bought: raises On hand and records what was paid. */
-  "purchase",
-  /** A correction of the count, up or down, with no money involved. */
-  "adjustment",
-]);
+/** See `src/lib/transaction-types.ts` for what each type records. */
+export const transactionType = pgEnum(
+  "ledger_transaction_type",
+  transactionTypes,
+);
 
 export const transactions = pgTable(
   "ledger_transactions",
@@ -269,6 +269,12 @@ export const transactions = pgTable(
     check(
       "ledger_transactions_adjustment_check",
       sql`${table.type} <> 'adjustment' or (${table.variantId} is not null and ${table.quantity} <> 0 and ${table.amount} is null)`,
+    ),
+    // Compared as text: migrations run in one database transaction, and
+    // Postgres refuses an enum value in the transaction that added it.
+    check(
+      "ledger_transactions_other_check",
+      sql`${table.type}::text not in ('other_expense', 'other_income') or (${table.variantId} is null and ${table.quantity} is null and ${table.amount} > 0)`,
     ),
   ],
 );

@@ -22,8 +22,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Currency } from "@/lib/currencies";
+import { today } from "@/lib/dates";
 import type { ItemUnit } from "@/lib/units";
-import type { TransactionType } from "@/server/ledger/transactions";
+import type { StockType } from "@/lib/transaction-types";
 
 import { InventoryFormError } from "./form-status";
 
@@ -31,7 +32,7 @@ const initialState: FormState = { error: null };
 
 /** What the dialog records or edits. */
 export type StockDialogTarget =
-  | { record: TransactionType; variantId: string; onHand: number }
+  | { record: StockType; variantId: string; onHand: number }
   | { edit: EditableTransaction };
 
 /**
@@ -59,7 +60,7 @@ const copy = {
 /** A recorded transaction as the edit form starts from it. */
 export type EditableTransaction = {
   id: string;
-  type: TransactionType;
+  type: StockType;
   /** Without a sign, as typed in the locale; `removed` says which way. */
   quantity: string;
   removed: boolean;
@@ -143,7 +144,7 @@ function StockForm({
   onDone,
 }: {
   target: StockDialogTarget;
-  type: TransactionType;
+  type: StockType;
   unit: ItemUnit;
   currency: Currency;
   onDone: () => void;
@@ -338,11 +339,4 @@ function DeleteTransaction({
       <InventoryFormError code={state.error} />
     </form>
   );
-}
-
-/** Today in the user's time zone, as `YYYY-MM-DD`. */
-function today(): string {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }

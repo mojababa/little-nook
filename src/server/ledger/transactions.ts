@@ -1,15 +1,14 @@
 import { and, desc, eq, lte, sql } from "drizzle-orm";
 
 import type { Executor } from "@/db/client";
-import {
-  categories,
-  items,
-  transactions,
-  transactionType,
-  variants,
-} from "@/db/schema";
+import { categories, items, transactions, variants } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
+import {
+  isOther,
+  type OtherType,
+  type StockType,
+} from "@/lib/transaction-types";
 import { maxQuantity, parseMoney, parseQuantity } from "@/server/typed-numbers";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext } from "@/server/context";
@@ -128,9 +127,66 @@ export async function recordCount(
   return result;
 }
 
+/** What the user enters for money paid or received for anything but stock. */
+type OtherInput = Pick<StockChangeInput, "date" | "note" | "typedIn"> & {
+  /** Above 0, in the workspace currency. */
+  amount: string;
+};
+
+type OtherError = "invalid-amount" | "invalid-date";
+
+/** Records money paid for anything but stock, e.g. shipping or a market fee. */
+export function recordOtherExpense(
+  ctx: WorkspaceContext,
+  input: OtherInput,
+): Promise<Result<{ id: string }, OtherError>> {
+  return recordOther(ctx, "other_expense", input);
+}
+
+/** Records money received for anything but a sale, e.g. a tip. */
+export function recordOtherIncome(
+  ctx: WorkspaceContext,
+  input: OtherInput,
+): Promise<Result<{ id: string }, OtherError>> {
+  return recordOther(ctx, "other_income", input);
+}
+
+async function recordOther(
+  ctx: WorkspaceContext,
+  type: OtherType,
+  input: OtherInput,
+): Promise<Result<{ id: string }, OtherError>> {
+  const values = await validateOther(ctx, input);
+  if (!values.ok) return values;
+  const [transaction] = await ctx.db
+    .insert(transactions)
+    .values({ workspaceId: ctx.workspaceId, type, ...values.value })
+    .returning({ id: transactions.id });
+  return ok({ id: transaction.id });
+}
+
+/** The columns an other expense or income stores, checked. */
+async function validateOther(
+  ctx: WorkspaceContext,
+  input: OtherInput,
+): Promise<
+  Result<{ amount: number; date: string; note: string | null }, OtherError>
+> {
+  const { currency } = await getWorkspace(ctx);
+  const amount = parseMoney(
+    input.amount,
+    minorUnitDigits(currency),
+    input.typedIn,
+  );
+  if (!amount) return err("invalid-amount");
+  const dated = validateDated(input);
+  if (!dated.ok) return dated;
+  return ok({ amount, ...dated.value });
+}
+
 async function recordStockChange(
   ctx: WorkspaceContext,
-  type: TransactionType,
+  type: StockType,
   input: StockChangeInput & { variantId: string },
 ): Promise<Result<{ id: string }, StockChangeError | VariantError>> {
   const change = await validateStockChange(ctx, type, input);
@@ -155,22 +211,38 @@ async function recordStockChange(
   return result;
 }
 
+/** A correction of a transaction: the fields its type takes. */
+type TransactionEdit = Pick<StockChangeInput, "date" | "note" | "typedIn"> & {
+  id: string;
+  /** For a purchase or an adjustment. */
+  quantity?: string;
+  /** For a purchase. */
+  totalPrice?: string;
+  /** For an other expense or income. */
+  amount?: string;
+};
+
 /**
- * Corrects a transaction's quantity, price (purchases only), date and note.
- * On hand, the unit cost and low-stock alerts follow, as they are derived
- * from transactions.
+ * Corrects a transaction's date and note, and its quantity and price (stock
+ * changes) or amount (other expenses and income). On hand, the unit cost
+ * and low-stock alerts follow, as they are derived from transactions.
  */
 export async function updateTransaction(
   ctx: WorkspaceContext,
-  input: StockChangeInput & { id: string },
-): Promise<Result<undefined, StockChangeError | "not-found">> {
+  input: TransactionEdit,
+): Promise<Result<undefined, StockChangeError | OtherError | "not-found">> {
   if (!isId(input.id)) return err("not-found");
   const [transaction] = await ctx.db
     .select({ type: transactions.type })
     .from(transactions)
     .where(theTransaction(ctx, input.id));
   if (!transaction) return err("not-found");
-  const change = await validateStockChange(ctx, transaction.type, input);
+  const change = isOther(transaction.type)
+    ? await validateOther(ctx, { ...input, amount: input.amount ?? "" })
+    : await validateStockChange(ctx, transaction.type, {
+        ...input,
+        quantity: input.quantity ?? "",
+      });
   if (!change.ok) return change;
 
   // A transaction keeps its type, so filtering on it again keeps the change
@@ -219,7 +291,7 @@ function theTransaction(ctx: WorkspaceContext, id: string) {
 /** The columns a stock change of `type` stores, checked. */
 async function validateStockChange(
   ctx: WorkspaceContext,
-  type: TransactionType,
+  type: StockType,
   input: StockChangeInput,
 ): Promise<
   Result<
@@ -264,9 +336,10 @@ function validateDated(
   return ok({ date, note: input.note?.trim() || null });
 }
 
+/** A change to a variant's stock. */
 export type Transaction = {
   id: string;
-  type: TransactionType;
+  type: StockType;
   /** The change to On hand, in the item's unit: negative for less stock. */
   quantity: number;
   /** What was paid, in minor units of the workspace currency; null for none. */
@@ -275,8 +348,6 @@ export type Transaction = {
   date: string;
   note: string | null;
 };
-
-export type TransactionType = (typeof transactionType.enumValues)[number];
 
 /** The variant's transactions, latest date first: where its stock went. */
 export async function listVariantTransactions(
@@ -305,7 +376,12 @@ export async function listVariantTransactions(
       desc(transactions.createdAt),
       desc(transactions.id),
     );
-  return rows.map((row) => ({ ...row, quantity: Number(row.quantity) }));
+  return rows.map((row) => ({
+    ...row,
+    // Only stock changes refer to a variant (the table's checks).
+    type: row.type as StockType,
+    quantity: Number(row.quantity),
+  }));
 }
 
 /**
@@ -348,7 +424,7 @@ function theVariant(scope: { workspaceId: string }, id: string) {
 }
 
 /** Whether `text` is a day as `YYYY-MM-DD`, one that exists. */
-function isCalendarDate(text: string): boolean {
+export function isCalendarDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
   const day = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
