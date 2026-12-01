@@ -27,6 +27,7 @@ import {
 import {
   deleteTransaction,
   recordAdjustment,
+  recordCount,
   recordPurchase,
   updateTransaction,
 } from "@/server/ledger/transactions";
@@ -236,6 +237,7 @@ export async function variantLifecycleAction(
 /**
  * The stock change the form enters. An adjustment picks a `direction` and
  * enters the amount without a sign: phone number pads often lack a minus.
+ * (Counting enters the new total instead: see `recordStockAction`.)
  */
 function stockChange(form: FormData) {
   const quantity = text(form, "quantity").trim();
@@ -254,10 +256,13 @@ export async function recordStockAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const input = { variantId: text(form, "variantId"), ...stockChange(form) };
+  const adjustment = text(form, "type") === "adjustment";
   const result =
-    text(form, "type") === "adjustment"
-      ? await recordAdjustment(ctx, input)
-      : await recordPurchase(ctx, input);
+    adjustment && text(form, "direction") === "count"
+      ? await recordCount(ctx, { ...input, counted: text(form, "quantity") })
+      : adjustment
+        ? await recordAdjustment(ctx, input)
+        : await recordPurchase(ctx, input);
   if (!result.ok) return { error: result.error };
   refresh();
   return { error: null, saved: true };

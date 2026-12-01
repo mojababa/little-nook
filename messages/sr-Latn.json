@@ -375,7 +375,8 @@
       "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 12,50.",
       "invalid-date": "Izaberi datum.",
       "variant-not-found": "Ta varijanta više ne postoji.",
-      "variant-archived": "Arhivirano je. Vrati ga, pa beleži stanje."
+      "variant-archived": "Arhivirano je. Vrati ga, pa beleži stanje.",
+      "count-unchanged": "Toliko je već na stanju, pa nema šta da se ispravi."
     },
     "perUnit": {
       "piece": "{cost} po komadu",
@@ -391,11 +392,15 @@
       "restock": "Dopuni",
       "restockIntro": "Zabeleži nabavku. Dodaje se na stanje i menja prosečnu cenu.",
       "adjust": "Ispravi stanje",
-      "adjustIntro": "Posle brojanja zaliha dodaj ili oduzmi razliku. Novac se ne beleži.",
-      "add": "Dodaj",
-      "remove": "Oduzmi",
+      "adjustIntro": "Posle brojanja zaliha unesi novo stanje, ili dodaj ili oduzmi količinu. Novac se ne beleži.",
+      "directions": {
+        "count": "Novo stanje",
+        "add": "Dodaj",
+        "remove": "Oduzmi"
+      },
       "quantity": "Količina ({unit})",
       "change": "Razlika ({unit})",
+      "counted": "Prebrojano ({unit})",
       "totalPrice": "Ukupno plaćeno ({currency})",
       "date": "Datum",
       "note": "Beleška",

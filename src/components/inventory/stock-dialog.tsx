@@ -31,8 +31,14 @@ const initialState: FormState = { error: null };
 
 /** What the dialog records or edits. */
 export type StockDialogTarget =
-  | { record: TransactionType; variantId: string }
+  | { record: TransactionType; variantId: string; onHand: number }
   | { edit: EditableTransaction };
+
+/**
+ * How an adjustment changes the count: to what was counted (only when
+ * recording one), or by an amount added or removed.
+ */
+type Direction = "count" | "add" | "remove";
 
 /** The words that differ between restocking and correcting a count. */
 const copy = {
@@ -157,11 +163,20 @@ function StockForm({
   );
   const ids = {
     quantity: useId(),
+    onHand: useId(),
     price: useId(),
     date: useId(),
     note: useId(),
   };
   const unitName = t(`unitNames.${unit}`).toLocaleLowerCase(locale);
+  // An adjustment stores the difference, so editing one changes that.
+  const directions: Direction[] = editing
+    ? ["add", "remove"]
+    : ["count", "add", "remove"];
+  const [direction, setDirection] = useState<Direction>(
+    editing ? (editing.removed ? "remove" : "add") : "count",
+  );
+  const counting = type === "adjustment" && direction === "count";
 
   return (
     <>
@@ -180,21 +195,17 @@ function StockForm({
         )}
 
         {type === "adjustment" && (
-          <fieldset className="flex gap-4">
-            {(["add", "remove"] as const).map((direction) => (
-              <label
-                key={direction}
-                className="flex items-center gap-2 text-sm"
-              >
+          <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
+            {directions.map((option) => (
+              <label key={option} className="flex items-center gap-2 text-sm">
                 <input
                   type="radio"
                   name="direction"
-                  value={direction}
-                  defaultChecked={
-                    (editing?.removed ?? false) === (direction === "remove")
-                  }
+                  value={option}
+                  checked={direction === option}
+                  onChange={() => setDirection(option)}
                 />
-                {t(`stock.${direction}`)}
+                {t(`stock.directions.${option}`)}
               </label>
             ))}
           </fieldset>
@@ -202,7 +213,9 @@ function StockForm({
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={ids.quantity}>
-            {t(copy[type].quantity, { unit: unitName })}
+            {counting
+              ? t("stock.counted", { unit: unitName })
+              : t(copy[type].quantity, { unit: unitName })}
           </Label>
           <Input
             id={ids.quantity}
@@ -211,8 +224,16 @@ function StockForm({
             autoComplete="off"
             required
             defaultValue={editing?.quantity}
+            aria-describedby={counting ? ids.onHand : undefined}
             className="h-10"
           />
+          {counting && "record" in target && (
+            <p id={ids.onHand} className="text-xs text-muted-foreground">
+              {t("onHand", {
+                quantity: t(`units.${unit}`, { count: target.onHand }),
+              })}
+            </p>
+          )}
         </div>
 
         {type === "purchase" && (

@@ -1,5 +1,6 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
+import type { Executor } from "@/db/client";
 import {
   categories,
   items,
@@ -47,6 +48,64 @@ export function recordAdjustment(
   input: Omit<StockChangeInput, "totalPrice"> & { variantId: string },
 ): Promise<Result<{ id: string }, StockChangeError | VariantError>> {
   return recordStockChange(ctx, "adjustment", input);
+}
+
+/**
+ * Records what was counted of a variant, e.g. after counting the stash: an
+ * adjustment by the difference from On hand, so On hand becomes `counted`.
+ * Refused when nothing would change.
+ */
+export async function recordCount(
+  ctx: WorkspaceContext,
+  input: Omit<StockChangeInput, "quantity" | "totalPrice"> & {
+    variantId: string;
+    counted: string;
+  },
+): Promise<
+  Result<{ id: string }, StockChangeError | VariantError | "count-unchanged">
+> {
+  const counted = parseQuantity(input.counted);
+  if (!counted || Number(counted) < 0) return err("invalid-quantity");
+  const dated = validateDated(input);
+  if (!dated.ok) return dated;
+
+  return ctx.db.transaction(async (tx) => {
+    const scope = { db: tx, workspaceId: ctx.workspaceId };
+    const variant = await findActiveVariant(scope, input.variantId);
+    if (!variant.ok) return variant;
+    // Counts of the same variant take turns, so a form sent twice records
+    // the difference once.
+    await tx
+      .select({ id: variants.id })
+      .from(variants)
+      .where(eq(variants.id, variant.value.id))
+      .for("update");
+    // In numeric, so the difference is exact to the decimal.
+    const [{ difference }] = await tx
+      .select({
+        difference: sql<string>`${counted}::numeric - coalesce(sum(${transactions.quantity}), 0)`,
+      })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.workspaceId, ctx.workspaceId),
+          eq(transactions.variantId, variant.value.id),
+        ),
+      );
+    if (Number(difference) === 0) return err("count-unchanged");
+
+    const [transaction] = await tx
+      .insert(transactions)
+      .values({
+        workspaceId: ctx.workspaceId,
+        type: "adjustment",
+        variantId: variant.value.id,
+        quantity: difference,
+        ...dated.value,
+      })
+      .returning({ id: transactions.id });
+    return ok({ id: transaction.id });
+  });
 }
 
 async function recordStockChange(
@@ -157,9 +216,18 @@ async function validateStockChange(
     amount = paid;
   }
 
+  const dated = validateDated(input);
+  if (!dated.ok) return dated;
+  return ok({ quantity, amount, ...dated.value });
+}
+
+/** The date and note every transaction records, checked. */
+function validateDated(
+  input: Pick<StockChangeInput, "date" | "note">,
+): Result<{ date: string; note: string | null }, "invalid-date"> {
   const date = input.date.trim();
   if (!isCalendarDate(date)) return err("invalid-date");
-  return ok({ quantity, amount, date, note: input.note?.trim() || null });
+  return ok({ date, note: input.note?.trim() || null });
 }
 
 export type Transaction = {
@@ -211,7 +279,7 @@ export async function listVariantTransactions(
  * its item nor its category is archived (as `takesNewStock` shows it).
  */
 async function findActiveVariant(
-  ctx: WorkspaceContext,
+  ctx: { db: Executor; workspaceId: string },
   id: string,
 ): Promise<Result<{ id: string }, VariantError>> {
   if (!isId(id)) return err("variant-not-found");
@@ -236,6 +304,7 @@ async function findActiveVariant(
   }
   return ok({ id: variant.id });
 }
+
 /** Whether `text` is a day as `YYYY-MM-DD`, one that exists. */
 function isCalendarDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;

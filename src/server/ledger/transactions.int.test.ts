@@ -14,6 +14,7 @@ import {
   deleteTransaction,
   listVariantTransactions,
   recordAdjustment,
+  recordCount,
   recordPurchase,
   updateTransaction,
 } from "./transactions";
@@ -504,5 +505,111 @@ describe("an archived variant's history", () => {
 
     expect(updated.ok && deleted.ok).toBe(true);
     expect(await stock(ctx, ids)).toEqual({ onHand: 2, averageUnitCost: 300 });
+  });
+});
+
+describe("recordCount", () => {
+  test("records the difference from On hand as an adjustment", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx);
+    await purchase(ctx, ids.variantId, "5", "15.00");
+
+    const result = await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted: "3,5",
+      date: "2026-11-20",
+      note: "Counted the drawer",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(await stock(ctx, ids)).toEqual({
+      onHand: 3.5,
+      averageUnitCost: 300,
+    });
+    const [latest] = await listVariantTransactions(ctx, ids.variantId);
+    expect(latest).toEqual({
+      id: expect.any(String),
+      type: "adjustment",
+      quantity: -1.5,
+      amount: null,
+      date: "2026-11-20",
+      note: "Counted the drawer",
+    });
+  });
+
+  test("adds stock when more was counted, exactly to the decimal", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx);
+    await purchase(ctx, ids.variantId, "0.1", "1.00");
+    await purchase(ctx, ids.variantId, "0.2", "1.00");
+
+    await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted: "0.7",
+      date: "2026-11-20",
+    });
+
+    expect((await stock(ctx, ids)).onHand).toBe(0.7);
+    const [latest] = await listVariantTransactions(ctx, ids.variantId);
+    expect(latest.quantity).toBe(0.4);
+  });
+
+  test("refuses a count that matches On hand", async ({ ctx }) => {
+    const ids = await yarn(ctx);
+    await purchase(ctx, ids.variantId, "2", "6.00");
+
+    const result = await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted: "2.000",
+      date: "2026-11-20",
+    });
+
+    expect(result).toEqual({ ok: false, error: "count-unchanged" });
+    expect(await listVariantTransactions(ctx, ids.variantId)).toHaveLength(1);
+  });
+
+  test.for([
+    ["a negative count", "-1"],
+    ["no number", "some"],
+  ])("refuses %s", async ([, counted], { ctx }) => {
+    const ids = await yarn(ctx);
+
+    const result = await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted,
+      date: "2026-11-20",
+    });
+
+    expect(result).toEqual({ ok: false, error: "invalid-quantity" });
+  });
+
+  test("records a count of nothing left", async ({ ctx }) => {
+    const ids = await yarn(ctx);
+    await purchase(ctx, ids.variantId, "2", "6.00");
+
+    await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted: "0",
+      date: "2026-11-20",
+    });
+
+    expect(await stock(ctx, ids)).toEqual({ onHand: 0, averageUnitCost: 300 });
+  });
+
+  test("refuses another workspace's variant", async ({ ctx }) => {
+    const theirWorkspace = await createWorkspace();
+    const theirs = await yarn(theirWorkspace);
+    await purchase(theirWorkspace, theirs.variantId, "2", "6.00");
+
+    const result = await recordCount(ctx, {
+      variantId: theirs.variantId,
+      counted: "1",
+      date: "2026-11-20",
+    });
+
+    expect(result).toEqual({ ok: false, error: "variant-not-found" });
+    expect((await stock(theirWorkspace, theirs)).onHand).toBe(2);
   });
 });

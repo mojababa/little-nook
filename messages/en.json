@@ -375,7 +375,8 @@
       "invalid-price": "Enter the price as an amount of 0 or more, like 12.50.",
       "invalid-date": "Choose a date.",
       "variant-not-found": "That variant no longer exists.",
-      "variant-archived": "It is archived. Restore it to record stock."
+      "variant-archived": "It is archived. Restore it to record stock.",
+      "count-unchanged": "That is already the amount on hand, so there is nothing to correct."
     },
     "perUnit": {
       "piece": "{cost} per piece",
@@ -391,11 +392,15 @@
       "restock": "Restock",
       "restockIntro": "Record what you bought. It adds to what you have on hand and updates the average cost.",
       "adjust": "Correct count",
-      "adjustIntro": "Counted your stash? Add or remove the difference. No money is recorded.",
-      "add": "Add",
-      "remove": "Remove",
+      "adjustIntro": "Counted your stash? Enter the new count, or add or remove an amount. No money is recorded.",
+      "directions": {
+        "count": "Set new count",
+        "add": "Add",
+        "remove": "Remove"
+      },
       "quantity": "Quantity ({unit})",
       "change": "Difference ({unit})",
+      "counted": "Counted ({unit})",
       "totalPrice": "Total price paid ({currency})",
       "date": "Date",
       "note": "Note",

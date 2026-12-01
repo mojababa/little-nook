@@ -35,14 +35,22 @@ export function VariantStock({
         {active && (
           <div className="flex flex-wrap gap-2">
             <StockDialog
-              target={{ record: "purchase", variantId: variant.id }}
+              target={{
+                record: "purchase",
+                variantId: variant.id,
+                onHand: variant.onHand,
+              }}
               unit={unit}
               currency={currency}
               label={t("stock.restock")}
               variant="default"
             />
             <StockDialog
-              target={{ record: "adjustment", variantId: variant.id }}
+              target={{
+                record: "adjustment",
+                variantId: variant.id,
+                onHand: variant.onHand,
+              }}
               unit={unit}
               currency={currency}
               label={t("stock.adjust")}
