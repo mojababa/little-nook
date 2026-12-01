@@ -14,6 +14,7 @@ import {
 import { categories, categoryFields, items, variants } from "@/db/schema";
 import type { WorkspaceContext } from "@/server/context";
 import { stockOf } from "@/server/ledger/stock";
+import { fromDecimal } from "@/server/typed-numbers";
 
 import { getCategory } from "./categories";
 import { variantWithStock, type Item, type Variant } from "./items";
@@ -117,11 +118,8 @@ export async function browseInventory(
         },
         stock(variant.id),
         {
-          own: variant.lowStockThreshold,
-          categoryDefault:
-            category.defaultLowStockThreshold === null
-              ? null
-              : Number(category.defaultLowStockThreshold),
+          own: fromDecimal(variant.lowStockThreshold),
+          categoryDefault: fromDecimal(category.defaultLowStockThreshold),
         },
       ),
     );

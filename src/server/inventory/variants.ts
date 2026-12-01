@@ -71,6 +71,8 @@ export async function addVariant(
       fieldValues: fieldValues.value,
     })
     .returning({ id: variants.id });
+  // It starts out of stock, which may already be low.
+  await refreshLowStock(ctx, [variant.id]);
   return ok({ id: variant.id });
 }
 

@@ -3,12 +3,14 @@ import { and, asc, eq } from "drizzle-orm";
 import { categories, items, variants } from "@/db/schema";
 import { isItemUnit, type ItemUnit } from "@/lib/units";
 import type { WorkspaceContext } from "@/server/context";
+import { refreshLowStock } from "@/server/notifications/notifications";
 import { stockOf, type Stock } from "@/server/ledger/stock";
 import { err, ok, type Result } from "@/server/result";
+import { fromDecimal } from "@/server/typed-numbers";
 
 import { getCategory, type Category } from "./categories";
 import { deleteUnlessInHistory } from "./history";
-import { lowStockOf, type LowStock } from "./low-stock";
+import { lowStockOf, type LowStock, type Thresholds } from "./low-stock";
 import { isId, normalizeFieldValues, parseDecimal } from "./values";
 
 export type Variant = {
@@ -101,7 +103,7 @@ export async function createItem(
   const fieldValues = normalizeFieldValues(category.fields, input.fieldValues);
   if (!fieldValues.ok) return fieldValues;
 
-  return ctx.db.transaction(async (tx) => {
+  const created = await ctx.db.transaction(async (tx) => {
     const [item] = await tx
       .insert(items)
       .values({
@@ -118,8 +120,11 @@ export async function createItem(
         fieldValues: fieldValues.value,
       })
       .returning({ id: variants.id });
-    return ok({ id: item.id, variantId: variant.id });
+    return { id: item.id, variantId: variant.id };
   });
+  // It starts out of stock, which may already be low.
+  await refreshLowStock(ctx, [created.variantId]);
+  return ok(created);
 }
 
 /** Changes an item's name, unit and skein size. Its category stays. */
@@ -187,8 +192,8 @@ export async function getItem(
     id: row.id,
     name: row.name,
     unit: row.unit,
-    gramsPerSkein: toNumber(row.gramsPerSkein),
-    metersPerSkein: toNumber(row.metersPerSkein),
+    gramsPerSkein: fromDecimal(row.gramsPerSkein),
+    metersPerSkein: fromDecimal(row.metersPerSkein),
     archived: row.archivedAt !== null,
     category: category!,
     variants: variantRows.map(({ archivedAt, lowStockThreshold, ...variant }) =>
@@ -196,7 +201,7 @@ export async function getItem(
         { ...variant, archived: archivedAt !== null },
         stock(variant.id),
         {
-          own: lowStockThreshold,
+          own: fromDecimal(lowStockThreshold),
           categoryDefault: category!.defaultLowStockThreshold,
         },
       ),
@@ -216,14 +221,10 @@ export function takesNewStock(item: Item, variant: Variant): boolean {
 export function variantWithStock(
   variant: Pick<Variant, "id" | "name" | "fieldValues" | "archived">,
   stock: Stock,
-  thresholds: Parameters<typeof lowStockOf>[1],
+  thresholds: Thresholds,
 ): Variant {
   // Available equals On hand until reservations exist.
   return { ...variant, ...stock, ...lowStockOf(stock.onHand, thresholds) };
-}
-
-function toNumber(decimal: string | null): number | null {
-  return decimal === null ? null : Number(decimal);
 }
 
 /**

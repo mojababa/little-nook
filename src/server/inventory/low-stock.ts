@@ -15,13 +15,15 @@ export type LowStock = {
   lowStock: boolean;
 };
 
+/** A variant's own low-stock threshold and its category's default. */
+export type Thresholds = { own: number | null; categoryDefault: number | null };
+
 /** Whether a variant with `available` and these thresholds runs low. */
 export function lowStockOf(
   available: number,
-  thresholds: { own: string | null; categoryDefault: number | null },
+  { own, categoryDefault }: Thresholds,
 ): LowStock {
-  const own = thresholds.own === null ? null : Number(thresholds.own);
-  const effective = own ?? thresholds.categoryDefault;
+  const effective = own ?? categoryDefault;
   return {
     lowStockThreshold: own,
     effectiveThreshold: effective,

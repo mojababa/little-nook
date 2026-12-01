@@ -7,6 +7,7 @@ import { lowStockOf } from "@/server/inventory/low-stock";
 import { isId } from "@/server/inventory/values";
 import { stockOf } from "@/server/ledger/stock";
 import { err, ok, type Result } from "@/server/result";
+import { fromDecimal } from "@/server/typed-numbers";
 
 // In-app notifications. A low-stock notification is open while its variant
 // runs low (see ../inventory/low-stock.ts): there is at most one open per
@@ -71,8 +72,8 @@ export async function refreshLowStock(
       .filter(
         (row) =>
           lowStockOf(stock(row.id).onHand, {
-            own: row.own,
-            categoryDefault: toNumber(row.categoryDefault),
+            own: fromDecimal(row.own),
+            categoryDefault: fromDecimal(row.categoryDefault),
           }).lowStock,
       )
       .map((row) => row.id);
@@ -171,8 +172,8 @@ export async function listNotifications(
         unit: row.item.unit,
         available,
         threshold: lowStockOf(available, {
-          own: row.variant.own,
-          categoryDefault: toNumber(row.categoryDefault),
+          own: fromDecimal(row.variant.own),
+          categoryDefault: fromDecimal(row.categoryDefault),
         }).effectiveThreshold,
       },
     };
@@ -219,7 +220,13 @@ export async function markNotificationRead(
     await ctx.db
       .update(notifications)
       .set({ readAt: new Date() })
-      .where(and(eq(notifications.id, id), isNull(notifications.readAt)));
+      .where(
+        and(
+          eq(notifications.id, id),
+          eq(notifications.workspaceId, ctx.workspaceId),
+          isNull(notifications.readAt),
+        ),
+      );
   }
   return ok({ variantId: notification.variantId });
 }
@@ -260,8 +267,4 @@ function listed(ctx: WorkspaceContext) {
     isNull(items.archivedAt),
     isNull(categories.archivedAt),
   );
-}
-
-function toNumber(decimal: string | null): number | null {
-  return decimal === null ? null : Number(decimal);
 }

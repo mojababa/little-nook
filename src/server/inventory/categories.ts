@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/config";
 import type { WorkspaceContext } from "@/server/context";
 import { refreshCategoryLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
+import { fromDecimal } from "@/server/typed-numbers";
 
 import { deleteUnlessInHistory } from "./history";
 import { parseThreshold } from "./low-stock";
@@ -266,7 +267,7 @@ export async function getCategory(
   return {
     id: row.id,
     name: row.name,
-    defaultLowStockThreshold: toNumber(row.defaultLowStockThreshold),
+    defaultLowStockThreshold: fromDecimal(row.defaultLowStockThreshold),
     archived: row.archivedAt !== null,
     fields: fields.get(row.id) ?? [],
   };
@@ -304,7 +305,7 @@ export async function listCategories(
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
-    defaultLowStockThreshold: toNumber(row.defaultLowStockThreshold),
+    defaultLowStockThreshold: fromDecimal(row.defaultLowStockThreshold),
     archived: row.archivedAt !== null,
     fields: fields.get(row.id) ?? [],
   }));
@@ -388,8 +389,4 @@ export function deleteCategory(ctx: WorkspaceContext, id: string) {
       return deleted ? ok() : err("not-found");
     },
   );
-}
-
-function toNumber(decimal: string | null): number | null {
-  return decimal === null ? null : Number(decimal);
 }

@@ -78,3 +78,8 @@ function thousandsSeparator(locale: Locale): string | undefined {
 
 /** Quantities are stored below this, with `quantityDigits` decimals. */
 export const maxQuantity = 1e11;
+
+/** A stored decimal (numeric columns read as text) as a number. */
+export function fromDecimal(decimal: string | null): number | null {
+  return decimal === null ? null : Number(decimal);
+}

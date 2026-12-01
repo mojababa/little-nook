@@ -200,6 +200,33 @@ describe("low-stock notifications", () => {
     expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
   });
 
+  test("are raised for a new variant that starts at or below its category's default", async ({
+    ctx,
+  }) => {
+    const category = await createCategory(ctx, {
+      name: "Safety eyes",
+      fields: [],
+      defaultLowStockThreshold: "0",
+    });
+    if (!category.ok) throw new Error(category.error);
+
+    const item = await createItem(ctx, {
+      categoryId: category.value.id,
+      name: "Eyes 10 mm",
+      unit: "piece",
+    });
+    if (!item.ok) throw new Error(item.error);
+    const black = await addVariant(ctx, {
+      itemId: item.value.id,
+      name: "Black",
+    });
+    if (!black.ok) throw new Error(black.error);
+
+    expect((await lowStockAlerts(ctx)).sort()).toEqual(
+      [item.value.variantId, black.value.id].sort(),
+    );
+  });
+
   test("aren't raised for a variant without any threshold", async ({ ctx }) => {
     const ids = await yarn(ctx, "");
 

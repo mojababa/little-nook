@@ -4,10 +4,8 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
-import { getDb } from "@/db";
-import { workspaceContextForUser } from "@/server/accounts/workspace-context";
 import { unreadNotificationCount } from "@/server/notifications/notifications";
-import { currentUser } from "@/server/session";
+import { currentWorkspaceContext } from "@/server/session";
 
 /**
  * The bell linking to the notifications, with how many are unread. The
@@ -24,9 +22,8 @@ export function NotificationBell() {
 
 async function CountedBell() {
   const t = await getTranslations("Notifications");
-  // The session gate redirects when there's no one to count for.
-  const user = await currentUser();
-  const ctx = user && (await workspaceContextForUser(getDb(), user.id));
+  // The page's session check redirects when there's no one to count for.
+  const ctx = await currentWorkspaceContext();
   const unread = ctx ? await unreadNotificationCount(ctx) : 0;
   return (
     <BellLink
