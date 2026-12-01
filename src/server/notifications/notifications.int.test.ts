@@ -1,0 +1,269 @@
+import { describe, expect } from "vitest";
+
+import { createWorkspace, test } from "@tests/integration/fixtures";
+import type { WorkspaceContext } from "@/server/context";
+import { createCategory, updateCategory } from "@/server/inventory/categories";
+import { archiveItem, createItem, restoreItem } from "@/server/inventory/items";
+import { addVariant, setLowStockThreshold } from "@/server/inventory/variants";
+import {
+  deleteTransaction,
+  recordAdjustment,
+  recordCount,
+  recordPurchase,
+  updateTransaction,
+} from "@/server/ledger/transactions";
+
+import {
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  unreadNotificationCount,
+} from "./notifications";
+
+/** A yarn without variations, alerting at `threshold` skeins: its ids. */
+async function yarn(ctx: WorkspaceContext, threshold: string) {
+  const category = await createCategory(ctx, { name: "Yarn", fields: [] });
+  if (!category.ok) throw new Error(category.error);
+  const item = await createItem(ctx, {
+    categoryId: category.value.id,
+    name: "Cotton Gold",
+    unit: "skein",
+  });
+  if (!item.ok) throw new Error(item.error);
+  const set = await setLowStockThreshold(ctx, {
+    id: item.value.variantId,
+    threshold,
+  });
+  if (!set.ok) throw new Error(set.error);
+  return {
+    categoryId: category.value.id,
+    itemId: item.value.id,
+    variantId: item.value.variantId,
+  };
+}
+
+async function restock(
+  ctx: WorkspaceContext,
+  variantId: string,
+  quantity: string,
+) {
+  const result = await recordPurchase(ctx, {
+    variantId,
+    quantity,
+    totalPrice: "10",
+    date: "2026-11-02",
+  });
+  if (!result.ok) throw new Error(result.error);
+  return result.value.id;
+}
+
+async function adjust(
+  ctx: WorkspaceContext,
+  variantId: string,
+  quantity: string,
+) {
+  const result = await recordAdjustment(ctx, {
+    variantId,
+    quantity,
+    date: "2026-11-03",
+  });
+  if (!result.ok) throw new Error(result.error);
+  return result.value.id;
+}
+
+/** The variants the workspace is told run low, as the list shows them. */
+async function lowStockAlerts(ctx: WorkspaceContext) {
+  const listed = await listNotifications(ctx);
+  return listed.map((notification) => notification.variant.id);
+}
+
+describe("low-stock notifications", () => {
+  test("are raised when Available drops to the threshold", async ({ ctx }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "5");
+    expect(await lowStockAlerts(ctx)).toEqual([]);
+
+    await adjust(ctx, ids.variantId, "-3");
+
+    const [notification] = await listNotifications(ctx);
+    expect(notification).toMatchObject({
+      kind: "low-stock",
+      read: false,
+      variant: {
+        id: ids.variantId,
+        name: "",
+        itemName: "Cotton Gold",
+        unit: "skein",
+        available: 2,
+        threshold: 2,
+      },
+    });
+    expect(await unreadNotificationCount(ctx)).toBe(1);
+  });
+
+  test("are raised once per variant, however often it drops further", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "5");
+
+    await adjust(ctx, ids.variantId, "-3");
+    await adjust(ctx, ids.variantId, "-1");
+    await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted: "0",
+      date: "2026-11-04",
+    });
+
+    expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
+    expect(await unreadNotificationCount(ctx)).toBe(1);
+  });
+
+  test("resolve themselves once a restock lifts Available above the threshold", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "1");
+    expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
+
+    await restock(ctx, ids.variantId, "1");
+    expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
+
+    await restock(ctx, ids.variantId, "0.5");
+    expect(await lowStockAlerts(ctx)).toEqual([]);
+    expect(await unreadNotificationCount(ctx)).toBe(0);
+  });
+
+  test("are raised anew, unread, when the variant runs low again", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "1");
+    const [first] = await listNotifications(ctx);
+    await markNotificationRead(ctx, first.id);
+    await restock(ctx, ids.variantId, "5");
+
+    await adjust(ctx, ids.variantId, "-5");
+
+    const [again] = await listNotifications(ctx);
+    expect(again.id).not.toBe(first.id);
+    expect(again.read).toBe(false);
+  });
+
+  test("follow a transaction being corrected or deleted", async ({ ctx }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "5");
+    const used = await adjust(ctx, ids.variantId, "-1");
+
+    await updateTransaction(ctx, {
+      id: used,
+      quantity: "-4",
+      date: "2026-11-03",
+    });
+    expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
+
+    await deleteTransaction(ctx, used);
+    expect(await lowStockAlerts(ctx)).toEqual([]);
+  });
+
+  test("follow the variant's threshold being set or cleared", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "5");
+
+    await setLowStockThreshold(ctx, { id: ids.variantId, threshold: "5" });
+    expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
+
+    await setLowStockThreshold(ctx, { id: ids.variantId, threshold: "" });
+    expect(await lowStockAlerts(ctx)).toEqual([]);
+  });
+
+  test("follow the category's default threshold for variants that inherit it", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx, "");
+    const red = await addVariant(ctx, { itemId: ids.itemId, name: "Red" });
+    if (!red.ok) throw new Error(red.error);
+    await setLowStockThreshold(ctx, { id: red.value.id, threshold: "1" });
+    await restock(ctx, ids.variantId, "3");
+    await restock(ctx, red.value.id, "3");
+
+    await updateCategory(ctx, {
+      id: ids.categoryId,
+      name: "Yarn",
+      fields: [],
+      defaultLowStockThreshold: "4",
+    });
+
+    // Red keeps its own threshold of 1.
+    expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
+  });
+
+  test("aren't raised for a variant without any threshold", async ({ ctx }) => {
+    const ids = await yarn(ctx, "");
+
+    await restock(ctx, ids.variantId, "1");
+    await adjust(ctx, ids.variantId, "-1");
+
+    expect(await lowStockAlerts(ctx)).toEqual([]);
+  });
+
+  test("once read, stay listed but no longer count as unread", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "1");
+    const [notification] = await listNotifications(ctx);
+
+    const result = await markNotificationRead(ctx, notification.id);
+
+    expect(result).toEqual({ ok: true, value: { variantId: ids.variantId } });
+    expect(await listNotifications(ctx)).toMatchObject([{ read: true }]);
+    expect(await unreadNotificationCount(ctx)).toBe(0);
+  });
+
+  test("can all be marked read at once", async ({ ctx }) => {
+    const ids = await yarn(ctx, "2");
+    const red = await addVariant(ctx, { itemId: ids.itemId, name: "Red" });
+    if (!red.ok) throw new Error(red.error);
+    await restock(ctx, ids.variantId, "1");
+    await restock(ctx, red.value.id, "0.5");
+    await setLowStockThreshold(ctx, { id: red.value.id, threshold: "1" });
+    expect(await unreadNotificationCount(ctx)).toBe(2);
+
+    await markAllNotificationsRead(ctx);
+
+    expect(await unreadNotificationCount(ctx)).toBe(0);
+  });
+
+  test("are hidden while the variant or its item is archived", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "1");
+
+    await archiveItem(ctx, ids.itemId);
+    expect(await lowStockAlerts(ctx)).toEqual([]);
+    expect(await unreadNotificationCount(ctx)).toBe(0);
+
+    await restoreItem(ctx, ids.itemId);
+    expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
+  });
+
+  test("belong to their workspace", async ({ ctx }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "1");
+    const [notification] = await listNotifications(ctx);
+    const other = await createWorkspace();
+
+    expect(await listNotifications(other)).toEqual([]);
+    expect(await unreadNotificationCount(other)).toBe(0);
+    expect(await markNotificationRead(other, notification.id)).toEqual({
+      ok: false,
+      error: "not-found",
+    });
+    await markAllNotificationsRead(other);
+    expect(await unreadNotificationCount(ctx)).toBe(1);
+  });
+});

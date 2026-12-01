@@ -4,10 +4,20 @@ import { createWorkspace, test } from "@tests/integration/fixtures";
 import type { WorkspaceContext } from "@/server/context";
 import { recordPurchase } from "@/server/ledger/transactions";
 
-import { archiveCategory, createCategory, getCategory } from "./categories";
+import {
+  archiveCategory,
+  createCategory,
+  getCategory,
+  updateCategory,
+} from "./categories";
 import { browseInventory, fieldValueOptions } from "./browse";
 import { archiveItem, createItem } from "./items";
-import { addVariant, archiveVariant, updateVariant } from "./variants";
+import {
+  addVariant,
+  archiveVariant,
+  setLowStockThreshold,
+  updateVariant,
+} from "./variants";
 
 /**
  * Yarn (Color): Cotton Gold in Red and Blue, Baby Wool in Red.
@@ -65,6 +75,7 @@ async function stash(ctx: WorkspaceContext) {
     cherryId: cotton.value.variantId,
     navyId: blue.value.id,
     woolId: wool.value.id,
+    woolVariantId: wool.value.variantId,
     hookId: hook.value.id,
   };
 }
@@ -115,6 +126,9 @@ describe("browseInventory", () => {
           archived: false,
           onHand: 2,
           averageUnitCost: 300,
+          lowStockThreshold: null,
+          effectiveThreshold: null,
+          lowStock: false,
         },
         {
           id: ids.navyId,
@@ -123,6 +137,9 @@ describe("browseInventory", () => {
           archived: false,
           onHand: 0,
           averageUnitCost: null,
+          lowStockThreshold: null,
+          effectiveThreshold: null,
+          lowStock: false,
         },
       ],
     });
@@ -193,6 +210,37 @@ describe("browseInventory", () => {
         fieldValues: { [ids.size.id]: " " },
       }),
     ).toEqual(["Ergonomic hook: —"]);
+  });
+
+  test("filters by low stock, showing just the variants running low", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+    // Yarn alerts at 2 by default; Navy at 0; hooks never.
+    await updateCategory(ctx, {
+      id: ids.yarnId,
+      name: "Yarn",
+      fields: [ids.color],
+      defaultLowStockThreshold: "2",
+    });
+    await setLowStockThreshold(ctx, { id: ids.navyId, threshold: "0" });
+    for (const [variantId, quantity] of [
+      [ids.cherryId, "2"],
+      [ids.navyId, "1"],
+      [ids.woolVariantId, "50"],
+    ]) {
+      const bought = await recordPurchase(ctx, {
+        variantId,
+        quantity,
+        totalPrice: "5",
+        date: "2026-11-02",
+      });
+      if (!bought.ok) throw new Error(bought.error);
+    }
+
+    expect(await shown(ctx, { lowStock: true })).toEqual([
+      "Cotton Gold: Cherry",
+    ]);
   });
 
   test("hides archived variants, items and categories, and shows only them when asked", async ({

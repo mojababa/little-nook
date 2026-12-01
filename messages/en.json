@@ -345,7 +345,9 @@
       "showActive": "Show active categories",
       "noArchived": "No category is archived.",
       "archivedNotice": "This category is archived: it and its items are hidden from your inventory but kept for your history.",
-      "backToCategories": "Back to categories"
+      "backToCategories": "Back to categories",
+      "defaultThreshold": "Default low-stock alert",
+      "defaultThresholdHint": "Alert when a variant's stock drops to this or below, counted in its item's unit, unless the variant sets its own. Leave blank for no alert."
     },
     "lifecycle": {
       "archive": "Archive",
@@ -377,7 +379,8 @@
       "invalid-date": "Choose a date.",
       "variant-not-found": "That variant no longer exists.",
       "variant-archived": "It is archived. Restore it to record stock.",
-      "count-unchanged": "That is already the amount on hand, so there is nothing to correct."
+      "count-unchanged": "That is already the amount on hand, so there is nothing to correct.",
+      "invalid-threshold": "Enter a low-stock threshold of 0 or more, with at most 3 decimals and no thousands separator, or leave it blank."
     },
     "perUnit": {
       "piece": "{cost} per piece",
@@ -428,6 +431,17 @@
         "adjustment": "adjustment"
       },
       "archivedNotice": "This variant, its item or its category is archived, so it takes no new stock. Restore it to restock. Its history can still be corrected."
+    },
+    "lowStock": "Low stock",
+    "lowStockOnly": "Low stock only",
+    "noLowStock": "Nothing is running low.",
+    "threshold": {
+      "title": "Low-stock alert",
+      "label": "Alert when stock drops to",
+      "hintInherited": "Leave blank to use the category's default: {quantity}.",
+      "hintNoDefault": "Leave blank for no alert: its category has no default.",
+      "current": "You're alerted at {quantity} or less.",
+      "none": "No low-stock alert is set."
     }
   },
   "Workspace": {
@@ -435,5 +449,16 @@
   },
   "LanguageSwitcher": {
     "label": "Language"
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "unread": "{count, plural, one {# unread notification} other {# unread notifications}}",
+    "empty": "No notifications. You'll find low-stock alerts here.",
+    "lowStock": "{name} is running low",
+    "left": "{quantity} left, alert at {threshold}",
+    "new": "New",
+    "markRead": "Mark as read",
+    "markAllRead": "Mark all as read"
   }
 }

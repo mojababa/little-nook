@@ -13,6 +13,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -146,6 +147,11 @@ export const categories = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text().notNull(),
+    /**
+     * The low-stock threshold of the category's variants that set none of
+     * their own, in each item's unit. Null for no alerts by default.
+     */
+    defaultLowStockThreshold: numeric({ precision: 14, scale: 3 }),
     /** Set while archived: hidden by default, kept for history. */
     archivedAt: timestamp({ withTimezone: true }),
     ...timestamps,
@@ -207,6 +213,11 @@ export const variants = pgTable(
     name: text().notNull().default(""),
     /** The category's field values, by field id. Blank values are left out. */
     fieldValues: jsonb().$type<Record<string, string>>().notNull().default({}),
+    /**
+     * Alert when Available drops to or below this, in the item's unit. Null
+     * to use the category's default.
+     */
+    lowStockThreshold: numeric({ precision: 14, scale: 3 }),
     archivedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
@@ -258,6 +269,41 @@ export const transactions = pgTable(
     check(
       "ledger_transactions_adjustment_check",
       sql`${table.type} <> 'adjustment' or (${table.variantId} is not null and ${table.quantity} <> 0 and ${table.amount} is null)`,
+    ),
+  ],
+);
+
+// ── Notifications ─────────────────────────────────────────────────────────────
+//
+// In-app only. A notification stays open while what it reports holds, and is
+// resolved (kept, but no longer listed) once it doesn't.
+
+export const notificationKind = pgEnum("notification_kind", ["low_stock"]);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    kind: notificationKind().notNull(),
+    /** For low stock: the variant running low. Not history: goes with it. */
+    variantId: uuid().references(() => variants.id, { onDelete: "cascade" }),
+    readAt: timestamp({ withTimezone: true }),
+    /** Set once what it reports no longer holds, e.g. after a restock. */
+    resolvedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.workspaceId),
+    // One open low-stock notification per variant.
+    uniqueIndex("notifications_open_low_stock_index")
+      .on(table.variantId)
+      .where(sql`${table.kind} = 'low_stock' and ${table.resolvedAt} is null`),
+    check(
+      "notifications_low_stock_check",
+      sql`${table.kind} <> 'low_stock' or ${table.variantId} is not null`,
     ),
   ],
 );

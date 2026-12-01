@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { FieldValues } from "@/components/inventory/field-values";
+import { LowStockBadge } from "@/components/inventory/low-stock-badge";
 import {
   InventoryFilters,
   type InventorySearchParams,
@@ -35,6 +36,7 @@ function parseSearchParams(params: SearchParams): InventorySearchParams {
     category: one(params.category),
     fieldValues,
     archived: one(params.archived) === "1",
+    lowStock: one(params.low) === "1",
   };
 }
 
@@ -97,6 +99,7 @@ async function Inventory({
       categoryId: current.category || undefined,
       fieldValues,
       archived: current.archived,
+      lowStock: current.lowStock,
     }),
     selected ? fieldValueOptions(ctx, selected.id) : {},
   ]);
@@ -126,6 +129,7 @@ async function Inventory({
       ) : (
         <EmptyInventory
           archived={current.archived}
+          lowStock={current.lowStock}
           filtered={Boolean(filtered)}
         />
       )}
@@ -164,7 +168,10 @@ function InventoryItem({
       {simple ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <FieldValues fields={category.fields} values={only.fieldValues} />
-          <span className="text-sm">{onHand(only.onHand)}</span>
+          <span className="flex items-center gap-2 text-sm">
+            {only.lowStock && <LowStockBadge />}
+            {onHand(only.onHand)}
+          </span>
         </div>
       ) : (
         <ul className="flex flex-col divide-y">
@@ -188,7 +195,10 @@ function InventoryItem({
                   values={variant.fieldValues}
                 />
               </div>
-              <span className="text-sm">{onHand(variant.onHand)}</span>
+              <span className="flex items-center gap-2 text-sm">
+                {variant.lowStock && <LowStockBadge />}
+                {onHand(variant.onHand)}
+              </span>
             </li>
           ))}
         </ul>
@@ -199,15 +209,23 @@ function InventoryItem({
 
 function EmptyInventory({
   archived,
+  lowStock,
   filtered,
 }: {
   archived: boolean;
+  lowStock: boolean;
   filtered: boolean;
 }) {
   const t = useTranslations("Inventory");
   return (
     <p className="text-muted-foreground">
-      {archived ? t("noArchived") : filtered ? t("noMatches") : t("empty")}
+      {filtered
+        ? t("noMatches")
+        : archived
+          ? t("noArchived")
+          : lowStock
+            ? t("noLowStock")
+            : t("empty")}
     </p>
   );
 }

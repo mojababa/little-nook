@@ -36,6 +36,13 @@
       "when": 1796084050977,
       "tag": "0004_stock_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796124176339,
+      "tag": "0005_low_stock_notifications",
+      "breakpoints": true
     }
   ]
 }

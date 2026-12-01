@@ -16,7 +16,7 @@ import type { WorkspaceContext } from "@/server/context";
 import { stockOf } from "@/server/ledger/stock";
 
 import { getCategory } from "./categories";
-import type { Item, Variant } from "./items";
+import { variantWithStock, type Item, type Variant } from "./items";
 import { isId, parseDecimal } from "./values";
 
 export type BrowseFilter = {
@@ -30,6 +30,8 @@ export type BrowseFilter = {
    * of only what isn't.
    */
   archived?: boolean;
+  /** Show only variants running low (see ./low-stock.ts). */
+  lowStock?: boolean;
 };
 
 export type BrowsedItem = Pick<Item, "id" | "name" | "unit" | "archived"> & {
@@ -61,12 +63,14 @@ export async function browseInventory(
       category: {
         id: categories.id,
         name: categories.name,
+        defaultLowStockThreshold: categories.defaultLowStockThreshold,
         archivedAt: categories.archivedAt,
       },
       variant: {
         id: variants.id,
         name: variants.name,
         fieldValues: variants.fieldValues,
+        lowStockThreshold: variants.lowStockThreshold,
         archivedAt: variants.archivedAt,
       },
     })
@@ -103,15 +107,32 @@ export async function browseInventory(
       };
       byItem.set(item.id, browsed);
     }
-    browsed.variants.push({
-      id: variant.id,
-      name: variant.name,
-      fieldValues: variant.fieldValues,
-      archived: variant.archivedAt !== null,
-      ...stock(variant.id),
-    });
+    browsed.variants.push(
+      variantWithStock(
+        {
+          id: variant.id,
+          name: variant.name,
+          fieldValues: variant.fieldValues,
+          archived: variant.archivedAt !== null,
+        },
+        stock(variant.id),
+        {
+          own: variant.lowStockThreshold,
+          categoryDefault:
+            category.defaultLowStockThreshold === null
+              ? null
+              : Number(category.defaultLowStockThreshold),
+        },
+      ),
+    );
   }
-  return [...byItem.values()];
+  const browsed = [...byItem.values()];
+  if (!filter.lowStock) return browsed;
+  // Whether a variant runs low depends on its stock, known only now.
+  return browsed.flatMap((item) => {
+    const low = item.variants.filter((variant) => variant.lowStock);
+    return low.length ? [{ ...item, variants: low }] : [];
+  });
 }
 
 /** The query conditions for `filter`, or undefined when nothing can match. */

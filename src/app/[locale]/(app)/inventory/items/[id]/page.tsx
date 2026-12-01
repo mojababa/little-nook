@@ -92,6 +92,7 @@ async function ItemDetails({ params }: { params: Promise<{ id: string }> }) {
             variant={only}
             unit={item.unit}
             currency={workspace.currency}
+            categoryDefault={item.category.defaultLowStockThreshold}
             active={takesNewStock(item, only)}
             history={history}
           />

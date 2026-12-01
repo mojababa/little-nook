@@ -8,6 +8,7 @@ import { err, ok, type Result } from "@/server/result";
 
 import { getCategory, type Category } from "./categories";
 import { deleteUnlessInHistory } from "./history";
+import { lowStockOf, type LowStock } from "./low-stock";
 import { isId, normalizeFieldValues, parseDecimal } from "./values";
 
 export type Variant = {
@@ -17,7 +18,8 @@ export type Variant = {
   /** By field id; blank values are left out. */
   fieldValues: Record<string, string>;
   archived: boolean;
-} & Stock;
+} & Stock &
+  LowStock;
 
 export type Item = {
   id: string;
@@ -165,6 +167,7 @@ export async function getItem(
         id: variants.id,
         name: variants.name,
         fieldValues: variants.fieldValues,
+        lowStockThreshold: variants.lowStockThreshold,
         archivedAt: variants.archivedAt,
       })
       .from(variants)
@@ -188,11 +191,16 @@ export async function getItem(
     metersPerSkein: toNumber(row.metersPerSkein),
     archived: row.archivedAt !== null,
     category: category!,
-    variants: variantRows.map(({ archivedAt, ...variant }) => ({
-      ...variant,
-      archived: archivedAt !== null,
-      ...stock(variant.id),
-    })),
+    variants: variantRows.map(({ archivedAt, lowStockThreshold, ...variant }) =>
+      variantWithStock(
+        { ...variant, archived: archivedAt !== null },
+        stock(variant.id),
+        {
+          own: lowStockThreshold,
+          categoryDefault: category!.defaultLowStockThreshold,
+        },
+      ),
+    ),
   };
 }
 
@@ -202,6 +210,16 @@ export async function getItem(
  */
 export function takesNewStock(item: Item, variant: Variant): boolean {
   return !variant.archived && !item.archived && !item.category.archived;
+}
+
+/** A variant as read, with its stock and whether it runs low. */
+export function variantWithStock(
+  variant: Pick<Variant, "id" | "name" | "fieldValues" | "archived">,
+  stock: Stock,
+  thresholds: Parameters<typeof lowStockOf>[1],
+): Variant {
+  // Available equals On hand until reservations exist.
+  return { ...variant, ...stock, ...lowStockOf(stock.onHand, thresholds) };
 }
 
 function toNumber(decimal: string | null): number | null {

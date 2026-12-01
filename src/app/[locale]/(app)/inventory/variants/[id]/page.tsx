@@ -57,7 +57,8 @@ async function VariantDetails({ params }: { params: Promise<{ id: string }> }) {
     <>
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {variant.name || t("unnamed")}
+          {/* An item without variations: its only variant is the item. */}
+          {variant.name || item.name}
         </h1>
         <p className="text-muted-foreground">
           <Link
@@ -82,6 +83,7 @@ async function VariantDetails({ params }: { params: Promise<{ id: string }> }) {
         variant={variant}
         unit={item.unit}
         currency={workspace.currency}
+        categoryDefault={item.category.defaultLowStockThreshold}
         active={active}
         history={history}
       />

@@ -1,10 +1,13 @@
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { categories, categoryFields, items, variants } from "@/db/schema";
+import type { Locale } from "@/i18n/config";
 import type { WorkspaceContext } from "@/server/context";
+import { refreshCategoryLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
 
 import { deleteUnlessInHistory } from "./history";
+import { parseThreshold } from "./low-stock";
 import { isId } from "./values";
 
 export type FieldKind = (typeof categoryFields.$inferSelect)["kind"];
@@ -19,6 +22,11 @@ export type CategoryField = { id: string; name: string; kind: FieldKind };
 export type Category = {
   id: string;
   name: string;
+  /**
+   * The low-stock threshold of its variants that set none of their own, in
+   * each item's unit; null for none.
+   */
+  defaultLowStockThreshold: number | null;
   archived: boolean;
   /** In display order. */
   fields: CategoryField[];
@@ -27,23 +35,46 @@ export type Category = {
 /** A field as sent in: its kind is checked to be one of `fieldKinds`. */
 type FieldInput = { name: string; kind: string };
 
+/** A category's details as sent in. */
+type CategoryInput<F extends FieldInput> = {
+  name: string;
+  fields: F[];
+  /** Blank for none. Left out, an existing category keeps its own. */
+  defaultLowStockThreshold?: string;
+  /** The language the threshold was typed in. */
+  typedIn?: Locale;
+};
+
 type CategoryError =
   | "name-required"
   | "field-name-required"
   | "invalid-field-kind"
-  | "duplicate-field-name";
+  | "duplicate-field-name"
+  | "invalid-threshold";
 
 /**
  * Trims the names and checks them: names are required, fields unique and of
- * a known kind.
+ * a known kind. The default threshold is undefined when left out.
  */
-function validateCategory<F extends FieldInput>(input: {
-  name: string;
-  fields: F[];
-}): Result<
-  { name: string; fields: (F & { kind: FieldKind })[] },
+function validateCategory<F extends FieldInput>(
+  input: CategoryInput<F>,
+): Result<
+  {
+    name: string;
+    fields: (F & { kind: FieldKind })[];
+    defaultLowStockThreshold: string | null | undefined;
+  },
   CategoryError
 > {
+  let defaultLowStockThreshold: string | null | undefined;
+  if (input.defaultLowStockThreshold !== undefined) {
+    const threshold = parseThreshold(
+      input.defaultLowStockThreshold,
+      input.typedIn,
+    );
+    if (!threshold.ok) return threshold;
+    defaultLowStockThreshold = threshold.value;
+  }
   const name = input.name.trim();
   if (!name) return err("name-required");
   const fields = input.fields.map((field) => ({
@@ -56,22 +87,26 @@ function validateCategory<F extends FieldInput>(input: {
   }
   const keys = new Set(fields.map((field) => field.name.toLowerCase()));
   if (keys.size !== fields.length) return err("duplicate-field-name");
-  return ok({ name, fields: fields as (F & { kind: FieldKind })[] });
+  return ok({
+    name,
+    fields: fields as (F & { kind: FieldKind })[],
+    defaultLowStockThreshold,
+  });
 }
 
 /** Adds a category whose items record `fields` (in that order). */
 export async function createCategory(
   ctx: WorkspaceContext,
-  input: { name: string; fields: FieldInput[] },
+  input: CategoryInput<FieldInput>,
 ): Promise<Result<{ id: string }, CategoryError>> {
   const valid = validateCategory(input);
   if (!valid.ok) return valid;
-  const { name, fields } = valid.value;
+  const { name, fields, defaultLowStockThreshold } = valid.value;
 
   const id = await ctx.db.transaction(async (tx) => {
     const [category] = await tx
       .insert(categories)
-      .values({ workspaceId: ctx.workspaceId, name })
+      .values({ workspaceId: ctx.workspaceId, name, defaultLowStockThreshold })
       .returning({ id: categories.id });
     if (fields.length) {
       await tx.insert(categoryFields).values(
@@ -91,30 +126,50 @@ export async function createCategory(
 /**
  * Renames the category and saves its fields as listed: fields with an `id`
  * are kept (renamed, moved), ones without are added, and ones left out are
- * removed. A field's kind can't change once it exists.
+ * removed. A field's kind can't change once it exists. Low-stock alerts of
+ * its variants follow a new default threshold.
  */
 export async function updateCategory(
   ctx: WorkspaceContext,
-  input: {
-    id: string;
-    name: string;
-    fields: (FieldInput & { id?: string })[];
-  },
+  input: CategoryInput<FieldInput & { id?: string }> & { id: string },
 ): Promise<Result<undefined, CategoryError | "not-found">> {
   const valid = validateCategory(input);
   if (!valid.ok) return valid;
-  const { name, fields } = valid.value;
+  const { name, fields, defaultLowStockThreshold } = valid.value;
   if (!isId(input.id)) return err("not-found");
 
+  const result = await saveCategory(ctx, {
+    id: input.id,
+    name,
+    fields,
+    defaultLowStockThreshold,
+  });
+  if (result.ok && defaultLowStockThreshold !== undefined) {
+    await refreshCategoryLowStock(ctx, input.id);
+  }
+  return result;
+}
+
+async function saveCategory(
+  ctx: WorkspaceContext,
+  {
+    id,
+    name,
+    fields,
+    defaultLowStockThreshold,
+  }: {
+    id: string;
+    name: string;
+    fields: (FieldInput & { id?: string; kind: FieldKind })[];
+    defaultLowStockThreshold: string | null | undefined;
+  },
+): Promise<Result<undefined, "not-found">> {
   return ctx.db.transaction(async (tx) => {
     const [category] = await tx
       .update(categories)
-      .set({ name })
+      .set({ name, defaultLowStockThreshold })
       .where(
-        and(
-          eq(categories.id, input.id),
-          eq(categories.workspaceId, ctx.workspaceId),
-        ),
+        and(eq(categories.id, id), eq(categories.workspaceId, ctx.workspaceId)),
       )
       .returning({ id: categories.id });
     if (!category) return err("not-found");
@@ -199,6 +254,7 @@ export async function getCategory(
     .select({
       id: categories.id,
       name: categories.name,
+      defaultLowStockThreshold: categories.defaultLowStockThreshold,
       archivedAt: categories.archivedAt,
     })
     .from(categories)
@@ -210,6 +266,7 @@ export async function getCategory(
   return {
     id: row.id,
     name: row.name,
+    defaultLowStockThreshold: toNumber(row.defaultLowStockThreshold),
     archived: row.archivedAt !== null,
     fields: fields.get(row.id) ?? [],
   };
@@ -227,6 +284,7 @@ export async function listCategories(
     .select({
       id: categories.id,
       name: categories.name,
+      defaultLowStockThreshold: categories.defaultLowStockThreshold,
       archivedAt: categories.archivedAt,
     })
     .from(categories)
@@ -246,6 +304,7 @@ export async function listCategories(
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
+    defaultLowStockThreshold: toNumber(row.defaultLowStockThreshold),
     archived: row.archivedAt !== null,
     fields: fields.get(row.id) ?? [],
   }));
@@ -329,4 +388,8 @@ export function deleteCategory(ctx: WorkspaceContext, id: string) {
       return deleted ? ok() : err("not-found");
     },
   );
+}
+
+function toNumber(decimal: string | null): number | null {
+  return decimal === null ? null : Number(decimal);
 }

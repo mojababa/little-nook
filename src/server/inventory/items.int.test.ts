@@ -52,6 +52,9 @@ describe("createItem", () => {
           archived: false,
           onHand: 0,
           averageUnitCost: null,
+          lowStockThreshold: null,
+          effectiveThreshold: null,
+          lowStock: false,
         },
       ],
     });

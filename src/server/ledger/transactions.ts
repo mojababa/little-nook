@@ -10,10 +10,11 @@ import {
 } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
-import { quantityDigits } from "@/lib/units";
+import { maxQuantity, parseMoney, parseQuantity } from "@/server/typed-numbers";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
+import { refreshLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
 
 /** What the user enters for a variant's stock change. */
@@ -79,7 +80,7 @@ export async function recordCount(
   const dated = validateDated(input);
   if (!dated.ok) return dated;
 
-  return ctx.db.transaction(async (tx) => {
+  const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     // Counts of the same variant take turns, so a form sent twice records
     // the difference once. Locked before findActiveVariant shares the row.
@@ -123,6 +124,8 @@ export async function recordCount(
       .returning({ id: transactions.id });
     return ok({ id: transaction.id });
   });
+  if (result.ok) await refreshLowStock(ctx, [input.variantId]);
+  return result;
 }
 
 async function recordStockChange(
@@ -133,7 +136,7 @@ async function recordStockChange(
   const change = await validateStockChange(ctx, type, input);
   if (!change.ok) return change;
 
-  return ctx.db.transaction(async (tx) => {
+  const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const variant = await findActiveVariant(scope, input.variantId);
     if (!variant.ok) return variant;
@@ -148,11 +151,14 @@ async function recordStockChange(
       .returning({ id: transactions.id });
     return ok({ id: transaction.id });
   });
+  if (result.ok) await refreshLowStock(ctx, [input.variantId]);
+  return result;
 }
 
 /**
  * Corrects a transaction's quantity, price (purchases only), date and note.
- * On hand and the unit cost follow, as they are derived from transactions.
+ * On hand, the unit cost and low-stock alerts follow, as they are derived
+ * from transactions.
  */
 export async function updateTransaction(
   ctx: WorkspaceContext,
@@ -178,13 +184,15 @@ export async function updateTransaction(
         eq(transactions.type, transaction.type),
       ),
     )
-    .returning({ id: transactions.id });
-  return updated ? ok() : err("not-found");
+    .returning({ variantId: transactions.variantId });
+  if (!updated) return err("not-found");
+  await refreshLowStock(ctx, updated.variantId ? [updated.variantId] : []);
+  return ok();
 }
 
 /**
- * Deletes a transaction recorded by mistake. On hand and the unit cost
- * follow, as they are derived from transactions.
+ * Deletes a transaction recorded by mistake. On hand, the unit cost and
+ * low-stock alerts follow, as they are derived from transactions.
  */
 export async function deleteTransaction(
   ctx: WorkspaceContext,
@@ -194,8 +202,10 @@ export async function deleteTransaction(
   const [deleted] = await ctx.db
     .delete(transactions)
     .where(theTransaction(ctx, id))
-    .returning({ id: transactions.id });
-  return deleted ? ok() : err("not-found");
+    .returning({ variantId: transactions.variantId });
+  if (!deleted) return err("not-found");
+  await refreshLowStock(ctx, deleted.variantId ? [deleted.variantId] : []);
+  return ok();
 }
 
 /** The condition picking one of the workspace's transactions. */
@@ -343,76 +353,3 @@ function isCalendarDate(text: string): boolean {
   const day = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
 }
-
-/**
- * The amount typed in `input`, in minor units of a currency whose minor unit
- * takes `digits` decimals. Undefined unless it is a plain amount of 0 or
- * more, exact to the minor unit.
- */
-function parseMoney(
-  input: string,
-  digits: number,
-  typedIn?: Locale,
-): number | undefined {
-  const decimal = parseExactDecimal(input, {
-    wholeDigits: 12,
-    digits,
-    typedIn,
-  });
-  if (!decimal || decimal.negative) return undefined;
-  return Number(decimal.whole + decimal.fraction.padEnd(digits, "0"));
-}
-
-/**
- * The quantity typed in `input`, as stored. Undefined unless it is a plain
- * number, exact to `quantityDigits` decimals.
- */
-function parseQuantity(input: string, typedIn?: Locale): string | undefined {
-  const decimal = parseExactDecimal(input, {
-    wholeDigits: 11,
-    digits: quantityDigits,
-    typedIn,
-  });
-  if (!decimal) return undefined;
-  const { negative, whole, fraction } = decimal;
-  return `${negative ? "-" : ""}${whole}${fraction && `.${fraction}`}`;
-}
-
-/**
- * The decimal number typed in `input`, with a decimal point or comma
- * (Serbian writes 2,5), split into its parts with trailing zeros dropped.
- * Undefined unless it fits in `wholeDigits` and `digits` decimals, and
- * when it looks grouped by `typedIn`'s thousands separator.
- */
-function parseExactDecimal(
-  input: string,
-  {
-    wholeDigits,
-    digits,
-    typedIn,
-  }: { wholeDigits: number; digits: number; typedIn?: Locale },
-) {
-  const match = /^(-?)(\d+)(?:([.,])(\d+))?$/.exec(input.trim());
-  if (!match) return undefined;
-  const [, sign, wholeTyped, mark, fractionTyped = ""] = match;
-  const looksGrouped =
-    typedIn !== undefined &&
-    mark === thousandsSeparator(typedIn) &&
-    /^[1-9]\d{0,2}$/.test(wholeTyped) &&
-    fractionTyped.length === 3;
-  if (looksGrouped) return undefined;
-  const whole = wholeTyped.replace(/^0+(?=\d)/, "");
-  const fraction = fractionTyped.replace(/0+$/, "");
-  if (whole.length > wholeDigits || fraction.length > digits) return undefined;
-  return { negative: sign === "-", whole, fraction };
-}
-
-/** How `locale` groups thousands: "," in English, "." in Serbian. */
-function thousandsSeparator(locale: Locale): string | undefined {
-  return new Intl.NumberFormat(locale)
-    .formatToParts(1000)
-    .find((part) => part.type === "group")?.value;
-}
-
-/** Quantities are stored below this, with `quantityDigits` decimals. */
-const maxQuantity = 1e11;

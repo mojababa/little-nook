@@ -8,6 +8,7 @@ import {
   SettingsLink,
 } from "@/components/app/app-nav";
 import { LogOutButton } from "@/components/app/log-out-button";
+import { NotificationBell } from "@/components/app/notification-bell";
 import { SessionGate } from "@/components/app/session-gate";
 import { AccountLocaleSync } from "@/components/i18n/account-locale-sync";
 
@@ -19,12 +20,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col md:flex-row">
       <aside className="hidden w-60 shrink-0 flex-col gap-6 border-r px-3 py-5 md:flex">
-        <Link
-          href="/home"
-          className="px-3 text-lg font-semibold tracking-tight"
-        >
-          {t("title")}
-        </Link>
+        <div className="flex items-center justify-between gap-2 pr-1">
+          <Link
+            href="/home"
+            className="px-3 text-lg font-semibold tracking-tight"
+          >
+            {t("title")}
+          </Link>
+          <NotificationBell />
+        </div>
         <div className="flex-1">
           <AppSidebarNav />
         </div>
@@ -36,6 +40,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           {t("title")}
         </Link>
         <div className="flex items-center">
+          <NotificationBell />
           <SettingsLink />
           <LogOutButton />
         </div>

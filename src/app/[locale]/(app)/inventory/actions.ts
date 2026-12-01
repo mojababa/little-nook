@@ -22,6 +22,7 @@ import {
   archiveVariant,
   deleteVariant,
   restoreVariant,
+  setLowStockThreshold,
   updateVariant,
 } from "@/server/inventory/variants";
 import {
@@ -82,9 +83,12 @@ export async function createCategoryAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
   const result = await createCategory(ctx, {
     name: text(form, "name"),
     fields: categoryFields(form),
+    defaultLowStockThreshold: text(form, "defaultLowStockThreshold"),
+    typedIn: locale,
   });
   if (!result.ok) return { error: result.error };
   redirect("/inventory/categories");
@@ -95,10 +99,13 @@ export async function updateCategoryAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
   const result = await updateCategory(ctx, {
     id: text(form, "id"),
     name: text(form, "name"),
     fields: categoryFields(form),
+    defaultLowStockThreshold: text(form, "defaultLowStockThreshold"),
+    typedIn: locale,
   });
   if (!result.ok) return { error: result.error };
   redirect("/inventory/categories");
@@ -208,6 +215,23 @@ export async function updateVariantAction(
     id: text(form, "id"),
     name: text(form, "name"),
     fieldValues: fieldValues(form),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+/** Sets the low-stock threshold of variant `id`: blank for the category's. */
+export async function setLowStockThresholdAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
+  const result = await setLowStockThreshold(ctx, {
+    id: text(form, "id"),
+    threshold: text(form, "threshold"),
+    typedIn: locale,
   });
   if (!result.ok) return { error: result.error };
   refresh();

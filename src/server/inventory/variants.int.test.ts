@@ -56,6 +56,9 @@ describe("addVariant", () => {
         archived: false,
         onHand: 0,
         averageUnitCost: null,
+        lowStockThreshold: null,
+        effectiveThreshold: null,
+        lowStock: false,
       },
     ]);
   });
@@ -176,6 +179,9 @@ describe("getVariant", () => {
       archived: false,
       onHand: 2,
       averageUnitCost: 350,
+      lowStockThreshold: null,
+      effectiveThreshold: null,
+      lowStock: false,
     });
     expect(found?.item).toMatchObject({
       id: yarn.itemId,
