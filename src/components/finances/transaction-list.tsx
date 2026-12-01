@@ -6,7 +6,7 @@ import { toEditable } from "@/components/inventory/variant-stock";
 import { minorUnitDigits, type Currency } from "@/lib/currencies";
 import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
 import type { ListedTransaction } from "@/server/finances/transactions";
-import { isOther } from "@/server/ledger/transactions";
+import { isOther } from "@/lib/transaction-types";
 
 import { OtherTransactionDialog } from "./other-transaction-dialog";
 

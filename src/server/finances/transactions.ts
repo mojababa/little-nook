@@ -1,21 +1,17 @@
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 
-import {
-  categories,
-  items,
-  transactions,
-  transactionType,
-  variants,
-} from "@/db/schema";
+import { categories, items, transactions, variants } from "@/db/schema";
 import { minorUnitDigits } from "@/lib/currencies";
+import {
+  isTransactionType,
+  moneyOutTypes,
+  type TransactionType,
+} from "@/lib/transaction-types";
 import type { ItemUnit } from "@/lib/units";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
-import {
-  isCalendarDate,
-  type TransactionType,
-} from "@/server/ledger/transactions";
+import { isCalendarDate } from "@/server/ledger/transactions";
 
 /** A transaction as the workspace's transaction list shows it. */
 export type ListedTransaction = {
@@ -106,7 +102,7 @@ export async function listTransactions(
     id: row.id,
     type: row.type,
     date: row.date,
-    amount: row.amount === null ? null : row.amount * moneyDirection[row.type],
+    amount: row.amount === null ? null : signedAmount(row.type, row.amount),
     quantity: row.quantity === null ? null : Number(row.quantity),
     stock:
       row.variantId === null
@@ -172,7 +168,7 @@ export async function exportTransactionsCsv(
     quantity: transaction.quantity === null ? "" : String(transaction.quantity),
     unit: transaction.stock ? labels.units[transaction.stock.unit] : "",
     amount:
-      transaction.amount === null ? "" : decimal(transaction.amount, digits),
+      transaction.amount === null ? "" : csvAmount(transaction.amount, digits),
     currency: transaction.amount === null ? "" : currency,
     note: transaction.note ?? "",
   }));
@@ -199,8 +195,12 @@ function csvText(text: string): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
-/** Minor units as a decimal in whole units, exactly: -123450 → "-1234.50". */
-function decimal(minorUnits: number, digits: number): string {
+/**
+ * Minor units as a decimal in whole units, exactly: -123450 → "-1234.50".
+ * Written by hand, not with a locale's number format: a CSV is read by
+ * spreadsheets, which want one plain format whatever the user's language.
+ */
+function csvAmount(minorUnits: number, digits: number): string {
   const sign = minorUnits < 0 ? "-" : "";
   const text = String(Math.abs(minorUnits)).padStart(digits + 1, "0");
   if (!digits) return `${sign}${text}`;
@@ -212,7 +212,7 @@ function readFilters(filters: TransactionFilters) {
   const date = (text?: string) =>
     text && isCalendarDate(text) ? text : undefined;
   return {
-    type: transactionType.enumValues.find((type) => type === filters.type),
+    type: isTransactionType(filters.type) ? filters.type : undefined,
     from: date(filters.from),
     to: date(filters.to),
     categoryId:
@@ -222,10 +222,7 @@ function readFilters(filters: TransactionFilters) {
   };
 }
 
-/** Which way each type's amount moves money: in (1) or out (-1). */
-const moneyDirection: Record<TransactionType, 1 | -1> = {
-  purchase: -1,
-  adjustment: 1,
-  other_expense: -1,
-  other_income: 1,
-};
+/** A stored amount, signed: negative for money paid. */
+function signedAmount(type: TransactionType, amount: number): number {
+  return moneyOutTypes.includes(type) ? -amount : amount;
+}

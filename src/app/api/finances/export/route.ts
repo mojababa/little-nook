@@ -1,7 +1,10 @@
 import type { NextRequest } from "next/server";
 import { getTranslations } from "next-intl/server";
 
-import { today } from "@/lib/dates";
+import {
+  readTransactionSearchParams,
+  transactionFilters,
+} from "@/app/[locale]/(app)/finances/search-params";
 import { exportTransactionsCsv } from "@/server/finances/transactions";
 import { requireUser, requireWorkspaceContext } from "@/server/session";
 
@@ -21,12 +24,7 @@ export async function GET(request: NextRequest) {
 
   const csv = await exportTransactionsCsv(
     ctx,
-    {
-      type: params.get("type") ?? undefined,
-      from: params.get("from") ?? undefined,
-      to: params.get("to") ?? undefined,
-      categoryId: params.get("category") ?? undefined,
-    },
+    transactionFilters(readTransactionSearchParams((name) => params.get(name))),
     {
       columns: {
         date: t("csv.date"),
@@ -55,11 +53,13 @@ export async function GET(request: NextRequest) {
     },
   );
 
+  // Named for the day it was made: the server's, which only the name shows.
+  const madeOn = new Date().toISOString().slice(0, 10);
   // A byte order mark, so spreadsheets read the names' letters (č, š) as UTF-8.
   return new Response(`﻿${csv}`, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${t("csv.filename")}-${today()}.csv"`,
+      "Content-Disposition": `attachment; filename="${t("csv.filename")}-${madeOn}.csv"`,
       "Cache-Control": "private, no-store",
     },
   });

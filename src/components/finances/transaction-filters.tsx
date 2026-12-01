@@ -11,22 +11,8 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import type { TransactionType } from "@/server/ledger/transactions";
-
-/** The transaction list's filters, as the URL holds them. */
-export type TransactionSearchParams = {
-  type: string;
-  from: string;
-  to: string;
-  category: string;
-};
-
-const types: TransactionType[] = [
-  "purchase",
-  "adjustment",
-  "other_expense",
-  "other_income",
-];
+import type { TransactionSearchParams } from "@/app/[locale]/(app)/finances/search-params";
+import { transactionTypes } from "@/lib/transaction-types";
 
 /**
  * The transaction list's filters, as a GET form: the URL holds them, so a
@@ -60,7 +46,7 @@ export function TransactionFilters({
             <NativeSelectOption value="">
               {t("filters.allTypes")}
             </NativeSelectOption>
-            {types.map((type) => (
+            {transactionTypes.map((type) => (
               <NativeSelectOption key={type} value={type}>
                 {t(`types.${type}`)}
               </NativeSelectOption>

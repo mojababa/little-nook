@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Currency } from "@/lib/currencies";
 import { today } from "@/lib/dates";
-import type { OtherType } from "@/server/ledger/transactions";
+import type { OtherType } from "@/lib/transaction-types";
 
 import { FinancesFormError } from "./form-error";
 

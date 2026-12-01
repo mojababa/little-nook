@@ -1,15 +1,14 @@
 import { and, desc, eq, lte, sql } from "drizzle-orm";
 
 import type { Executor } from "@/db/client";
-import {
-  categories,
-  items,
-  transactions,
-  transactionType,
-  variants,
-} from "@/db/schema";
+import { categories, items, transactions, variants } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
+import {
+  isOther,
+  type OtherType,
+  type StockType,
+} from "@/lib/transaction-types";
 import { maxQuantity, parseMoney, parseQuantity } from "@/server/typed-numbers";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext } from "@/server/context";
@@ -349,19 +348,6 @@ export type Transaction = {
   date: string;
   note: string | null;
 };
-
-export type TransactionType = (typeof transactionType.enumValues)[number];
-
-/** The types of change to a variant's stock. */
-export type StockType = "purchase" | "adjustment";
-
-/** The types of money paid or received for anything but stock. */
-export type OtherType = Exclude<TransactionType, StockType>;
-
-/** Whether `type` is money paid or received for anything but stock. */
-export function isOther(type: TransactionType): type is OtherType {
-  return type === "other_expense" || type === "other_income";
-}
 
 /** The variant's transactions, latest date first: where its stock went. */
 export async function listVariantTransactions(

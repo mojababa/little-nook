@@ -24,7 +24,7 @@ import { Label } from "@/components/ui/label";
 import type { Currency } from "@/lib/currencies";
 import { today } from "@/lib/dates";
 import type { ItemUnit } from "@/lib/units";
-import type { StockType } from "@/server/ledger/transactions";
+import type { StockType } from "@/lib/transaction-types";
 
 import { InventoryFormError } from "./form-status";
 

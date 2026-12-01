@@ -19,6 +19,7 @@ import {
 
 import type { Locale } from "@/i18n/config";
 import type { Currency } from "@/lib/currencies";
+import { transactionTypes } from "@/lib/transaction-types";
 import { itemUnits } from "@/lib/units";
 
 const timestamps = {
@@ -230,16 +231,11 @@ export const variants = pgTable(
 // weighted-average unit cost are derived from the transactions whenever they
 // are read, so editing or deleting one recalculates both.
 
-export const transactionType = pgEnum("ledger_transaction_type", [
-  /** Stock bought: raises On hand and records what was paid. */
-  "purchase",
-  /** A correction of the count, up or down, with no money involved. */
-  "adjustment",
-  /** Money paid for anything but stock, e.g. shipping or a market fee. */
-  "other_expense",
-  /** Money received for anything but a sale, e.g. a tip. */
-  "other_income",
-]);
+/** See `src/lib/transaction-types.ts` for what each type records. */
+export const transactionType = pgEnum(
+  "ledger_transaction_type",
+  transactionTypes,
+);
 
 export const transactions = pgTable(
   "ledger_transactions",

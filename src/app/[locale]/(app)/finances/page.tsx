@@ -4,16 +4,18 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { OtherTransactionDialog } from "@/components/finances/other-transaction-dialog";
-import {
-  TransactionFilters,
-  type TransactionSearchParams,
-} from "@/components/finances/transaction-filters";
+import { TransactionFilters } from "@/components/finances/transaction-filters";
 import { TransactionList } from "@/components/finances/transaction-list";
 import { buttonVariants } from "@/components/ui/button";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { listTransactions } from "@/server/finances/transactions";
 import { listCategories } from "@/server/inventory/categories";
 import { requireWorkspaceContext } from "@/server/session";
+
+import {
+  readTransactionSearchParams,
+  transactionFilters,
+} from "./search-params";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("AppPages.finances");
@@ -22,15 +24,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-function parseSearchParams(params: SearchParams): TransactionSearchParams {
-  const one = (value: SearchParams[string]) =>
-    (Array.isArray(value) ? value[0] : value) ?? "";
-  return {
-    type: one(params.type),
-    from: one(params.from),
-    to: one(params.to),
-    category: one(params.category),
-  };
+/** The first value of the search param `name`, if any. */
+function firstValue(params: SearchParams, name: string) {
+  const value = params[name];
+  return Array.isArray(value) ? value[0] : value;
 }
 
 export default function FinancesPage({
@@ -56,15 +53,13 @@ async function Finances({
     getTranslations("Finances"),
     requireWorkspaceContext(),
   ]);
-  const current = parseSearchParams(await searchParams);
+  const params = await searchParams;
+  const current = readTransactionSearchParams((name) =>
+    firstValue(params, name),
+  );
   const [workspace, transactions, active, archived] = await Promise.all([
     getWorkspace(ctx),
-    listTransactions(ctx, {
-      type: current.type,
-      from: current.from,
-      to: current.to,
-      categoryId: current.category,
-    }),
+    listTransactions(ctx, transactionFilters(current)),
     listCategories(ctx),
     listCategories(ctx, { archived: true }),
   ]);

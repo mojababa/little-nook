@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 
+import { isOther } from "@/lib/transaction-types";
 import {
   deleteTransaction,
   recordOtherExpense,
@@ -38,9 +39,12 @@ export async function recordOtherAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
+  const type = text(form, "type");
+  // Only a hand-made POST sends another type: not one to record here.
+  if (!isOther(type)) throw new Error(`Not an other transaction: ${type}`);
   const input = await otherInput(form);
   const result =
-    text(form, "type") === "other_income"
+    type === "other_income"
       ? await recordOtherIncome(ctx, input)
       : await recordOtherExpense(ctx, input);
   if (!result.ok) return { error: result.error };
@@ -63,6 +67,11 @@ export async function updateOtherAction(
   return { error: null, saved: true };
 }
 
+/**
+ * Deletes the transaction `id`, as the other expense and income dialog
+ * does. (The ledger deletes any type: stock changes are deleted from their
+ * own dialog.)
+ */
 export async function deleteOtherAction(
   _previous: FormState,
   form: FormData,
