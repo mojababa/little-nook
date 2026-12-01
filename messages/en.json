@@ -371,8 +371,9 @@
       "item-archived": "This item is archived. Restore it to add variants.",
       "in-history": "Your history uses it, so it can't be deleted. Archive it instead.",
       "last-variant": "An item keeps at least one variant. Archive or delete the item instead.",
-      "invalid-quantity": "Enter a quantity above 0, with at most 3 decimals.",
-      "invalid-price": "Enter the price as an amount of 0 or more, like 12.50.",
+      "invalid-quantity": "Enter a quantity above 0, with at most 3 decimals and no thousands separator.",
+      "invalid-count": "Enter what you counted: 0 or more, with at most 3 decimals and no thousands separator.",
+      "invalid-price": "Enter the price as an amount of 0 or more, like 1500.50, without a thousands separator.",
       "invalid-date": "Choose a date.",
       "variant-not-found": "That variant no longer exists.",
       "variant-archived": "It is archived. Restore it to record stock.",
@@ -426,7 +427,7 @@
         "purchase": "purchase",
         "adjustment": "adjustment"
       },
-      "archivedNotice": "This variant, its item or its category is archived, so it takes no new stock. Restore it to restock."
+      "archivedNotice": "This variant, its item or its category is archived, so it takes no new stock. Restore it to restock. Its history can still be corrected."
     }
   },
   "Workspace": {

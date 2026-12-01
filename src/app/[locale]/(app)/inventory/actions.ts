@@ -32,7 +32,7 @@ import {
   updateTransaction,
 } from "@/server/ledger/transactions";
 import type { Result } from "@/server/result";
-import { requireWorkspaceContext } from "@/server/session";
+import { requireUser, requireWorkspaceContext } from "@/server/session";
 
 import type { InventoryError } from "./errors";
 
@@ -235,17 +235,31 @@ export async function variantLifecycleAction(
 // ── Stock ─────────────────────────────────────────────────────────────────────
 
 /**
- * The stock change the form enters. An adjustment picks a `direction` and
- * enters the amount without a sign: phone number pads often lack a minus.
- * (Counting enters the new total instead: see `recordStockAction`.)
+ * The stock change the form enters, with numbers as typed in the user's
+ * language. An adjustment picks a `direction` (add or remove) and enters
+ * the amount without a sign: phone number pads often lack a minus. An
+ * amount typed with a sign anyway is sent blank, so it is refused rather
+ * than turned around. (Counting enters the new total: see
+ * `recordStockAction`.)
  */
-function stockChange(form: FormData) {
-  const quantity = text(form, "quantity").trim();
+async function stockChange(form: FormData) {
+  const { locale } = await requireUser();
+  const typed = text(form, "quantity").trim();
+  const direction = text(form, "direction");
+  const quantity =
+    direction !== "add" && direction !== "remove"
+      ? typed
+      : /^[+-]/.test(typed)
+        ? ""
+        : direction === "remove"
+          ? `-${typed}`
+          : typed;
   return {
-    quantity: text(form, "direction") === "remove" ? `-${quantity}` : quantity,
+    quantity,
     totalPrice: text(form, "totalPrice"),
     date: text(form, "date"),
     note: text(form, "note"),
+    typedIn: locale,
   };
 }
 
@@ -255,7 +269,10 @@ export async function recordStockAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
-  const input = { variantId: text(form, "variantId"), ...stockChange(form) };
+  const input = {
+    variantId: text(form, "variantId"),
+    ...(await stockChange(form)),
+  };
   const adjustment = text(form, "type") === "adjustment";
   const result =
     adjustment && text(form, "direction") === "count"
@@ -275,7 +292,7 @@ export async function updateTransactionAction(
   const ctx = await requireWorkspaceContext();
   const result = await updateTransaction(ctx, {
     id: text(form, "id"),
-    ...stockChange(form),
+    ...(await stockChange(form)),
   });
   if (!result.ok) return { error: result.error };
   refresh();

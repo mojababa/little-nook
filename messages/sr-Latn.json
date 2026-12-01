@@ -371,8 +371,9 @@
       "item-archived": "Ova stavka je arhivirana. Vrati je, pa dodaj varijante.",
       "in-history": "Tvoja istorija ovo koristi, pa se ne može obrisati. Umesto toga ga arhiviraj.",
       "last-variant": "Stavka mora imati bar jednu varijantu. Umesto toga arhiviraj ili obriši stavku.",
-      "invalid-quantity": "Unesi količinu veću od 0, sa najviše 3 decimale.",
-      "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 12,50.",
+      "invalid-quantity": "Unesi količinu veću od 0, sa najviše 3 decimale i bez tačke za hiljade.",
+      "invalid-count": "Unesi prebrojanu količinu: 0 ili više, sa najviše 3 decimale i bez tačke za hiljade.",
+      "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 1500,50, bez tačke za hiljade.",
       "invalid-date": "Izaberi datum.",
       "variant-not-found": "Ta varijanta više ne postoji.",
       "variant-archived": "Arhivirano je. Vrati ga, pa beleži stanje.",
@@ -426,7 +427,7 @@
         "purchase": "nabavka",
         "adjustment": "ispravka"
       },
-      "archivedNotice": "Ova varijanta, njena stavka ili kategorija je arhivirana, pa ne prima novo stanje. Vrati je, pa je dopuni."
+      "archivedNotice": "Ova varijanta, njena stavka ili kategorija je arhivirana, pa ne prima novo stanje. Vrati je, pa je dopuni. Istorija se i dalje može ispraviti."
     }
   },
   "Workspace": {

@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, lte, sql } from "drizzle-orm";
 
 import type { Executor } from "@/db/client";
 import {
@@ -8,6 +8,7 @@ import {
   transactionType,
   variants,
 } from "@/db/schema";
+import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
 import { quantityDigits } from "@/lib/units";
 import { getWorkspace } from "@/server/accounts/workspaces";
@@ -25,6 +26,12 @@ type StockChangeInput = {
   date: string;
   /** Optional; blank for none. */
   note?: string;
+  /**
+   * The language the numbers were typed in. Its thousands separator before
+   * three digits is refused rather than read as a decimal mark (a Serbian
+   * "1.500" means 1500, and so does an English "1,500").
+   */
+  typedIn?: Locale;
 };
 
 type StockChangeError = "invalid-quantity" | "invalid-price" | "invalid-date";
@@ -62,25 +69,31 @@ export async function recordCount(
     counted: string;
   },
 ): Promise<
-  Result<{ id: string }, StockChangeError | VariantError | "count-unchanged">
+  Result<
+    { id: string },
+    "invalid-count" | "invalid-date" | VariantError | "count-unchanged"
+  >
 > {
-  const counted = parseQuantity(input.counted);
-  if (!counted || Number(counted) < 0) return err("invalid-quantity");
+  const counted = parseQuantity(input.counted, input.typedIn);
+  if (!counted || Number(counted) < 0) return err("invalid-count");
   const dated = validateDated(input);
   if (!dated.ok) return dated;
 
   return ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
+    // Counts of the same variant take turns, so a form sent twice records
+    // the difference once. Locked before findActiveVariant shares the row.
+    if (isId(input.variantId)) {
+      await tx
+        .select({ id: variants.id })
+        .from(variants)
+        .where(theVariant(scope, input.variantId))
+        .for("update");
+    }
     const variant = await findActiveVariant(scope, input.variantId);
     if (!variant.ok) return variant;
-    // Counts of the same variant take turns, so a form sent twice records
-    // the difference once.
-    await tx
-      .select({ id: variants.id })
-      .from(variants)
-      .where(eq(variants.id, variant.value.id))
-      .for("update");
-    // In numeric, so the difference is exact to the decimal.
+    // Against what was on hand on the count's date, so a purchase dated
+    // after it stays on top. In numeric, so it is exact to the decimal.
     const [{ difference }] = await tx
       .select({
         difference: sql<string>`${counted}::numeric - coalesce(sum(${transactions.quantity}), 0)`,
@@ -90,9 +103,13 @@ export async function recordCount(
         and(
           eq(transactions.workspaceId, ctx.workspaceId),
           eq(transactions.variantId, variant.value.id),
+          lte(transactions.date, dated.value.date),
         ),
       );
     if (Number(difference) === 0) return err("count-unchanged");
+    if (Math.abs(Number(difference)) >= maxQuantity) {
+      return err("invalid-count");
+    }
 
     const [transaction] = await tx
       .insert(transactions)
@@ -115,19 +132,22 @@ async function recordStockChange(
 ): Promise<Result<{ id: string }, StockChangeError | VariantError>> {
   const change = await validateStockChange(ctx, type, input);
   if (!change.ok) return change;
-  const variant = await findActiveVariant(ctx, input.variantId);
-  if (!variant.ok) return variant;
 
-  const [transaction] = await ctx.db
-    .insert(transactions)
-    .values({
-      workspaceId: ctx.workspaceId,
-      type,
-      variantId: variant.value.id,
-      ...change.value,
-    })
-    .returning({ id: transactions.id });
-  return ok({ id: transaction.id });
+  return ctx.db.transaction(async (tx) => {
+    const scope = { db: tx, workspaceId: ctx.workspaceId };
+    const variant = await findActiveVariant(scope, input.variantId);
+    if (!variant.ok) return variant;
+    const [transaction] = await tx
+      .insert(transactions)
+      .values({
+        workspaceId: ctx.workspaceId,
+        type,
+        variantId: variant.value.id,
+        ...change.value,
+      })
+      .returning({ id: transactions.id });
+    return ok({ id: transaction.id });
+  });
 }
 
 /**
@@ -202,7 +222,7 @@ async function validateStockChange(
     StockChangeError
   >
 > {
-  const quantity = parseQuantity(input.quantity);
+  const quantity = parseQuantity(input.quantity, input.typedIn);
   // A purchase adds stock; an adjustment changes it either way.
   const valid =
     type === "purchase" ? Number(quantity) > 0 : Number(quantity) !== 0;
@@ -211,7 +231,11 @@ async function validateStockChange(
   let amount: number | null = null;
   if (type === "purchase") {
     const { currency } = await getWorkspace(ctx);
-    const paid = parseMoney(input.totalPrice ?? "", minorUnitDigits(currency));
+    const paid = parseMoney(
+      input.totalPrice ?? "",
+      minorUnitDigits(currency),
+      input.typedIn,
+    );
     if (paid === undefined) return err("invalid-price");
     amount = paid;
   }
@@ -277,6 +301,8 @@ export async function listVariantTransactions(
 /**
  * One of the workspace's variants that takes new transactions: neither it,
  * its item nor its category is archived (as `takesNewStock` shows it).
+ * Their rows stay locked against archiving and deleting until the scope's
+ * transaction ends, so the transaction recorded next can't miss either.
  */
 async function findActiveVariant(
   ctx: { db: Executor; workspaceId: string },
@@ -293,7 +319,8 @@ async function findActiveVariant(
     .from(variants)
     .innerJoin(items, eq(items.id, variants.itemId))
     .innerJoin(categories, eq(categories.id, items.categoryId))
-    .where(and(eq(variants.id, id), eq(variants.workspaceId, ctx.workspaceId)));
+    .where(theVariant(ctx, id))
+    .for("share");
   if (!variant) return err("variant-not-found");
   if (
     variant.archivedAt ||
@@ -303,6 +330,11 @@ async function findActiveVariant(
     return err("variant-archived");
   }
   return ok({ id: variant.id });
+}
+
+/** The condition picking one of the workspace's variants. */
+function theVariant(scope: { workspaceId: string }, id: string) {
+  return and(eq(variants.id, id), eq(variants.workspaceId, scope.workspaceId));
 }
 
 /** Whether `text` is a day as `YYYY-MM-DD`, one that exists. */
@@ -317,8 +349,16 @@ function isCalendarDate(text: string): boolean {
  * takes `digits` decimals. Undefined unless it is a plain amount of 0 or
  * more, exact to the minor unit.
  */
-function parseMoney(input: string, digits: number): number | undefined {
-  const decimal = parseExactDecimal(input, { wholeDigits: 12, digits });
+function parseMoney(
+  input: string,
+  digits: number,
+  typedIn?: Locale,
+): number | undefined {
+  const decimal = parseExactDecimal(input, {
+    wholeDigits: 12,
+    digits,
+    typedIn,
+  });
   if (!decimal || decimal.negative) return undefined;
   return Number(decimal.whole + decimal.fraction.padEnd(digits, "0"));
 }
@@ -327,10 +367,11 @@ function parseMoney(input: string, digits: number): number | undefined {
  * The quantity typed in `input`, as stored. Undefined unless it is a plain
  * number, exact to `quantityDigits` decimals.
  */
-function parseQuantity(input: string): string | undefined {
+function parseQuantity(input: string, typedIn?: Locale): string | undefined {
   const decimal = parseExactDecimal(input, {
     wholeDigits: 11,
     digits: quantityDigits,
+    typedIn,
   });
   if (!decimal) return undefined;
   const { negative, whole, fraction } = decimal;
@@ -340,16 +381,38 @@ function parseQuantity(input: string): string | undefined {
 /**
  * The decimal number typed in `input`, with a decimal point or comma
  * (Serbian writes 2,5), split into its parts with trailing zeros dropped.
- * Undefined unless it fits in `wholeDigits` and `digits` decimals.
+ * Undefined unless it fits in `wholeDigits` and `digits` decimals, and
+ * when it looks grouped by `typedIn`'s thousands separator.
  */
 function parseExactDecimal(
   input: string,
-  { wholeDigits, digits }: { wholeDigits: number; digits: number },
+  {
+    wholeDigits,
+    digits,
+    typedIn,
+  }: { wholeDigits: number; digits: number; typedIn?: Locale },
 ) {
-  const match = /^(-?)(\d+)(?:[.,](\d+))?$/.exec(input.trim());
+  const match = /^(-?)(\d+)(?:([.,])(\d+))?$/.exec(input.trim());
   if (!match) return undefined;
-  const whole = match[2].replace(/^0+(?=\d)/, "");
-  const fraction = (match[3] ?? "").replace(/0+$/, "");
+  const [, sign, wholeTyped, mark, fractionTyped = ""] = match;
+  const looksGrouped =
+    typedIn !== undefined &&
+    mark === thousandsSeparator(typedIn) &&
+    /^[1-9]\d{0,2}$/.test(wholeTyped) &&
+    fractionTyped.length === 3;
+  if (looksGrouped) return undefined;
+  const whole = wholeTyped.replace(/^0+(?=\d)/, "");
+  const fraction = fractionTyped.replace(/0+$/, "");
   if (whole.length > wholeDigits || fraction.length > digits) return undefined;
-  return { negative: match[1] === "-", whole, fraction };
+  return { negative: sign === "-", whole, fraction };
 }
+
+/** How `locale` groups thousands: "," in English, "." in Serbian. */
+function thousandsSeparator(locale: Locale): string | undefined {
+  return new Intl.NumberFormat(locale)
+    .formatToParts(1000)
+    .find((part) => part.type === "group")?.value;
+}
+
+/** Quantities are stored below this, with `quantityDigits` decimals. */
+const maxQuantity = 1e11;

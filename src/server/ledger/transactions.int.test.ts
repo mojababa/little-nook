@@ -582,7 +582,51 @@ describe("recordCount", () => {
       date: "2026-11-20",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-quantity" });
+    expect(result).toEqual({ ok: false, error: "invalid-count" });
+  });
+
+  test("counts against what was on hand on the count's date", async ({
+    ctx,
+  }) => {
+    const ids = await yarn(ctx);
+    await recordPurchase(ctx, {
+      variantId: ids.variantId,
+      quantity: "5",
+      totalPrice: "15.00",
+      date: "2026-11-01",
+    });
+    await recordPurchase(ctx, {
+      variantId: ids.variantId,
+      quantity: "3",
+      totalPrice: "9.00",
+      date: "2026-11-15",
+    });
+
+    // Counted 4 on 10 November, before the second purchase arrived.
+    await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted: "4",
+      date: "2026-11-10",
+    });
+
+    expect((await stock(ctx, ids)).onHand).toBe(7);
+  });
+
+  test("refuses a count too far from On hand to record", async ({ ctx }) => {
+    const ids = await yarn(ctx);
+    await recordAdjustment(ctx, {
+      variantId: ids.variantId,
+      quantity: "-5",
+      date: "2026-11-01",
+    });
+
+    const result = await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted: "99999999999",
+      date: "2026-11-20",
+    });
+
+    expect(result).toEqual({ ok: false, error: "invalid-count" });
   });
 
   test("records a count of nothing left", async ({ ctx }) => {
@@ -611,5 +655,51 @@ describe("recordCount", () => {
 
     expect(result).toEqual({ ok: false, error: "variant-not-found" });
     expect((await stock(theirWorkspace, theirs)).onHand).toBe(2);
+  });
+});
+
+describe("numbers typed with a thousands separator", () => {
+  test.for([
+    ["sr-Latn", "a price", { totalPrice: "1.500" }, "invalid-price"],
+    ["sr-Latn", "a quantity", { quantity: "1.500" }, "invalid-quantity"],
+    ["en", "a price", { totalPrice: "1,500" }, "invalid-price"],
+    ["en", "a quantity", { quantity: "1,500" }, "invalid-quantity"],
+  ] as const)(
+    "are refused in %s for %s, not read as decimals",
+    async ([typedIn, , typed, error], { ctx }) => {
+      const ids = await yarn(ctx);
+
+      const result = await recordPurchase(ctx, {
+        variantId: ids.variantId,
+        quantity: "1",
+        totalPrice: "3",
+        date: "2026-11-02",
+        typedIn,
+        ...typed,
+      });
+
+      expect(result).toEqual({ ok: false, error });
+    },
+  );
+
+  test("leave decimals with either mark readable", async ({ ctx }) => {
+    const ids = await yarn(ctx);
+
+    await recordPurchase(ctx, {
+      variantId: ids.variantId,
+      quantity: "1,5",
+      totalPrice: "4.50",
+      date: "2026-11-02",
+      typedIn: "sr-Latn",
+    });
+    await recordPurchase(ctx, {
+      variantId: ids.variantId,
+      quantity: "0,125",
+      totalPrice: "1,00",
+      date: "2026-11-02",
+      typedIn: "en",
+    });
+
+    expect((await stock(ctx, ids)).onHand).toBe(1.625);
   });
 });

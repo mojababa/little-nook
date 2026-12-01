@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useActionState, useId, useState } from "react";
+import { startTransition, useActionState, useId, useState } from "react";
 
 import {
   deleteTransactionAction,
@@ -180,7 +180,16 @@ function StockForm({
 
   return (
     <>
-      <form action={action} className="flex flex-col gap-4">
+      <form
+        // Sent from onSubmit, not `action`: a form action resets the form,
+        // which would clear what was typed when the save is refused.
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          startTransition(() => action(form));
+        }}
+        className="flex flex-col gap-4"
+      >
         {editing ? (
           <input type="hidden" name="id" value={editing.id} />
         ) : (

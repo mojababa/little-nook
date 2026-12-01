@@ -6,14 +6,15 @@ export function fromMinorUnits(amount: number, currency: Currency): number {
 }
 
 /**
- * Number format options for showing money in `currency`. Shows every minor
- * unit a stored amount can have, even where the locale's usual format rounds
- * them away (e.g. Hungarian forint).
+ * Number format options for showing money in `currency`: with every minor
+ * unit a stored amount can have, even where the locale's usual format shows
+ * none (e.g. Hungarian forint shows 12.50, not 12.5 or 13).
  */
 export function moneyFormat(currency: Currency) {
   return {
     style: "currency" as const,
     currency,
+    minimumFractionDigits: minorUnitDigits(currency),
     maximumFractionDigits: minorUnitDigits(currency),
   };
 }
