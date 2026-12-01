@@ -145,10 +145,11 @@ export async function updateCategory(
     fields,
     defaultLowStockThreshold,
   });
-  if (result.ok && defaultLowStockThreshold !== undefined) {
+  if (!result.ok) return result;
+  if (result.value.defaultChanged) {
     await refreshCategoryLowStock(ctx, input.id);
   }
-  return result;
+  return ok();
 }
 
 async function saveCategory(
@@ -164,8 +165,16 @@ async function saveCategory(
     fields: (FieldInput & { id?: string; kind: FieldKind })[];
     defaultLowStockThreshold: string | null | undefined;
   },
-): Promise<Result<undefined, "not-found">> {
+): Promise<Result<{ defaultChanged: boolean }, "not-found">> {
   return ctx.db.transaction(async (tx) => {
+    const [previous] = await tx
+      .select({ defaultLowStockThreshold: categories.defaultLowStockThreshold })
+      .from(categories)
+      .where(
+        and(eq(categories.id, id), eq(categories.workspaceId, ctx.workspaceId)),
+      )
+      .for("update");
+    if (!previous) return err("not-found");
     const [category] = await tx
       .update(categories)
       .set({ name, defaultLowStockThreshold })
@@ -241,7 +250,12 @@ async function saveCategory(
         });
       }
     }
-    return ok();
+    return ok({
+      defaultChanged:
+        defaultLowStockThreshold !== undefined &&
+        fromDecimal(defaultLowStockThreshold) !==
+          fromDecimal(previous.defaultLowStockThreshold),
+    });
   });
 }
 

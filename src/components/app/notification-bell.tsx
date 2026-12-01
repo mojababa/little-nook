@@ -2,7 +2,7 @@ import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 
 import { unreadNotificationCount } from "@/server/notifications/notifications";
 import { currentWorkspaceContext } from "@/server/session";
@@ -20,11 +20,21 @@ export function NotificationBell() {
   );
 }
 
-async function CountedBell() {
-  const t = await getTranslations("Notifications");
+/**
+ * How many notifications the logged-in member hasn't read, counted once per
+ * request: the layout shows a bell on desktop and another on mobile.
+ */
+const unreadCount = cache(async () => {
   // The page's session check redirects when there's no one to count for.
   const ctx = await currentWorkspaceContext();
-  const unread = ctx ? await unreadNotificationCount(ctx) : 0;
+  return ctx ? unreadNotificationCount(ctx) : 0;
+});
+
+async function CountedBell() {
+  const [t, unread] = await Promise.all([
+    getTranslations("Notifications"),
+    unreadCount(),
+  ]);
   return (
     <BellLink
       unread={unread}

@@ -15,6 +15,7 @@ import { archiveItem, createItem } from "./items";
 import {
   addVariant,
   archiveVariant,
+  deleteVariant,
   setLowStockThreshold,
   updateVariant,
 } from "./variants";
@@ -276,6 +277,23 @@ describe("browseInventory", () => {
     expect(hooks).toMatchObject([
       { name: "Ergonomic hook", hasVariations: false },
     ]);
+  });
+
+  test("tells an item left with just a named variant as having variations", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+    const cream = await addVariant(ctx, { itemId: ids.woolId, name: "Cream" });
+    if (!cream.ok) throw new Error(cream.error);
+    const deleted = await deleteVariant(ctx, ids.woolVariantId);
+    if (!deleted.ok) throw new Error(deleted.error);
+
+    const [wool] = await browseInventory(ctx, { search: "Baby Wool" });
+
+    expect(wool).toMatchObject({
+      hasVariations: true,
+      variants: [{ name: "Cream" }],
+    });
   });
 
   test("hides archived variants, items and categories, and shows only them when asked", async ({
