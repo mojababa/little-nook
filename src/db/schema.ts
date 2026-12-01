@@ -19,6 +19,7 @@ import {
 
 import type { Locale } from "@/i18n/config";
 import type { Currency } from "@/lib/currencies";
+import { patternDifficulties } from "@/lib/patterns";
 import { transactionTypes } from "@/lib/transaction-types";
 import { itemUnits } from "@/lib/units";
 
@@ -277,6 +278,61 @@ export const transactions = pgTable(
       sql`${table.type}::text not in ('other_expense', 'other_income') or (${table.variantId} is null and ${table.quantity} is null and ${table.amount} > 0)`,
     ),
   ],
+);
+
+// ── Patterns ──────────────────────────────────────────────────────────────────
+//
+// Blueprints for a piece. Projects and offers will refer to patterns with
+// `no action` foreign keys, so a pattern they use can only be archived
+// (docs/adr/0001-archive-vs-delete-by-foreign-keys.md).
+
+export const patternDifficulty = pgEnum(
+  "pattern_difficulty",
+  patternDifficulties,
+);
+
+export const patterns = pgTable(
+  "patterns",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    /** Null when not given. */
+    difficulty: patternDifficulty(),
+    /** How long one piece takes to make. Null when not given. */
+    estimatedHours: numeric({ precision: 8, scale: 2 }),
+    /** Free text: what it should look like, notes, gauge. */
+    overview: text().notNull().default(""),
+    /** Set while archived: hidden by default, kept for history. */
+    archivedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [index().on(table.workspaceId)],
+);
+
+/**
+ * Pages to open alongside a pattern, e.g. a video tutorial. Part of the
+ * pattern, not history: they go with it, and are replaced as a whole when
+ * it is saved.
+ */
+export const patternLinks = pgTable(
+  "pattern_links",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    patternId: uuid()
+      .notNull()
+      .references(() => patterns.id, { onDelete: "cascade" }),
+    /** An http or https URL. */
+    url: text().notNull(),
+    /** Empty to show the URL's site instead. */
+    label: text().notNull().default(""),
+    /** Display order within the pattern, from 0. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [index().on(table.patternId)],
 );
 
 // ── Notifications ─────────────────────────────────────────────────────────────

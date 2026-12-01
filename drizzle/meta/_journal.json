@@ -57,6 +57,13 @@
       "when": 1796143664237,
       "tag": "0007_other_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796152477578,
+      "tag": "0008_patterns",
+      "breakpoints": true
     }
   ]
 }

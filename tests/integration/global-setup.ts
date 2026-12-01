@@ -6,12 +6,12 @@ import { createDb } from "@/db/client";
 import { testDatabaseUrl } from "./test-database-url";
 
 /**
- * Stands in for the tables that will hold inventory history besides ledger
- * transactions (reservations, pattern material slots) until they exist,
- * which can refer to a category or item directly. Like them, it
- * belongs to a workspace and refers to inventory records with `no action`
- * foreign keys, which is what makes referenced records undeletable.
- * See `recordHistory` in ./fixtures.ts.
+ * Stands in for the tables that will hold history besides ledger
+ * transactions (reservations, pattern material slots, projects, offers)
+ * until they exist, which can refer to a category, item or pattern directly.
+ * Like them, it belongs to a workspace and refers to the records it uses with
+ * `no action` foreign keys, which is what makes referenced records
+ * undeletable. See `recordHistory` in ./fixtures.ts.
  */
 const historyStandIn = sql`
   create table test_history (
@@ -19,7 +19,8 @@ const historyStandIn = sql`
     workspace_id uuid not null references workspaces (id) on delete cascade,
     category_id uuid references inventory_categories (id),
     item_id uuid references inventory_items (id),
-    variant_id uuid references inventory_variants (id)
+    variant_id uuid references inventory_variants (id),
+    pattern_id uuid references patterns (id)
   )
 `;
 

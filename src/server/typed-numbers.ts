@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/config";
+import { hoursDigits } from "@/lib/patterns";
 import { quantityDigits } from "@/lib/units";
 
 // Numbers as users type them in forms, in their language.
@@ -38,6 +39,24 @@ export function parseQuantity(
   if (!decimal) return undefined;
   const { negative, whole, fraction } = decimal;
   return `${negative ? "-" : ""}${whole}${fraction && `.${fraction}`}`;
+}
+
+/**
+ * The hours typed in `input`, as stored. Undefined unless it is a plain
+ * number above 0, exact to `hoursDigits` decimals.
+ */
+export function parseHours(
+  input: string,
+  typedIn?: Locale,
+): string | undefined {
+  const decimal = parseExactDecimal(input, {
+    wholeDigits: 6,
+    digits: hoursDigits,
+    typedIn,
+  });
+  if (!decimal || decimal.negative) return undefined;
+  const hours = `${decimal.whole}${decimal.fraction && `.${decimal.fraction}`}`;
+  return Number(hours) > 0 ? hours : undefined;
 }
 
 /**

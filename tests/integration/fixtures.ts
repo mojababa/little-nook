@@ -76,18 +76,26 @@ export async function addMember(ctx: WorkspaceContext): Promise<MemberContext> {
 }
 
 /**
- * Records that history (a reservation or pattern) refers to an inventory
- * record, using the stand-in table global-setup creates until those history
- * tables exist. Transactions are real: record a purchase instead.
+ * Records that history (a reservation, pattern material slot, project or
+ * offer) refers to an inventory record or pattern, using the stand-in table
+ * global-setup creates until those history tables exist. Transactions are
+ * real: record a purchase instead.
  */
 export async function recordHistory(
   ctx: WorkspaceContext,
-  refersTo: { categoryId?: string; itemId?: string; variantId?: string },
+  refersTo: {
+    categoryId?: string;
+    itemId?: string;
+    variantId?: string;
+    patternId?: string;
+  },
 ): Promise<void> {
   await ctx.db.execute(sql`
-    insert into test_history (workspace_id, category_id, item_id, variant_id)
+    insert into test_history
+      (workspace_id, category_id, item_id, variant_id, pattern_id)
     values (${ctx.workspaceId}, ${refersTo.categoryId ?? null},
-      ${refersTo.itemId ?? null}, ${refersTo.variantId ?? null})
+      ${refersTo.itemId ?? null}, ${refersTo.variantId ?? null},
+      ${refersTo.patternId ?? null})
   `);
 }
 

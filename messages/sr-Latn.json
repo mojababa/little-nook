@@ -445,6 +445,77 @@
       "none": "Upozorenje o niskom stanju nije podešeno."
     }
   },
+  "Patterns": {
+    "newPattern": "Nova šema",
+    "search": "Pretraga",
+    "searchPlaceholder": "Naziv ili pregled",
+    "content": "Sadržaj",
+    "anyContent": "Bilo koji sadržaj",
+    "contentTypes": {
+      "link": "Linkovi"
+    },
+    "showArchived": "Prikaži samo arhivirano",
+    "filter": "Filtriraj",
+    "clearFilters": "Poništi filtere",
+    "empty": "Još nema šema. Dodaj prvu i započni svoju kolekciju.",
+    "noArchived": "Nema arhiviranih šema.",
+    "noMatches": "Nijedna šema ne odgovara ovim filterima.",
+    "archived": "Arhivirano",
+    "hours": "{count, plural, one {# sat} few {# sata} other {# sati}}",
+    "difficulties": {
+      "beginner": "Početnička",
+      "easy": "Laka",
+      "intermediate": "Srednja",
+      "experienced": "Za iskusne"
+    },
+    "pattern": {
+      "backToPatterns": "Sve šeme",
+      "backToPattern": "Nazad na šemu",
+      "newTitle": "Nova šema",
+      "editTitle": "Izmena šeme",
+      "edit": "Izmeni",
+      "name": "Naziv",
+      "namePlaceholder": "npr. Pospani zeka",
+      "difficulty": "Težina",
+      "noDifficulty": "Nije zadata",
+      "estimatedHours": "Procenjeno vreme izrade (sati)",
+      "estimatedHoursHint": "Za jedan komad, npr. 6,5. Ostavi prazno ako još ne znaš.",
+      "overview": "Pregled",
+      "overviewHint": "Kako treba da izgleda, beleške, gustina…",
+      "noOverview": "Još nema pregleda.",
+      "links": "Linkovi",
+      "linksHint": "Video snimci, blogovi ili druge stranice koje otvaraš uz šemu.",
+      "linkUrl": "Veb adresa",
+      "linkLabel": "Naziv (nije obavezno)",
+      "addLink": "Dodaj link",
+      "removeLink": "Ukloni link",
+      "moveUp": "Pomeri gore",
+      "moveDown": "Pomeri dole",
+      "opensInNewTab": "(otvara se u novoj kartici)",
+      "watchBeside": "Gledaj pored",
+      "closeVideo": "Zatvori video",
+      "create": "Dodaj šemu",
+      "creating": "Dodaje se…",
+      "save": "Sačuvaj",
+      "saving": "Čuva se…",
+      "archivedNotice": "Ova šema je arhivirana: skrivena je iz šema, ali ostaje za projekte i ponude koji je koriste."
+    },
+    "lifecycle": {
+      "archive": "Arhiviraj",
+      "restore": "Vrati",
+      "delete": "Obriši",
+      "confirmDelete": "Obrisati ovu šemu sa njenim linkovima? Ovo se ne može poništiti.",
+      "hint": "Arhiviranje je skriva, ali je čuva za projekte i ponude koji je koriste. Brisanje je uklanja zauvek i radi samo za šeme koje ništa ne koristi."
+    },
+    "errors": {
+      "name-required": "Unesi naziv.",
+      "invalid-difficulty": "Izaberi težinu sa liste.",
+      "invalid-hours": "Unesi sate kao broj veći od 0, npr. 6,5, sa najviše 2 decimale i bez razdvajača hiljada, ili ostavi prazno.",
+      "invalid-link": "Svaki link mora imati veb adresu, npr. https://www.youtube.com/watch?v=….",
+      "not-found": "Ovo više ne postoji. Osveži stranicu.",
+      "in-history": "Koristi je projekat ili ponuda, pa se ne može obrisati. Arhiviraj je."
+    }
+  },
   "Workspace": {
     "personalName": "Kutak · {name}"
   },

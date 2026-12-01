@@ -9,7 +9,7 @@ import { err, ok, type Result } from "@/server/result";
 import { fromDecimal } from "@/server/typed-numbers";
 
 import { getCategory, type Category } from "./categories";
-import { deleteUnlessInHistory } from "./history";
+import { deleteUnlessInHistory } from "@/server/history";
 import { lowStockOf, type LowStock, type Thresholds } from "./low-stock";
 import { isId, normalizeFieldValues, parseDecimal } from "./values";
 

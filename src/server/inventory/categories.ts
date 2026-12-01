@@ -7,7 +7,7 @@ import { refreshCategoryLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
 import { fromDecimal } from "@/server/typed-numbers";
 
-import { deleteUnlessInHistory } from "./history";
+import { deleteUnlessInHistory } from "@/server/history";
 import { parseThreshold } from "./low-stock";
 import { isId } from "./values";
 
