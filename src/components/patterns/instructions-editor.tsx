@@ -548,7 +548,12 @@ function RowForm({
           }
           onKeyDown={(event) => {
             // Enter saves, for typing row after row; Shift+Enter breaks a line.
-            if (event.key === "Enter" && !event.shiftKey) {
+            // While composing (an IME), Enter picks a candidate instead.
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
               event.preventDefault();
               // Unlike the disabled button, this would send the row twice.
               if (!pending) event.currentTarget.form?.requestSubmit();

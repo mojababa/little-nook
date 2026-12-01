@@ -37,7 +37,7 @@ export function RowText({ row }: { row: PatternRow }) {
       </span>
       <span className="sr-only">{t("row", { number: row.number })}:</span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="break-words">
+        <span className="break-words whitespace-pre-wrap">
           {row.instruction}
           {row.stitchCount !== null && (
             <>
