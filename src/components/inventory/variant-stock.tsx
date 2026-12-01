@@ -194,7 +194,7 @@ function HistoryEntry({
 }
 
 /** What the edit form starts from: numbers as typed in `locale`. */
-function toEditable(
+export function toEditable(
   transaction: Transaction,
   currency: Currency,
   locale: string,

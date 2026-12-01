@@ -380,7 +380,8 @@
       "variant-not-found": "That variant no longer exists.",
       "variant-archived": "It is archived. Restore it to record stock.",
       "count-unchanged": "That is already the amount on hand, so there is nothing to correct.",
-      "invalid-threshold": "Enter a low-stock threshold of 0 or more, with at most 3 decimals and no thousands separator, or leave it blank."
+      "invalid-threshold": "Enter a low-stock threshold of 0 or more, with at most 3 decimals and no thousands separator, or leave it blank.",
+      "invalid-amount": "Enter an amount above 0, like 1500.50, without a thousands separator."
     },
     "perUnit": {
       "piece": "{cost} per piece",
@@ -460,5 +461,72 @@
     "new": "New",
     "markRead": "Mark as read",
     "markAllRead": "Mark all as read"
+  },
+  "Finances": {
+    "transactions": "Transactions",
+    "addExpense": "Add expense",
+    "addIncome": "Add income",
+    "exportCsv": "Export CSV",
+    "exportHint": "Exports the transactions these filters show, for a spreadsheet.",
+    "types": {
+      "purchase": "Purchase",
+      "adjustment": "Adjustment",
+      "other_expense": "Other expense",
+      "other_income": "Other income"
+    },
+    "typeNames": {
+      "other_expense": "other expense",
+      "other_income": "other income"
+    },
+    "filters": {
+      "type": "Type",
+      "allTypes": "All types",
+      "from": "From",
+      "to": "To",
+      "category": "Inventory category",
+      "allCategories": "All categories",
+      "archivedCategory": "{name} (archived)",
+      "filter": "Filter",
+      "clear": "Clear filters"
+    },
+    "empty": "Nothing recorded yet. Restocks from Inventory and the expenses and income you add show up here.",
+    "noMatches": "No transactions match these filters.",
+    "edit": "Edit",
+    "other": {
+      "expenseIntro": "Money paid for anything but supplies, like shipping or a market fee. Record yarn and other supplies you buy as a restock in Inventory.",
+      "incomeIntro": "Money received for anything but a sale, like a tip.",
+      "editTitle": "Edit {type}",
+      "editIntro": "Correct the amount, date or note, or delete it.",
+      "amount": "Amount ({currency})",
+      "date": "Date",
+      "note": "Note",
+      "expensePlaceholder": "Optional, e.g. shipping to a buyer",
+      "incomePlaceholder": "Optional, e.g. tip at the market",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "confirmDelete": "Delete this transaction?"
+    },
+    "csv": {
+      "filename": "transactions",
+      "date": "Date",
+      "type": "Type",
+      "category": "Category",
+      "item": "Item",
+      "variant": "Variant",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "amount": "Amount",
+      "currency": "Currency",
+      "note": "Note"
+    },
+    "errors": {
+      "invalid-amount": "Enter an amount above 0, like 1500.50, without a thousands separator.",
+      "invalid-date": "Choose a date.",
+      "invalid-quantity": "Enter a quantity above 0, with at most 3 decimals and no thousands separator.",
+      "invalid-price": "Enter the price as an amount of 0 or more, like 1500.50, without a thousands separator.",
+      "not-found": "It no longer exists. Reload the page."
+    }
   }
 }

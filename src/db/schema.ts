@@ -235,6 +235,10 @@ export const transactionType = pgEnum("ledger_transaction_type", [
   "purchase",
   /** A correction of the count, up or down, with no money involved. */
   "adjustment",
+  /** Money paid for anything but stock, e.g. shipping or a market fee. */
+  "other_expense",
+  /** Money received for anything but a sale, e.g. a tip. */
+  "other_income",
 ]);
 
 export const transactions = pgTable(
@@ -269,6 +273,12 @@ export const transactions = pgTable(
     check(
       "ledger_transactions_adjustment_check",
       sql`${table.type} <> 'adjustment' or (${table.variantId} is not null and ${table.quantity} <> 0 and ${table.amount} is null)`,
+    ),
+    // Compared as text: migrations run in one database transaction, and
+    // Postgres refuses an enum value in the transaction that added it.
+    check(
+      "ledger_transactions_other_check",
+      sql`${table.type}::text not in ('other_expense', 'other_income') or (${table.variantId} is null and ${table.quantity} is null and ${table.amount} > 0)`,
     ),
   ],
 );

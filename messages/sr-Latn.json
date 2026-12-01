@@ -380,7 +380,8 @@
       "variant-not-found": "Ta varijanta više ne postoji.",
       "variant-archived": "Arhivirano je. Vrati ga, pa beleži stanje.",
       "count-unchanged": "Toliko je već na stanju, pa nema šta da se ispravi.",
-      "invalid-threshold": "Unesi prag niskog stanja od 0 ili više, sa najviše 3 decimale i bez tačke za hiljade, ili ga ostavi prazno."
+      "invalid-threshold": "Unesi prag niskog stanja od 0 ili više, sa najviše 3 decimale i bez tačke za hiljade, ili ga ostavi prazno.",
+      "invalid-amount": "Unesi iznos veći od 0, npr. 1500,50, bez tačke za hiljade."
     },
     "perUnit": {
       "piece": "{cost} po komadu",
@@ -460,5 +461,72 @@
     "new": "Novo",
     "markRead": "Označi kao pročitano",
     "markAllRead": "Označi sve kao pročitano"
+  },
+  "Finances": {
+    "transactions": "Transakcije",
+    "addExpense": "Dodaj trošak",
+    "addIncome": "Dodaj prihod",
+    "exportCsv": "Izvezi CSV",
+    "exportHint": "Izvozi transakcije koje ovi filteri prikazuju, za tabelu.",
+    "types": {
+      "purchase": "Nabavka",
+      "adjustment": "Ispravka",
+      "other_expense": "Ostali trošak",
+      "other_income": "Ostali prihod"
+    },
+    "typeNames": {
+      "other_expense": "ostali trošak",
+      "other_income": "ostali prihod"
+    },
+    "filters": {
+      "type": "Vrsta",
+      "allTypes": "Sve vrste",
+      "from": "Od",
+      "to": "Do",
+      "category": "Kategorija zaliha",
+      "allCategories": "Sve kategorije",
+      "archivedCategory": "{name} (arhivirano)",
+      "filter": "Filtriraj",
+      "clear": "Poništi filtere"
+    },
+    "empty": "Još ništa nije zabeleženo. Ovde se pojavljuju nabavke iz zaliha i troškovi i prihodi koje dodaš.",
+    "noMatches": "Nijedna transakcija ne odgovara ovim filterima.",
+    "edit": "Izmeni",
+    "other": {
+      "expenseIntro": "Novac plaćen za bilo šta osim materijala, npr. poštarina ili kotizacija za sajam. Kupljenu vunu i ostali materijal zabeleži kao dopunu u zalihama.",
+      "incomeIntro": "Novac primljen za bilo šta osim prodaje, npr. bakšiš.",
+      "editTitle": "Izmeni: {type}",
+      "editIntro": "Ispravi iznos, datum ili belešku, ili obriši.",
+      "amount": "Iznos ({currency})",
+      "date": "Datum",
+      "note": "Beleška",
+      "expensePlaceholder": "Nije obavezno, npr. poštarina kupcu",
+      "incomePlaceholder": "Nije obavezno, npr. bakšiš na sajmu",
+      "save": "Sačuvaj",
+      "saving": "Čuvanje…",
+      "cancel": "Otkaži",
+      "delete": "Obriši",
+      "confirmDelete": "Obrisati ovu transakciju?"
+    },
+    "csv": {
+      "filename": "transakcije",
+      "date": "Datum",
+      "type": "Vrsta",
+      "category": "Kategorija",
+      "item": "Stavka",
+      "variant": "Varijanta",
+      "quantity": "Količina",
+      "unit": "Jedinica",
+      "amount": "Iznos",
+      "currency": "Valuta",
+      "note": "Beleška"
+    },
+    "errors": {
+      "invalid-amount": "Unesi iznos veći od 0, npr. 1500,50, bez tačke za hiljade.",
+      "invalid-date": "Izaberi datum.",
+      "invalid-quantity": "Unesi količinu veću od 0, sa najviše 3 decimale i bez tačke za hiljade.",
+      "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 1500,50, bez tačke za hiljade.",
+      "not-found": "Ovo više ne postoji. Osveži stranicu."
+    }
   }
 }

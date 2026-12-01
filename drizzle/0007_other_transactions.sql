@@ -1,0 +1,3 @@
+ALTER TYPE "public"."ledger_transaction_type" ADD VALUE 'other_expense';--> statement-breakpoint
+ALTER TYPE "public"."ledger_transaction_type" ADD VALUE 'other_income';--> statement-breakpoint
+ALTER TABLE "ledger_transactions" ADD CONSTRAINT "ledger_transactions_other_check" CHECK ("ledger_transactions"."type"::text not in ('other_expense', 'other_income') or ("ledger_transactions"."variant_id" is null and "ledger_transactions"."quantity" is null and "ledger_transactions"."amount" > 0));
