@@ -40,7 +40,7 @@ export type BrowsedPattern = Pick<
 };
 
 /** Whether a pattern holds each kind of content. */
-const holds: Record<PatternContentType, SQL> = {
+const holdsContent: Record<PatternContentType, SQL> = {
   link: exists(
     sql`(select 1 from ${patternLinks} where ${patternLinks.patternId} = ${patterns.id})`,
   ),
@@ -59,13 +59,16 @@ export async function browsePatterns(
   ];
   const search = filter.search?.trim();
   if (search) {
-    const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+    const likePattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
     conditions.push(
-      or(ilike(patterns.name, pattern), ilike(patterns.overview, pattern))!,
+      or(
+        ilike(patterns.name, likePattern),
+        ilike(patterns.overview, likePattern),
+      )!,
     );
   }
   if (isPatternContentType(filter.contentType)) {
-    conditions.push(holds[filter.contentType]);
+    conditions.push(holdsContent[filter.contentType]);
   }
 
   const rows = await ctx.db
@@ -76,7 +79,7 @@ export async function browsePatterns(
       estimatedHours: patterns.estimatedHours,
       archivedAt: patterns.archivedAt,
       holds: sql<boolean[]>`array[${sql.join(
-        patternContentTypes.map((type) => holds[type]),
+        patternContentTypes.map((type) => holdsContent[type]),
         sql`, `,
       )}]`,
     })

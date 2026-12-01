@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
+import { Suspense } from "react";
 
+import { SessionGate } from "@/components/app/session-gate";
 import { PatternForm } from "@/components/patterns/pattern-form";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +23,11 @@ export default function NewPatternPage() {
         {t("backToPatterns")}
       </Link>
       <h1 className="text-2xl font-semibold tracking-tight">{t("newTitle")}</h1>
-      <PatternForm />
+      <Suspense>
+        <SessionGate>
+          <PatternForm />
+        </SessionGate>
+      </Suspense>
     </main>
   );
 }

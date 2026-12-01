@@ -39,7 +39,7 @@ type PatternInput = {
   typedIn?: Locale;
 };
 
-type PatternError =
+type PatternDetailsError =
   "name-required" | "invalid-difficulty" | "invalid-hours" | "invalid-link";
 
 type ValidPattern = {
@@ -52,7 +52,7 @@ type ValidPattern = {
 
 function validatePattern(
   input: PatternInput,
-): Result<ValidPattern, PatternError> {
+): Result<ValidPattern, PatternDetailsError> {
   const name = input.name.trim();
   if (!name) return err("name-required");
   const difficulty = input.difficulty.trim() || null;
@@ -85,7 +85,7 @@ function validatePattern(
 export async function createPattern(
   ctx: WorkspaceContext,
   input: PatternInput,
-): Promise<Result<{ id: string }, PatternError>> {
+): Promise<Result<{ id: string }, PatternDetailsError>> {
   const valid = validatePattern(input);
   if (!valid.ok) return valid;
   const { links, ...details } = valid.value;
@@ -105,7 +105,7 @@ export async function createPattern(
 export async function updatePattern(
   ctx: WorkspaceContext,
   input: PatternInput & { id: string },
-): Promise<Result<undefined, PatternError | "not-found">> {
+): Promise<Result<undefined, PatternDetailsError | "not-found">> {
   const valid = validatePattern(input);
   if (!valid.ok) return valid;
   if (!isId(input.id)) return err("not-found");
