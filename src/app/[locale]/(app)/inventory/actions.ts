@@ -22,6 +22,7 @@ import {
   archiveVariant,
   deleteVariant,
   restoreVariant,
+  setLowStockThreshold,
   updateVariant,
 } from "@/server/inventory/variants";
 import {
@@ -82,9 +83,12 @@ export async function createCategoryAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
   const result = await createCategory(ctx, {
     name: text(form, "name"),
     fields: categoryFields(form),
+    defaultLowStockThreshold: text(form, "defaultLowStockThreshold"),
+    typedIn: locale,
   });
   if (!result.ok) return { error: result.error };
   redirect("/inventory/categories");
@@ -95,12 +99,17 @@ export async function updateCategoryAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
   const result = await updateCategory(ctx, {
     id: text(form, "id"),
     name: text(form, "name"),
     fields: categoryFields(form),
+    defaultLowStockThreshold: text(form, "defaultLowStockThreshold"),
+    typedIn: locale,
   });
   if (!result.ok) return { error: result.error };
+  // Low-stock alerts may follow a new default threshold: the bell too.
+  refresh();
   redirect("/inventory/categories");
 }
 
@@ -115,6 +124,8 @@ export async function categoryLifecycleAction(
   if (intent === "delete") {
     const result = await deleteCategory(ctx, id);
     if (!result.ok) return { error: result.error };
+    // Its variants' alerts go with it: the bell too.
+    refresh();
     redirect("/inventory/categories");
   }
   const result =
@@ -141,6 +152,8 @@ export async function createItemAction(
     fieldValues: fieldValues(form),
   });
   if (!result.ok) return { error: result.error };
+  // It may start out low, raising an alert: the bell too.
+  refresh();
   redirect(`/inventory/items/${result.value.id}`);
 }
 
@@ -172,6 +185,8 @@ export async function itemLifecycleAction(
   if (intent === "delete") {
     const result = await deleteItem(ctx, id);
     if (!result.ok) return { error: result.error };
+    // Its variants' alerts go with it: the bell too.
+    refresh();
     redirect("/inventory");
   }
   const result =
@@ -208,6 +223,23 @@ export async function updateVariantAction(
     id: text(form, "id"),
     name: text(form, "name"),
     fieldValues: fieldValues(form),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+/** Sets the low-stock threshold of variant `id`: blank for the category's. */
+export async function setLowStockThresholdAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
+  const result = await setLowStockThreshold(ctx, {
+    id: text(form, "id"),
+    threshold: text(form, "threshold"),
+    typedIn: locale,
   });
   if (!result.ok) return { error: result.error };
   refresh();

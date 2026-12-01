@@ -5,6 +5,7 @@ import { afterAll, test as base } from "vitest";
 
 import { createDb, type Db } from "@/db/client";
 import { users, workspaceMembers, workspaces } from "@/db/schema";
+import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
 import { createAuth } from "@/server/auth/auth";
 import type { Email } from "@/server/email/mailer";
@@ -56,6 +57,22 @@ export async function createWorkspace(
     .returning({ id: workspaces.id });
   createdWorkspaceIds.push(workspace.id);
   return { db: testDb(), workspaceId: workspace.id };
+}
+
+/**
+ * Adds a new user to the workspace and returns the context a service
+ * function receives on their behalf. The user is deleted when the test file
+ * finishes.
+ */
+export async function addMember(ctx: WorkspaceContext): Promise<MemberContext> {
+  const [user] = await ctx.db
+    .insert(users)
+    .values({ name: "Maker", email: uniqueEmail(), emailVerified: true })
+    .returning({ id: users.id });
+  await ctx.db
+    .insert(workspaceMembers)
+    .values({ workspaceId: ctx.workspaceId, userId: user.id, role: "owner" });
+  return { ...ctx, userId: user.id, role: "owner" };
 }
 
 /**

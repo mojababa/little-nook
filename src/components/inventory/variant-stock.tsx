@@ -6,22 +6,28 @@ import { quantityDigits, type ItemUnit } from "@/lib/units";
 import type { Variant } from "@/server/inventory/items";
 import type { Transaction } from "@/server/ledger/transactions";
 
+import { LowStockBadge } from "./low-stock-badge";
+import { LowStockThreshold } from "./low-stock-threshold";
 import { StockDialog, type EditableTransaction } from "./stock-dialog";
 
 /**
  * A variant's On hand and average cost, with Restock and Correct count while
- * it takes new stock (`active`), and its transaction history.
+ * it takes new stock (`active`), its low-stock alert, and its transaction
+ * history.
  */
 export function VariantStock({
   variant,
   unit,
   currency,
+  categoryDefault,
   active,
   history,
 }: {
   variant: Variant;
   unit: ItemUnit;
   currency: Currency;
+  /** The low-stock threshold of its category's variants by default. */
+  categoryDefault: number | null;
   active: boolean;
   history: Transaction[];
 }) {
@@ -59,6 +65,19 @@ export function VariantStock({
         )}
       </div>
 
+      {active && (
+        <section className="flex flex-col gap-3">
+          <h3 className="font-semibold tracking-tight">
+            {t("threshold.title")}
+          </h3>
+          <LowStockThreshold
+            variant={variant}
+            unit={unit}
+            categoryDefault={categoryDefault}
+          />
+        </section>
+      )}
+
       <section className="flex flex-col gap-3">
         <h3 className="font-semibold tracking-tight">{t("stock.history")}</h3>
         {history.length ? (
@@ -83,7 +102,7 @@ export function VariantStock({
   );
 }
 
-/** "On hand: 3 skeins · Average cost: €3.20 per skein". */
+/** "On hand: 3 skeins · Average cost: €3.20 per skein", and Low stock. */
 export function StockSummary({
   variant,
   unit,
@@ -96,12 +115,13 @@ export function StockSummary({
   const t = useTranslations("Inventory");
   const format = useFormatter();
   return (
-    <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
       <span className="font-medium">
         {t("onHand", {
           quantity: t(`units.${unit}`, { count: variant.onHand }),
         })}
       </span>
+      {variant.lowStock && <LowStockBadge />}
       <span className="text-muted-foreground">
         {variant.averageUnitCost === null
           ? t("stock.noCost")

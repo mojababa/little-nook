@@ -2,12 +2,15 @@ import { and, count, eq, isNull, ne } from "drizzle-orm";
 
 import type { Executor } from "@/db/client";
 import { items, variants } from "@/db/schema";
+import type { Locale } from "@/i18n/config";
 import type { WorkspaceContext } from "@/server/context";
+import { refreshLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
 
 import { getCategory } from "./categories";
 import { getItem, type Item, type Variant } from "./items";
 import { deleteUnlessInHistory } from "./history";
+import { parseThreshold } from "./low-stock";
 import { isId, normalizeFieldValues } from "./values";
 
 /** A workspace context whose queries may run inside a transaction. */
@@ -68,6 +71,8 @@ export async function addVariant(
       fieldValues: fieldValues.value,
     })
     .returning({ id: variants.id });
+  // It starts out of stock, which may already be low.
+  await refreshLowStock(ctx, [variant.id]);
   return ok({ id: variant.id });
 }
 
@@ -95,6 +100,27 @@ export async function updateVariant(
     .update(variants)
     .set({ name, fieldValues: fieldValues.value })
     .where(theVariant(ctx, variant.id));
+  return ok();
+}
+
+/**
+ * Sets the variant's low-stock threshold, in its item's unit: blank to use
+ * its category's default. Its low-stock alert follows.
+ */
+export async function setLowStockThreshold(
+  ctx: WorkspaceContext,
+  input: { id: string; threshold: string; typedIn?: Locale },
+): Promise<Result<undefined, "not-found" | "invalid-threshold">> {
+  const threshold = parseThreshold(input.threshold, input.typedIn);
+  if (!threshold.ok) return threshold;
+  if (!isId(input.id)) return err("not-found");
+  const [updated] = await ctx.db
+    .update(variants)
+    .set({ lowStockThreshold: threshold.value })
+    .where(theVariant(ctx, input.id))
+    .returning({ id: variants.id });
+  if (!updated) return err("not-found");
+  await refreshLowStock(ctx, [updated.id]);
   return ok();
 }
 

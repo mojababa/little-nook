@@ -19,6 +19,8 @@ export type InventorySearchParams = {
   /** Wanted field values by field id (`f.<id>` in the URL). */
   fieldValues: Record<string, string>;
   archived: boolean;
+  /** Only variants running low (`low=1` in the URL). */
+  lowStock: boolean;
 };
 
 /**
@@ -45,6 +47,7 @@ export function InventoryFilters({
     current.q ||
     current.category ||
     current.archived ||
+    current.lowStock ||
     Object.values(current.fieldValues).some(Boolean);
 
   return (
@@ -105,6 +108,16 @@ export function InventoryFilters({
           </div>
         ))}
       </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="low"
+          value="1"
+          defaultChecked={current.lowStock}
+          className="size-4"
+        />
+        {t("lowStockOnly")}
+      </label>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"

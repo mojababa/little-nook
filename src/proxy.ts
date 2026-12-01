@@ -5,8 +5,15 @@ import { localeCookie } from "@/i18n/config";
 import { resolveLocale } from "@/i18n/resolve-locale";
 import { appSections } from "@/lib/app-sections";
 
-/** Pages only a logged-in user can open: the app and the first-login step. */
-const loggedInPaths = ["/welcome", ...appSections.map(({ href }) => href)];
+/**
+ * Pages only a logged-in user can open: the app (its sections and the
+ * notifications) and the first-login step.
+ */
+const loggedInPaths = [
+  "/welcome",
+  "/notifications",
+  ...appSections.map(({ href }) => href),
+];
 
 function needsSession(pathname: string) {
   return loggedInPaths.some(

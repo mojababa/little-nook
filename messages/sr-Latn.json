@@ -345,7 +345,9 @@
       "showActive": "Prikaži aktivne kategorije",
       "noArchived": "Nijedna kategorija nije arhivirana.",
       "archivedNotice": "Ova kategorija je arhivirana: ona i njene stavke su skrivene iz zaliha, ali ostaju u tvojoj istoriji.",
-      "backToCategories": "Nazad na kategorije"
+      "backToCategories": "Nazad na kategorije",
+      "defaultThreshold": "Podrazumevano upozorenje o niskom stanju",
+      "defaultThresholdHint": "Upozori kad stanje varijante padne na ovu vrednost ili ispod, u jedinici njene stavke, osim ako varijanta ima svoju. Ostavi prazno za bez upozorenja."
     },
     "lifecycle": {
       "archive": "Arhiviraj",
@@ -377,7 +379,8 @@
       "invalid-date": "Izaberi datum.",
       "variant-not-found": "Ta varijanta više ne postoji.",
       "variant-archived": "Arhivirano je. Vrati ga, pa beleži stanje.",
-      "count-unchanged": "Toliko je već na stanju, pa nema šta da se ispravi."
+      "count-unchanged": "Toliko je već na stanju, pa nema šta da se ispravi.",
+      "invalid-threshold": "Unesi prag niskog stanja od 0 ili više, sa najviše 3 decimale i bez tačke za hiljade, ili ga ostavi prazno."
     },
     "perUnit": {
       "piece": "{cost} po komadu",
@@ -428,6 +431,17 @@
         "adjustment": "ispravka"
       },
       "archivedNotice": "Ova varijanta, njena stavka ili kategorija je arhivirana, pa ne prima novo stanje. Vrati je, pa je dopuni. Istorija se i dalje može ispraviti."
+    },
+    "lowStock": "Nisko stanje",
+    "lowStockOnly": "Samo nisko stanje",
+    "noLowStock": "Ništa nije pri kraju.",
+    "threshold": {
+      "title": "Upozorenje o niskom stanju",
+      "label": "Upozori kad stanje padne na",
+      "hintInherited": "Ostavi prazno da važi podrazumevana vrednost kategorije: {quantity}.",
+      "hintNoDefault": "Ostavi prazno za bez upozorenja: kategorija nema podrazumevanu vrednost.",
+      "current": "Upozorenje stiže na {quantity} ili manje.",
+      "none": "Upozorenje o niskom stanju nije podešeno."
     }
   },
   "Workspace": {
@@ -435,5 +449,16 @@
   },
   "LanguageSwitcher": {
     "label": "Jezik"
+  },
+  "Notifications": {
+    "title": "Obaveštenja",
+    "open": "Obaveštenja",
+    "unread": "{count, plural, one {# nepročitano obaveštenje} few {# nepročitana obaveštenja} other {# nepročitanih obaveštenja}}",
+    "empty": "Nema obaveštenja. Ovde ćeš naći upozorenja o niskom stanju.",
+    "lowStock": "{name} je pri kraju",
+    "left": "Preostalo: {quantity}, upozorenje na {threshold}",
+    "new": "Novo",
+    "markRead": "Označi kao pročitano",
+    "markAllRead": "Označi sve kao pročitano"
   }
 }

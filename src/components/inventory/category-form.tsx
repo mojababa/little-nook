@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 
 import {
@@ -16,6 +16,8 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { editableNumber } from "@/lib/money";
+import { quantityDigits } from "@/lib/units";
 import type { Category, FieldKind } from "@/server/inventory/categories";
 
 import { InventoryFormError, SavedNotice } from "./form-status";
@@ -34,6 +36,7 @@ const newRow = (): Row => ({ key: `new-${nextKey++}`, name: "", kind: "text" });
 export function CategoryForm({ category }: { category?: Category }) {
   const t = useTranslations("Inventory.categoryPage");
   const tItem = useTranslations("Inventory.item");
+  const locale = useLocale();
   const [state, action, pending] = useActionState(
     category ? updateCategoryAction : createCategoryAction,
     initialState,
@@ -153,6 +156,20 @@ export function CategoryForm({ category }: { category?: Category }) {
           </Button>
         </div>
       </fieldset>
+      <Field
+        label={t("defaultThreshold")}
+        hint={t("defaultThresholdHint")}
+        name="defaultLowStockThreshold"
+        inputMode="decimal"
+        defaultValue={
+          category?.defaultLowStockThreshold == null
+            ? ""
+            : editableNumber(category.defaultLowStockThreshold, locale, {
+                max: quantityDigits,
+              })
+        }
+        className="h-10 w-32"
+      />
       <InventoryFormError code={state.error} />
       <SavedNotice saved={state.saved} />
       <div>

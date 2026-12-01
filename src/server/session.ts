@@ -51,10 +51,23 @@ export async function requireUser() {
  */
 export const requireWorkspaceContext = cache(
   async (): Promise<MemberContext> => {
-    const user = await requireUser();
-    const ctx = await workspaceContextForUser(getDb(), user.id);
+    await requireUser();
+    const ctx = await currentWorkspaceContext();
     if (!ctx) redirect("/welcome");
     return ctx;
+  },
+);
+
+/**
+ * The workspace context for the logged-in user, or null when no one is
+ * logged in or they have no workspace yet. For what shows alongside a page
+ * (like the notification bell) and leaves redirecting to the page.
+ */
+export const currentWorkspaceContext = cache(
+  async (): Promise<MemberContext | null> => {
+    const user = await currentUser();
+    if (!user) return null;
+    return (await workspaceContextForUser(getDb(), user.id)) ?? null;
   },
 );
 

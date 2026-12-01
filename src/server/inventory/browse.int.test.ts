@@ -4,10 +4,21 @@ import { createWorkspace, test } from "@tests/integration/fixtures";
 import type { WorkspaceContext } from "@/server/context";
 import { recordPurchase } from "@/server/ledger/transactions";
 
-import { archiveCategory, createCategory, getCategory } from "./categories";
+import {
+  archiveCategory,
+  createCategory,
+  getCategory,
+  updateCategory,
+} from "./categories";
 import { browseInventory, fieldValueOptions } from "./browse";
 import { archiveItem, createItem } from "./items";
-import { addVariant, archiveVariant, updateVariant } from "./variants";
+import {
+  addVariant,
+  archiveVariant,
+  deleteVariant,
+  setLowStockThreshold,
+  updateVariant,
+} from "./variants";
 
 /**
  * Yarn (Color): Cotton Gold in Red and Blue, Baby Wool in Red.
@@ -65,6 +76,7 @@ async function stash(ctx: WorkspaceContext) {
     cherryId: cotton.value.variantId,
     navyId: blue.value.id,
     woolId: wool.value.id,
+    woolVariantId: wool.value.variantId,
     hookId: hook.value.id,
   };
 }
@@ -104,6 +116,7 @@ describe("browseInventory", () => {
     expect(items[1]).toEqual({
       id: ids.cottonId,
       name: "Cotton Gold",
+      hasVariations: true,
       unit: "skein",
       archived: false,
       category: { id: ids.yarnId, name: "Yarn", archived: false },
@@ -115,6 +128,9 @@ describe("browseInventory", () => {
           archived: false,
           onHand: 2,
           averageUnitCost: 300,
+          lowStockThreshold: null,
+          effectiveThreshold: null,
+          lowStock: false,
         },
         {
           id: ids.navyId,
@@ -123,6 +139,9 @@ describe("browseInventory", () => {
           archived: false,
           onHand: 0,
           averageUnitCost: null,
+          lowStockThreshold: null,
+          effectiveThreshold: null,
+          lowStock: false,
         },
       ],
     });
@@ -193,6 +212,88 @@ describe("browseInventory", () => {
         fieldValues: { [ids.size.id]: " " },
       }),
     ).toEqual(["Ergonomic hook: —"]);
+  });
+
+  test("filters by low stock, showing just the variants running low", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+    // Yarn alerts at 2 by default; Navy at 0; hooks never.
+    await updateCategory(ctx, {
+      id: ids.yarnId,
+      name: "Yarn",
+      fields: [ids.color],
+      defaultLowStockThreshold: "2",
+    });
+    await setLowStockThreshold(ctx, { id: ids.navyId, threshold: "0" });
+    for (const [variantId, quantity] of [
+      [ids.cherryId, "2"],
+      [ids.navyId, "1"],
+      [ids.woolVariantId, "50"],
+    ]) {
+      const bought = await recordPurchase(ctx, {
+        variantId,
+        quantity,
+        totalPrice: "5",
+        date: "2026-11-02",
+      });
+      if (!bought.ok) throw new Error(bought.error);
+    }
+
+    expect(await shown(ctx, { lowStock: true })).toEqual([
+      "Cotton Gold: Cherry",
+    ]);
+  });
+
+  test("tells items with variations apart, even when the filter shows only their unnamed variant", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+    await updateCategory(ctx, {
+      id: ids.yarnId,
+      name: "Yarn",
+      fields: [ids.color],
+      defaultLowStockThreshold: "2",
+    });
+    const cream = await addVariant(ctx, { itemId: ids.woolId, name: "Cream" });
+    if (!cream.ok) throw new Error(cream.error);
+    await setLowStockThreshold(ctx, { id: cream.value.id, threshold: "0" });
+    const bought = await recordPurchase(ctx, {
+      variantId: cream.value.id,
+      quantity: "1",
+      totalPrice: "5",
+      date: "2026-11-02",
+    });
+    if (!bought.ok) throw new Error(bought.error);
+
+    const [wool] = await browseInventory(ctx, { lowStock: true });
+    const hooks = await browseInventory(ctx, { categoryId: ids.hooksId });
+
+    expect(wool).toMatchObject({
+      name: "Baby Wool",
+      hasVariations: true,
+      variants: [{ id: ids.woolVariantId, name: "" }],
+    });
+    expect(hooks).toMatchObject([
+      { name: "Ergonomic hook", hasVariations: false },
+    ]);
+  });
+
+  test("tells an item left with just a named variant as having variations", async ({
+    ctx,
+  }) => {
+    const ids = await stash(ctx);
+    const cream = await addVariant(ctx, { itemId: ids.woolId, name: "Cream" });
+    if (!cream.ok) throw new Error(cream.error);
+    const deleted = await deleteVariant(ctx, ids.woolVariantId);
+    if (!deleted.ok) throw new Error(deleted.error);
+
+    const [wool] = await browseInventory(ctx, { search: "Baby Wool" });
+
+    expect(wool).toMatchObject({
+      hasVariations: true,
+      variants: [{ name: "Cream" }],
+    });
   });
 
   test("hides archived variants, items and categories, and shows only them when asked", async ({

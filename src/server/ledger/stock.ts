@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { transactions } from "@/db/schema";
-import type { WorkspaceContext } from "@/server/context";
+import type { Executor } from "@/db/client";
 
 export type Stock = {
   /** The sum of the variant's stock changes, in its item's unit. */
@@ -23,7 +23,7 @@ const isPurchase = sql`${transactions.type} = 'purchase'`;
  * `stock(variantId)` returns for each of them.
  */
 export async function stockOf(
-  ctx: WorkspaceContext,
+  ctx: { db: Executor; workspaceId: string },
   variantIds: string[],
 ): Promise<(variantId: string) => Stock> {
   const rows = variantIds.length
