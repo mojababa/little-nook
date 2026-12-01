@@ -452,6 +452,7 @@
     "content": "Sadržaj",
     "anyContent": "Bilo koji sadržaj",
     "contentTypes": {
+      "rows": "Ispisani redovi",
       "link": "Linkovi"
     },
     "showArchived": "Prikaži samo arhivirano",
@@ -500,11 +501,50 @@
       "saving": "Čuva se…",
       "archivedNotice": "Ova šema je arhivirana: skrivena je iz šema, ali ostaje za projekte i ponude koji je koriste."
     },
+    "instructions": {
+      "title": "Uputstvo",
+      "editTitle": "Izmena uputstva",
+      "edit": "Izmeni uputstvo",
+      "write": "Napiši uputstvo",
+      "none": "Još nema ispisanog uputstva.",
+      "intro": "Podeli šemu na delove, npr. Glava, Telo i Ruka, svaki sa svojim numerisanim redovima ili krugovima. Dodirni red da ga izmeniš, pomeriš, kopiraš ili obrišeš.",
+      "noParts": "Još nema delova. Dodaj prvi ispod, npr. Glava.",
+      "noRows": "Još nema redova.",
+      "make": "Izradi {count}",
+      "row": "Red {number}",
+      "stitches": "{count, plural, one {# bod} few {# boda} other {# bodova}}",
+      "partName": "Naziv dela",
+      "partNamePlaceholder": "npr. Glava",
+      "repeatCount": "Koliko komada",
+      "repeatCountHint": "npr. 2 za par ruku. Ostavi prazno za 1.",
+      "addPart": "Dodaj deo",
+      "addingPart": "Dodaje se…",
+      "instruction": "Uputstvo",
+      "instructionPlaceholder": "npr. 6 pb u magični krug",
+      "stitchCount": "Bodova",
+      "stitchCountHint": "Na kraju reda, nije obavezno.",
+      "note": "Beleška",
+      "notePlaceholder": "Nije obavezno, npr. sada napuni glavu",
+      "addRow": "Dodaj red",
+      "addingRow": "Dodaje se…",
+      "save": "Sačuvaj",
+      "saving": "Čuva se…",
+      "cancel": "Otkaži",
+      "editPart": "Izmeni deo",
+      "editRow": "Izmeni",
+      "moveUp": "Pomeri gore",
+      "moveDown": "Pomeri dole",
+      "duplicate": "Kopiraj",
+      "delete": "Obriši",
+      "partActions": "{name}: radnje",
+      "rowActions": "Red {number}: radnje",
+      "confirmDeletePart": "Obrisati deo {name} sa njegovim redovima? Ovo se ne može poništiti."
+    },
     "lifecycle": {
       "archive": "Arhiviraj",
       "restore": "Vrati",
       "delete": "Obriši",
-      "confirmDelete": "Obrisati ovu šemu sa njenim linkovima? Ovo se ne može poništiti.",
+      "confirmDelete": "Obrisati ovu šemu sa njenim uputstvom i linkovima? Ovo se ne može poništiti.",
       "hint": "Arhiviranje je skriva, ali je čuva za projekte i ponude koji je koriste. Brisanje je uklanja zauvek i radi samo za šeme koje ništa ne koristi."
     },
     "errors": {
@@ -513,7 +553,11 @@
       "invalid-hours": "Unesi sate kao broj veći od 0, npr. 6,5, sa najviše 2 decimale i bez razdvajača hiljada, ili ostavi prazno.",
       "invalid-link": "Svaki link mora imati veb adresu, npr. https://www.youtube.com/watch?v=….",
       "not-found": "Ovo više ne postoji. Osveži stranicu.",
-      "in-history": "Koristi je projekat ili ponuda, pa se ne može obrisati. Arhiviraj je."
+      "in-history": "Koristi je projekat ili ponuda, pa se ne može obrisati. Arhiviraj je.",
+      "part-name-required": "Unesi naziv dela.",
+      "invalid-repeat-count": "Unesi broj komada kao ceo broj od 1, ili ostavi prazno za 1.",
+      "instruction-required": "Unesi uputstvo za red.",
+      "invalid-stitch-count": "Unesi broj bodova kao ceo broj od 1, ili ostavi prazno."
     }
   },
   "Workspace": {

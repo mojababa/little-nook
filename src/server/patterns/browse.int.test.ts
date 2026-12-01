@@ -4,6 +4,7 @@ import { createWorkspace, test } from "@tests/integration/fixtures";
 import type { WorkspaceContext } from "@/server/context";
 
 import { browsePatterns, type BrowseFilter } from "./browse";
+import { addPart, addRow } from "./instructions";
 import { archivePattern, createPattern } from "./patterns";
 
 async function addPattern(
@@ -69,6 +70,36 @@ describe("browsing patterns", () => {
     await addPattern(ctx, "Whale", { links: ["https://example.com/whale"] });
 
     expect(await browsedNames(ctx, { contentType: "link" })).toEqual(["Whale"]);
+  });
+
+  test("counts written rows as content once a part has one", async ({
+    ctx,
+  }) => {
+    await addPattern(ctx, "Sleepy bunny");
+    const whale = await addPattern(ctx, "Whale", {
+      links: ["https://example.com/whale"],
+    });
+    const owl = await addPattern(ctx, "Owl");
+    const body = await addPart(ctx, {
+      patternId: whale,
+      name: "Body",
+      repeatCount: "",
+    });
+    if (!body.ok) throw new Error(body.error);
+    await addRow(ctx, {
+      partId: body.value.id,
+      instruction: "6 sc in MR",
+      stitchCount: "",
+      note: "",
+    });
+    await addPart(ctx, { patternId: owl, name: "Head", repeatCount: "" });
+
+    expect(await browsedNames(ctx, { contentType: "rows" })).toEqual(["Whale"]);
+    expect(await browsePatterns(ctx)).toMatchObject([
+      { name: "Owl", contents: [] },
+      { name: "Sleepy bunny", contents: [] },
+      { name: "Whale", contents: ["rows", "link"] },
+    ]);
   });
 
   test("hides archived patterns unless asked for them", async ({ ctx }) => {

@@ -335,6 +335,54 @@ export const patternLinks = pgTable(
   (table) => [index().on(table.patternId)],
 );
 
+/**
+ * The sections a pattern's written instructions are organised into, e.g.
+ * Head, Body, Arm ×2. Part of the pattern, not history: projects will copy
+ * them when they start.
+ */
+export const patternParts = pgTable(
+  "pattern_parts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    patternId: uuid()
+      .notNull()
+      .references(() => patterns.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    /** How many of the part to make, e.g. 2 for a pair of arms. */
+    repeatCount: integer().notNull().default(1),
+    /** Display order within the pattern, from 0, without gaps. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.patternId),
+    check("pattern_parts_repeat_count_check", sql`${table.repeatCount} >= 1`),
+  ],
+);
+
+/** The rows or rounds of a part, numbered from 1 in `position` order. */
+export const patternRows = pgTable(
+  "pattern_rows",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    partId: uuid()
+      .notNull()
+      .references(() => patternParts.id, { onDelete: "cascade" }),
+    /** In standard notation, e.g. "6 sc in MR". */
+    instruction: text().notNull(),
+    /** The stitches the row should end with. Null when not given. */
+    stitchCount: integer(),
+    note: text().notNull().default(""),
+    /** Display order within the part, from 0, without gaps: number - 1. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.partId),
+    check("pattern_rows_stitch_count_check", sql`${table.stitchCount} >= 1`),
+  ],
+);
+
 // ── Notifications ─────────────────────────────────────────────────────────────
 //
 // In-app only. A notification stays open while what it reports holds, and is

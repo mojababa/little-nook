@@ -452,6 +452,7 @@
     "content": "Content",
     "anyContent": "Any content",
     "contentTypes": {
+      "rows": "Written rows",
       "link": "Links"
     },
     "showArchived": "Show only archived",
@@ -500,11 +501,50 @@
       "saving": "Saving…",
       "archivedNotice": "This pattern is archived: it's hidden from your patterns, but kept for the projects and offers that use it."
     },
+    "instructions": {
+      "title": "Instructions",
+      "editTitle": "Edit instructions",
+      "edit": "Edit instructions",
+      "write": "Write instructions",
+      "none": "No written instructions yet.",
+      "intro": "Organise the pattern into parts, like Head, Body and Arm, each with its numbered rows or rounds. Tap a row to edit, move, copy or delete it.",
+      "noParts": "No parts yet. Add the first one below, e.g. Head.",
+      "noRows": "No rows yet.",
+      "make": "Make {count}",
+      "row": "Row {number}",
+      "stitches": "{count, plural, one {# stitch} other {# stitches}}",
+      "partName": "Part name",
+      "partNamePlaceholder": "e.g. Head",
+      "repeatCount": "How many to make",
+      "repeatCountHint": "e.g. 2 for a pair of arms. Leave it blank for 1.",
+      "addPart": "Add part",
+      "addingPart": "Adding…",
+      "instruction": "Instruction",
+      "instructionPlaceholder": "e.g. 6 sc in MR",
+      "stitchCount": "Stitches",
+      "stitchCountHint": "At the end of the row, optional.",
+      "note": "Note",
+      "notePlaceholder": "Optional, e.g. stuff the head now",
+      "addRow": "Add row",
+      "addingRow": "Adding…",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "editPart": "Edit part",
+      "editRow": "Edit",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "partActions": "{name}: actions",
+      "rowActions": "Row {number}: actions",
+      "confirmDeletePart": "Delete the part {name} with its rows? This can't be undone."
+    },
     "lifecycle": {
       "archive": "Archive",
       "restore": "Restore",
       "delete": "Delete",
-      "confirmDelete": "Delete this pattern with its links? This can't be undone.",
+      "confirmDelete": "Delete this pattern with its instructions and links? This can't be undone.",
       "hint": "Archive hides it but keeps it for the projects and offers that use it. Delete removes it for good, and only works for patterns nothing uses."
     },
     "errors": {
@@ -513,7 +553,11 @@
       "invalid-hours": "Enter the hours as a number above 0, like 6.5, with at most 2 decimals and no thousands separator, or leave it blank.",
       "invalid-link": "Every link needs a web address, like https://www.youtube.com/watch?v=….",
       "not-found": "It no longer exists. Reload the page.",
-      "in-history": "A project or offer uses it, so it can't be deleted. Archive it instead."
+      "in-history": "A project or offer uses it, so it can't be deleted. Archive it instead.",
+      "part-name-required": "Enter the part's name.",
+      "invalid-repeat-count": "Enter how many to make as a whole number from 1, or leave it blank for 1.",
+      "instruction-required": "Enter the row's instruction.",
+      "invalid-stitch-count": "Enter the stitches as a whole number from 1, or leave it blank."
     }
   },
   "Workspace": {

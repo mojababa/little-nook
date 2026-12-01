@@ -1,0 +1,636 @@
+"use client";
+
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Pencil,
+  Plus,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useActionState, useId, useRef, useState } from "react";
+
+import {
+  addPartAction,
+  addRowAction,
+  arrangeInstructionsAction,
+  updatePartAction,
+  updateRowAction,
+  type FormState,
+} from "@/app/[locale]/(app)/patterns/actions";
+import { Field } from "@/components/auth/form-parts";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { PatternPart, PatternRow } from "@/server/patterns/instructions";
+
+import { PartHeading, RowText } from "./instructions-view";
+import { PatternFormError } from "./pattern-form-error";
+
+const initialState: FormState = { error: null };
+
+type Arrange = (form: FormData) => void;
+
+/**
+ * Edits a pattern's written instructions on the spot: parts with their
+ * rows, each saved as it changes. A row's actions show once it is tapped,
+ * so long parts stay readable on a phone.
+ */
+export function InstructionsEditor({
+  patternId,
+  parts,
+}: {
+  patternId: string;
+  parts: PatternPart[];
+}) {
+  const t = useTranslations("Patterns.instructions");
+  // Moves, copies and deletions share one action: one runs at a time.
+  const [state, arrange, arranging] = useActionState(
+    arrangeInstructionsAction,
+    initialState,
+  );
+  const addPartId = useId();
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PatternFormError code={state.error} />
+      {parts.length === 0 && (
+        <p className="text-muted-foreground">{t("noParts")}</p>
+      )}
+      {parts.map((part, index) => (
+        <PartEditor
+          key={part.id}
+          part={part}
+          place={index + 1}
+          last={index === parts.length - 1}
+          arrange={arrange}
+          arranging={arranging}
+        />
+      ))}
+      <section
+        aria-labelledby={addPartId}
+        className="flex flex-col gap-3 rounded-lg border border-dashed p-3 sm:p-4"
+      >
+        <h2 id={addPartId} className="font-semibold">
+          {t("addPart")}
+        </h2>
+        <PartForm target={{ patternId }} />
+      </section>
+    </div>
+  );
+}
+
+function PartEditor({
+  part,
+  place,
+  last,
+  arrange,
+  arranging,
+}: {
+  part: PatternPart;
+  /** Among the pattern's parts, from 1. */
+  place: number;
+  last: boolean;
+  arrange: Arrange;
+  arranging: boolean;
+}) {
+  const t = useTranslations("Patterns.instructions");
+  const [editing, setEditing] = useState(false);
+  const [selectedRow, setSelectedRow] = useState<string>();
+  const [editingRow, setEditingRow] = useState<string>();
+  const [addingRows, setAddingRows] = useState(part.rows.length === 0);
+  const target = { of: "part", id: part.id } as const;
+
+  return (
+    <section
+      aria-label={part.name}
+      className="flex flex-col gap-3 rounded-lg border p-3 sm:p-4"
+    >
+      {editing ? (
+        <PartForm
+          target={{ part }}
+          onDone={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PartHeading part={part} as="h2" />
+          <div
+            role="group"
+            aria-label={t("partActions", { name: part.name })}
+            className="flex flex-wrap"
+          >
+            <IconButton
+              icon={Pencil}
+              label={t("editPart")}
+              onClick={() => setEditing(true)}
+            />
+            <ArrangeButton
+              arrange={arrange}
+              target={target}
+              intent="move"
+              to={place - 1}
+              icon={ArrowUp}
+              label={t("moveUp")}
+              disabled={arranging || place === 1}
+            />
+            <ArrangeButton
+              arrange={arrange}
+              target={target}
+              intent="move"
+              to={place + 1}
+              icon={ArrowDown}
+              label={t("moveDown")}
+              disabled={arranging || last}
+            />
+            <ArrangeButton
+              arrange={arrange}
+              target={target}
+              intent="duplicate"
+              icon={Copy}
+              label={t("duplicate")}
+              disabled={arranging}
+            />
+            <ArrangeButton
+              arrange={arrange}
+              target={target}
+              intent="delete"
+              icon={Trash2}
+              label={t("delete")}
+              disabled={arranging}
+              confirm={
+                part.rows.length > 0
+                  ? t("confirmDeletePart", { name: part.name })
+                  : undefined
+              }
+            />
+          </div>
+        </div>
+      )}
+      {part.rows.length > 0 && (
+        <ol className="flex flex-col">
+          {part.rows.map((row) =>
+            editingRow === row.id ? (
+              <li key={row.id} className="py-2">
+                <RowForm
+                  target={{ row }}
+                  onDone={() => setEditingRow(undefined)}
+                  onCancel={() => setEditingRow(undefined)}
+                />
+              </li>
+            ) : (
+              <RowItem
+                key={row.id}
+                row={row}
+                last={row.number === part.rows.length}
+                selected={selectedRow === row.id}
+                onSelect={() =>
+                  setSelectedRow(selectedRow === row.id ? undefined : row.id)
+                }
+                onEdit={() => setEditingRow(row.id)}
+                arrange={arrange}
+                arranging={arranging}
+              />
+            ),
+          )}
+        </ol>
+      )}
+      {/* A part without rows always offers to add the first. */}
+      {addingRows || part.rows.length === 0 ? (
+        <div className="flex flex-col gap-2 border-t pt-3">
+          {part.rows.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t("noRows")}</p>
+          )}
+          <RowForm
+            target={{ partId: part.id }}
+            // Stays open for the next row, also once the part has its first.
+            onDone={() => setAddingRows(true)}
+            onCancel={part.rows.length ? () => setAddingRows(false) : undefined}
+          />
+        </div>
+      ) : (
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setAddingRows(true)}
+          >
+            <Plus aria-hidden />
+            {t("addRow")}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RowItem({
+  row,
+  last,
+  selected,
+  onSelect,
+  onEdit,
+  arrange,
+  arranging,
+}: {
+  row: PatternRow;
+  last: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  onEdit: () => void;
+  arrange: Arrange;
+  arranging: boolean;
+}) {
+  const t = useTranslations("Patterns.instructions");
+  const target = { of: "row", id: row.id } as const;
+  const actionsId = useId();
+
+  return (
+    <li className="flex flex-col border-b last:border-b-0">
+      <button
+        type="button"
+        aria-expanded={selected}
+        aria-controls={actionsId}
+        onClick={onSelect}
+        className="-mx-2 flex gap-3 rounded-md px-2 py-2 text-left hover:bg-muted aria-expanded:bg-muted"
+      >
+        <RowText row={row} />
+      </button>
+      {selected && (
+        <div
+          id={actionsId}
+          role="group"
+          aria-label={t("rowActions", { number: row.number })}
+          className="flex flex-wrap gap-1 pb-2 pl-9"
+        >
+          <Button type="button" variant="outline" size="sm" onClick={onEdit}>
+            <Pencil aria-hidden />
+            {t("editRow")}
+          </Button>
+          <ArrangeButton
+            arrange={arrange}
+            target={target}
+            intent="move"
+            to={row.number - 1}
+            icon={ArrowUp}
+            label={t("moveUp")}
+            disabled={arranging || row.number === 1}
+          />
+          <ArrangeButton
+            arrange={arrange}
+            target={target}
+            intent="move"
+            to={row.number + 1}
+            icon={ArrowDown}
+            label={t("moveDown")}
+            disabled={arranging || last}
+          />
+          <ArrangeButton
+            arrange={arrange}
+            target={target}
+            intent="duplicate"
+            icon={Copy}
+            label={t("duplicate")}
+            disabled={arranging}
+            labelled
+          />
+          <ArrangeButton
+            arrange={arrange}
+            target={target}
+            intent="delete"
+            icon={Trash2}
+            label={t("delete")}
+            disabled={arranging}
+            labelled
+          />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function IconButton({
+  icon: Icon,
+  label,
+  ...button
+}: { icon: LucideIcon; label: string } & React.ComponentProps<typeof Button>) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-lg"
+      aria-label={label}
+      title={label}
+      {...button}
+    >
+      <Icon aria-hidden />
+    </Button>
+  );
+}
+
+/**
+ * Moves (to place `to`), duplicates or deletes a part or row through the
+ * editor's shared action, asking first when given `confirm`. A part's
+ * buttons are large icons; a row's are small, matching its Edit button,
+ * with the label shown beside the icon when `labelled`.
+ */
+function ArrangeButton({
+  arrange,
+  target,
+  intent,
+  to,
+  icon,
+  label,
+  disabled,
+  confirm,
+  labelled = false,
+}: {
+  arrange: Arrange;
+  target: { of: "part" | "row"; id: string };
+  intent: "move" | "duplicate" | "delete";
+  to?: number;
+  icon: LucideIcon;
+  label: string;
+  disabled: boolean;
+  confirm?: string;
+  labelled?: boolean;
+}) {
+  const button = {
+    type: "submit",
+    disabled,
+    onClick: (event: React.MouseEvent) => {
+      if (confirm && !window.confirm(confirm)) event.preventDefault();
+    },
+  } as const;
+  const Icon = icon;
+  return (
+    <form action={arrange} className="contents">
+      <input type="hidden" name="of" value={target.of} />
+      <input type="hidden" name="id" value={target.id} />
+      <input type="hidden" name="intent" value={intent} />
+      {to !== undefined && <input type="hidden" name="to" value={to} />}
+      {target.of === "part" ? (
+        <IconButton icon={icon} label={label} {...button} />
+      ) : labelled ? (
+        <Button
+          variant={intent === "delete" ? "destructive" : "outline"}
+          size="sm"
+          {...button}
+        >
+          <Icon aria-hidden />
+          {label}
+        </Button>
+      ) : (
+        <IconButton
+          icon={icon}
+          label={label}
+          variant="outline"
+          size="icon-sm"
+          {...button}
+        />
+      )}
+    </form>
+  );
+}
+
+/**
+ * Adds a part to the pattern (`patternId`), or edits one (`part`). Kept
+ * controlled: React resets a form after its action, which would wipe what
+ * was typed when the save is refused.
+ */
+function PartForm({
+  target,
+  onDone,
+  onCancel,
+}: {
+  target: { patternId: string } | { part: PatternPart };
+  onDone?: () => void;
+  onCancel?: () => void;
+}) {
+  const t = useTranslations("Patterns.instructions");
+  const adding = "patternId" in target;
+  const blank = { name: "", repeatCount: "" };
+  const [draft, setDraft] = useState(() =>
+    adding
+      ? blank
+      : {
+          name: target.part.name,
+          repeatCount:
+            target.part.repeatCount > 1 ? String(target.part.repeatCount) : "",
+        },
+  );
+  const [state, action, pending] = useActionState(
+    async (previous: FormState, form: FormData) => {
+      const next = await (adding ? addPartAction : updatePartAction)(
+        previous,
+        form,
+      );
+      if (!next.error) {
+        if (adding) setDraft(blank);
+        onDone?.();
+      }
+      return next;
+    },
+    initialState,
+  );
+
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      {adding ? (
+        <input type="hidden" name="patternId" value={target.patternId} />
+      ) : (
+        <input type="hidden" name="id" value={target.part.id} />
+      )}
+      <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+        <Field
+          label={t("partName")}
+          name="name"
+          placeholder={t("partNamePlaceholder")}
+          value={draft.name}
+          onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+          required
+        />
+        <Field
+          label={t("repeatCount")}
+          hint={t("repeatCountHint")}
+          name="repeatCount"
+          inputMode="numeric"
+          placeholder="1"
+          value={draft.repeatCount}
+          onChange={(event) =>
+            setDraft({ ...draft, repeatCount: event.target.value })
+          }
+        />
+      </div>
+      <PatternFormError code={state.error} />
+      <FormButtons
+        pending={pending}
+        label={adding ? t("addPart") : t("save")}
+        pendingLabel={adding ? t("addingPart") : t("saving")}
+        onCancel={onCancel}
+      />
+    </form>
+  );
+}
+
+/**
+ * Adds a row at the end of a part (`partId`), or edits one (`row`). After
+ * adding, it clears and stays open for the next row.
+ */
+function RowForm({
+  target,
+  onDone,
+  onCancel,
+}: {
+  target: { partId: string } | { row: PatternRow };
+  onDone?: () => void;
+  onCancel?: () => void;
+}) {
+  const t = useTranslations("Patterns.instructions");
+  const adding = "partId" in target;
+  const blank = { instruction: "", stitchCount: "", note: "" };
+  const [draft, setDraft] = useState(() =>
+    adding
+      ? blank
+      : {
+          instruction: target.row.instruction,
+          stitchCount: target.row.stitchCount?.toString() ?? "",
+          note: target.row.note,
+        },
+  );
+  const instructionRef = useRef<HTMLTextAreaElement>(null);
+  const [state, action, pending] = useActionState(
+    async (previous: FormState, form: FormData) => {
+      const next = await (adding ? addRowAction : updateRowAction)(
+        previous,
+        form,
+      );
+      if (!next.error) {
+        if (adding) {
+          setDraft(blank);
+          instructionRef.current?.focus();
+        }
+        onDone?.();
+      }
+      return next;
+    },
+    initialState,
+  );
+  const instructionId = useId();
+  const stitchCountId = useId();
+  const noteId = useId();
+
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      {adding ? (
+        <input type="hidden" name="partId" value={target.partId} />
+      ) : (
+        <input type="hidden" name="id" value={target.row.id} />
+      )}
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={instructionId}>
+          {adding ? t("instruction") : t("row", { number: target.row.number })}
+        </Label>
+        <Textarea
+          ref={instructionRef}
+          id={instructionId}
+          name="instruction"
+          rows={1}
+          required
+          autoFocus={!adding}
+          placeholder={t("instructionPlaceholder")}
+          value={draft.instruction}
+          onChange={(event) =>
+            setDraft({ ...draft, instruction: event.target.value })
+          }
+          onKeyDown={(event) => {
+            // Enter saves, for typing row after row; Shift+Enter breaks a line.
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              // Unlike the disabled button, this would send the row twice.
+              if (!pending) event.currentTarget.form?.requestSubmit();
+            }
+          }}
+          className="min-h-10"
+        />
+      </div>
+      <div className="grid grid-cols-[6rem_1fr] gap-3">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={stitchCountId}>{t("stitchCount")}</Label>
+          <Input
+            id={stitchCountId}
+            name="stitchCount"
+            inputMode="numeric"
+            aria-describedby={`${stitchCountId}-hint`}
+            value={draft.stitchCount}
+            onChange={(event) =>
+              setDraft({ ...draft, stitchCount: event.target.value })
+            }
+            className="h-10"
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={noteId}>{t("note")}</Label>
+          <Input
+            id={noteId}
+            name="note"
+            placeholder={t("notePlaceholder")}
+            value={draft.note}
+            onChange={(event) =>
+              setDraft({ ...draft, note: event.target.value })
+            }
+            className="h-10"
+          />
+        </div>
+        <p
+          id={`${stitchCountId}-hint`}
+          className="col-span-2 -mt-1 text-xs text-muted-foreground"
+        >
+          {t("stitchCountHint")}
+        </p>
+      </div>
+      <PatternFormError code={state.error} />
+      <FormButtons
+        pending={pending}
+        label={adding ? t("addRow") : t("save")}
+        pendingLabel={adding ? t("addingRow") : t("saving")}
+        onCancel={onCancel}
+      />
+    </form>
+  );
+}
+
+function FormButtons({
+  pending,
+  label,
+  pendingLabel,
+  onCancel,
+}: {
+  pending: boolean;
+  label: string;
+  pendingLabel: string;
+  onCancel?: () => void;
+}) {
+  const t = useTranslations("Patterns.instructions");
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button type="submit" size="lg" className="h-10" disabled={pending}>
+        {pending ? pendingLabel : label}
+      </Button>
+      {onCancel && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="lg"
+          className="h-10"
+          onClick={onCancel}
+        >
+          {t("cancel")}
+        </Button>
+      )}
+    </div>
+  );
+}
