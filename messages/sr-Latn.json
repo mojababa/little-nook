@@ -370,7 +370,64 @@
       "item-not-found": "Ta stavka više ne postoji.",
       "item-archived": "Ova stavka je arhivirana. Vrati je, pa dodaj varijante.",
       "in-history": "Tvoja istorija ovo koristi, pa se ne može obrisati. Umesto toga ga arhiviraj.",
-      "last-variant": "Stavka mora imati bar jednu varijantu. Umesto toga arhiviraj ili obriši stavku."
+      "last-variant": "Stavka mora imati bar jednu varijantu. Umesto toga arhiviraj ili obriši stavku.",
+      "invalid-quantity": "Unesi količinu veću od 0, sa najviše 3 decimale i bez tačke za hiljade.",
+      "invalid-count": "Unesi prebrojanu količinu: 0 ili više, sa najviše 3 decimale i bez tačke za hiljade.",
+      "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 1500,50, bez tačke za hiljade.",
+      "invalid-date": "Izaberi datum.",
+      "variant-not-found": "Ta varijanta više ne postoji.",
+      "variant-archived": "Arhivirano je. Vrati ga, pa beleži stanje.",
+      "count-unchanged": "Toliko je već na stanju, pa nema šta da se ispravi."
+    },
+    "perUnit": {
+      "piece": "{cost} po komadu",
+      "skein": "{cost} po klupku",
+      "gram": "{cost} po gramu",
+      "meter": "{cost} po metru"
+    },
+    "stock": {
+      "title": "Stanje",
+      "averageCost": "Prosečna cena: {cost}",
+      "noCost": "Prosečna cena: poznata posle prve nabavke",
+      "stockAndHistory": "Stanje i istorija",
+      "restock": "Dopuni",
+      "restockIntro": "Zabeleži nabavku. Dodaje se na stanje i menja prosečnu cenu.",
+      "adjust": "Ispravi stanje",
+      "adjustIntro": "Posle brojanja zaliha unesi novo stanje, ili dodaj ili oduzmi količinu. Novac se ne beleži.",
+      "directions": {
+        "count": "Novo stanje",
+        "add": "Dodaj",
+        "remove": "Oduzmi"
+      },
+      "quantity": "Količina ({unit})",
+      "change": "Razlika ({unit})",
+      "counted": "Prebrojano ({unit})",
+      "totalPrice": "Ukupno plaćeno ({currency})",
+      "date": "Datum",
+      "note": "Beleška",
+      "notePlaceholder": "Nije obavezno, npr. gde je kupljeno",
+      "notePlaceholderAdjustment": "Nije obavezno, npr. zašto se stanje promenilo",
+      "save": "Sačuvaj",
+      "saving": "Čuvanje…",
+      "cancel": "Otkaži",
+      "edit": "Izmeni",
+      "editTitle": "Izmeni: {type}",
+      "editIntro": "Stanje i prosečna cena se ponovo računaju kad sačuvaš.",
+      "delete": "Obriši",
+      "confirmDelete": "Obrisati ovu stavku istorije? Stanje i prosečna cena će se ponovo izračunati.",
+      "history": "Istorija",
+      "noHistory": "Još ništa nije zabeleženo.",
+      "added": "+{quantity}",
+      "removed": "−{quantity}",
+      "types": {
+        "purchase": "Nabavka",
+        "adjustment": "Ispravka"
+      },
+      "typeNames": {
+        "purchase": "nabavka",
+        "adjustment": "ispravka"
+      },
+      "archivedNotice": "Ova varijanta, njena stavka ili kategorija je arhivirana, pa ne prima novo stanje. Vrati je, pa je dopuni. Istorija se i dalje može ispraviti."
     }
   },
   "Workspace": {

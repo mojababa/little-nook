@@ -6,8 +6,9 @@ import { createDb } from "@/db/client";
 import { testDatabaseUrl } from "./test-database-url";
 
 /**
- * Stands in for the tables that will hold inventory history (transactions,
- * reservations, pattern material slots) until they exist. Like them, it
+ * Stands in for the tables that will hold inventory history besides ledger
+ * transactions (reservations, pattern material slots) until they exist,
+ * which can refer to a category or item directly. Like them, it
  * belongs to a workspace and refers to inventory records with `no action`
  * foreign keys, which is what makes referenced records undeletable.
  * See `recordHistory` in ./fixtures.ts.

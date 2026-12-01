@@ -1,5 +1,9 @@
+import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
+  check,
+  date,
   index,
   integer,
   jsonb,
@@ -207,4 +211,53 @@ export const variants = pgTable(
     ...timestamps,
   },
   (table) => [index().on(table.workspaceId), index().on(table.itemId)],
+);
+
+// ── Ledger ────────────────────────────────────────────────────────────────────
+//
+// Every change to a variant's stock is a transaction. On hand and the
+// weighted-average unit cost are derived from the transactions whenever they
+// are read, so editing or deleting one recalculates both.
+
+export const transactionType = pgEnum("ledger_transaction_type", [
+  /** Stock bought: raises On hand and records what was paid. */
+  "purchase",
+  /** A correction of the count, up or down, with no money involved. */
+  "adjustment",
+]);
+
+export const transactions = pgTable(
+  "ledger_transactions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    type: transactionType().notNull(),
+    /**
+     * The variant whose stock changed. `no action`, so a variant with
+     * transactions can only be archived (docs/adr/0001).
+     */
+    variantId: uuid().references(() => variants.id),
+    /** The change to On hand, in the item's unit: negative for less stock. */
+    quantity: numeric({ precision: 14, scale: 3 }),
+    /** Money paid or received, in minor units of the workspace currency. */
+    amount: bigint({ mode: "number" }),
+    /** When it happened, as the user dates it. */
+    date: date({ mode: "string" }).notNull(),
+    note: text(),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.workspaceId),
+    index().on(table.variantId),
+    check(
+      "ledger_transactions_purchase_check",
+      sql`${table.type} <> 'purchase' or (${table.variantId} is not null and ${table.quantity} > 0 and ${table.amount} >= 0)`,
+    ),
+    check(
+      "ledger_transactions_adjustment_check",
+      sql`${table.type} <> 'adjustment' or (${table.variantId} is not null and ${table.quantity} <> 0 and ${table.amount} is null)`,
+    ),
+  ],
 );

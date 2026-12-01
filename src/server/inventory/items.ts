@@ -3,6 +3,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { categories, items, variants } from "@/db/schema";
 import { isItemUnit, type ItemUnit } from "@/lib/units";
 import type { WorkspaceContext } from "@/server/context";
+import { stockOf, type Stock } from "@/server/ledger/stock";
 import { err, ok, type Result } from "@/server/result";
 
 import { getCategory, type Category } from "./categories";
@@ -16,9 +17,7 @@ export type Variant = {
   /** By field id; blank values are left out. */
   fieldValues: Record<string, string>;
   archived: boolean;
-  /** Always 0 until restocking exists. */
-  onHand: number;
-};
+} & Stock;
 
 export type Item = {
   id: string;
@@ -177,6 +176,10 @@ export async function getItem(
       )
       .orderBy(asc(variants.createdAt), asc(variants.id)),
   ]);
+  const stock = await stockOf(
+    ctx,
+    variantRows.map((variant) => variant.id),
+  );
   return {
     id: row.id,
     name: row.name,
@@ -188,9 +191,17 @@ export async function getItem(
     variants: variantRows.map(({ archivedAt, ...variant }) => ({
       ...variant,
       archived: archivedAt !== null,
-      onHand: 0,
+      ...stock(variant.id),
     })),
   };
+}
+
+/**
+ * Whether the variant takes new stock: neither it, its item nor its category
+ * is archived. Recording a transaction checks the same.
+ */
+export function takesNewStock(item: Item, variant: Variant): boolean {
+  return !variant.archived && !item.archived && !item.category.archived;
 }
 
 function toNumber(decimal: string | null): number | null {

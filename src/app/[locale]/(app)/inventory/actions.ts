@@ -24,8 +24,15 @@ import {
   restoreVariant,
   updateVariant,
 } from "@/server/inventory/variants";
+import {
+  deleteTransaction,
+  recordAdjustment,
+  recordCount,
+  recordPurchase,
+  updateTransaction,
+} from "@/server/ledger/transactions";
 import type { Result } from "@/server/result";
-import { requireWorkspaceContext } from "@/server/session";
+import { requireUser, requireWorkspaceContext } from "@/server/session";
 
 import type { InventoryError } from "./errors";
 
@@ -223,4 +230,82 @@ export async function variantLifecycleAction(
         : await archiveVariant(ctx, id);
   refresh();
   return failed(result) ?? { error: null };
+}
+
+// ── Stock ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The stock change the form enters, with numbers as typed in the user's
+ * language. An adjustment picks a `direction` (add or remove) and enters
+ * the amount without a sign: phone number pads often lack a minus. An
+ * amount typed with a sign anyway is sent blank, so it is refused rather
+ * than turned around. (Counting enters the new total: see
+ * `recordStockAction`.)
+ */
+async function stockChange(form: FormData) {
+  const { locale } = await requireUser();
+  const typed = text(form, "quantity").trim();
+  const direction = text(form, "direction");
+  const quantity =
+    direction !== "add" && direction !== "remove"
+      ? typed
+      : /^[+-]/.test(typed)
+        ? ""
+        : direction === "remove"
+          ? `-${typed}`
+          : typed;
+  return {
+    quantity,
+    totalPrice: text(form, "totalPrice"),
+    date: text(form, "date"),
+    note: text(form, "note"),
+    typedIn: locale,
+  };
+}
+
+/** Records a purchase (restock) or an adjustment (`type`) of variant `variantId`. */
+export async function recordStockAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const input = {
+    variantId: text(form, "variantId"),
+    ...(await stockChange(form)),
+  };
+  const adjustment = text(form, "type") === "adjustment";
+  const result =
+    adjustment && text(form, "direction") === "count"
+      ? await recordCount(ctx, { ...input, counted: text(form, "quantity") })
+      : adjustment
+        ? await recordAdjustment(ctx, input)
+        : await recordPurchase(ctx, input);
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+export async function updateTransactionAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await updateTransaction(ctx, {
+    id: text(form, "id"),
+    ...(await stockChange(form)),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+export async function deleteTransactionAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await deleteTransaction(ctx, text(form, "id"));
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
 }

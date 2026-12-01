@@ -2,6 +2,7 @@ import { describe, expect } from "vitest";
 
 import { createWorkspace, test } from "@tests/integration/fixtures";
 import type { WorkspaceContext } from "@/server/context";
+import { recordPurchase } from "@/server/ledger/transactions";
 
 import { archiveCategory, createCategory, getCategory } from "./categories";
 import { browseInventory, fieldValueOptions } from "./browse";
@@ -81,11 +82,17 @@ async function shown(
 }
 
 describe("browseInventory", () => {
-  test("lists the workspace's items by name, with their category and variants", async ({
+  test("lists the workspace's items by name, with their category, variants and stock", async ({
     ctx,
   }) => {
     const ids = await stash(ctx);
     await stash(await createWorkspace());
+    await recordPurchase(ctx, {
+      variantId: ids.cherryId,
+      quantity: "2",
+      totalPrice: "6.00",
+      date: "2026-11-02",
+    });
 
     const items = await browseInventory(ctx);
 
@@ -106,7 +113,8 @@ describe("browseInventory", () => {
           name: "Cherry",
           fieldValues: { [ids.color.id]: "Red" },
           archived: false,
-          onHand: 0,
+          onHand: 2,
+          averageUnitCost: 300,
         },
         {
           id: ids.navyId,
@@ -114,6 +122,7 @@ describe("browseInventory", () => {
           fieldValues: { [ids.color.id]: "Blue" },
           archived: false,
           onHand: 0,
+          averageUnitCost: null,
         },
       ],
     });

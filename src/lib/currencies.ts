@@ -54,6 +54,24 @@ export function currencyName(code: Currency, locale: string): string {
   return new Intl.DisplayNames([locale], { type: "currency" }).of(code) ?? code;
 }
 
+/** The currencies above that have no minor units (ISO 4217 exponent 0). */
+const wholeUnitCurrencies: readonly Currency[] = [
+  "ISK",
+  "CLP",
+  "JPY",
+  "KRW",
+  "VND",
+];
+
+/**
+ * How many decimal places the currency's minor unit takes (ISO 4217): money
+ * is stored as a whole number of minor units, e.g. cents for EUR and yen for
+ * JPY. Fixed per currency, so stored amounts keep their meaning.
+ */
+export function minorUnitDigits(code: Currency): 0 | 2 {
+  return wholeUnitCurrencies.includes(code) ? 0 : 2;
+}
+
 export function isCurrency(value: unknown): value is Currency {
   return (currencies as readonly unknown[]).includes(value);
 }

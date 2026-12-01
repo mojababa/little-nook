@@ -2,10 +2,11 @@ import { describe, expect } from "vitest";
 
 import { createWorkspace, test } from "@tests/integration/fixtures";
 import type { WorkspaceContext } from "@/server/context";
+import { recordPurchase } from "@/server/ledger/transactions";
 
 import { createCategory, getCategory, updateCategory } from "./categories";
 import { createItem, getItem } from "./items";
-import { addVariant, updateVariant } from "./variants";
+import { addVariant, getVariant, updateVariant } from "./variants";
 
 /** A yarn item without variations, in a category with Brand and Color. */
 async function cottonGold(ctx: WorkspaceContext) {
@@ -54,6 +55,7 @@ describe("addVariant", () => {
         fieldValues: { [yarn.brand.id]: "Alize", [yarn.color.id]: "Blue" },
         archived: false,
         onHand: 0,
+        averageUnitCost: null,
       },
     ]);
   });
@@ -150,5 +152,42 @@ describe("removing a category field", () => {
     expect((await getItem(ctx, yarn.itemId))!.variants[0].fieldValues).toEqual({
       [yarn.color.id]: "Red",
     });
+  });
+});
+
+describe("getVariant", () => {
+  test("returns the variant with its stock and its item", async ({ ctx }) => {
+    const yarn = await cottonGold(ctx);
+    const blue = await addVariant(ctx, { itemId: yarn.itemId, name: "Blue" });
+    if (!blue.ok) throw new Error(blue.error);
+    await recordPurchase(ctx, {
+      variantId: blue.value.id,
+      quantity: "2",
+      totalPrice: "7.00",
+      date: "2026-11-02",
+    });
+
+    const found = await getVariant(ctx, blue.value.id);
+
+    expect(found?.variant).toEqual({
+      id: blue.value.id,
+      name: "Blue",
+      fieldValues: {},
+      archived: false,
+      onHand: 2,
+      averageUnitCost: 350,
+    });
+    expect(found?.item).toMatchObject({
+      id: yarn.itemId,
+      name: "Cotton Gold",
+      unit: "skein",
+      category: { id: yarn.categoryId, name: "Yarn" },
+    });
+  });
+
+  test("finds nothing in another workspace", async ({ ctx }) => {
+    const theirs = await cottonGold(await createWorkspace());
+
+    expect(await getVariant(ctx, theirs.defaultVariantId)).toBeUndefined();
   });
 });

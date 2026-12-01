@@ -9,8 +9,15 @@ import { FieldValues } from "@/components/inventory/field-values";
 import { ItemForm } from "@/components/inventory/item-form";
 import { LifecycleButtons } from "@/components/inventory/lifecycle-buttons";
 import { VariantForm } from "@/components/inventory/variant-form";
+import {
+  StockSummary,
+  VariantStock,
+} from "@/components/inventory/variant-stock";
+import type { Currency } from "@/lib/currencies";
+import { getWorkspace } from "@/server/accounts/workspaces";
 import { fieldValueOptions } from "@/server/inventory/browse";
-import { getItem, type Item } from "@/server/inventory/items";
+import { getItem, takesNewStock, type Item } from "@/server/inventory/items";
+import { listVariantTransactions } from "@/server/ledger/transactions";
 import { requireWorkspaceContext } from "@/server/session";
 
 import { itemLifecycleAction, variantLifecycleAction } from "../../actions";
@@ -47,10 +54,14 @@ async function ItemDetails({ params }: { params: Promise<{ id: string }> }) {
   ]);
   const item = await getItem(ctx, id);
   if (!item) notFound();
-  const suggestions = await fieldValueOptions(ctx, item.category.id);
   const [only] = item.variants;
-  // An item without variations edits its details as its own.
+  // An item without variations edits its details and stock as its own.
   const simple = item.variants.length === 1 && !only.name;
+  const [suggestions, workspace, history] = await Promise.all([
+    fieldValueOptions(ctx, item.category.id),
+    getWorkspace(ctx),
+    simple ? listVariantTransactions(ctx, only.id) : [],
+  ]);
 
   return (
     <>
@@ -70,6 +81,21 @@ async function ItemDetails({ params }: { params: Promise<{ id: string }> }) {
       {item.archived && <Notice>{t("item.archivedNotice")}</Notice>}
       {item.category.archived && (
         <Notice>{t("item.categoryArchivedNotice")}</Notice>
+      )}
+
+      {simple && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">
+            {t("stock.title")}
+          </h2>
+          <VariantStock
+            variant={only}
+            unit={item.unit}
+            currency={workspace.currency}
+            active={takesNewStock(item, only)}
+            history={history}
+          />
+        </section>
       )}
 
       <section className="flex flex-col gap-4">
@@ -98,7 +124,13 @@ async function ItemDetails({ params }: { params: Promise<{ id: string }> }) {
           </h2>
           <p className="text-sm text-muted-foreground">{t("variants.intro")}</p>
         </div>
-        {!simple && <VariantList item={item} suggestions={suggestions} />}
+        {!simple && (
+          <VariantList
+            item={item}
+            suggestions={suggestions}
+            currency={workspace.currency}
+          />
+        )}
         {!item.archived && (
           <div className="rounded-lg border p-4">
             <VariantForm
@@ -127,9 +159,11 @@ async function ItemDetails({ params }: { params: Promise<{ id: string }> }) {
 function VariantList({
   item,
   suggestions,
+  currency,
 }: {
   item: Item;
   suggestions: Record<string, string[]>;
+  currency: Currency;
 }) {
   const t = useTranslations("Inventory");
   return (
@@ -149,12 +183,18 @@ function VariantList({
                 </span>
               )}
             </span>
-            <span className="text-sm">
-              {t("onHand", {
-                quantity: t(`units.${item.unit}`, { count: variant.onHand }),
-              })}
-            </span>
+            <Link
+              href={`/inventory/variants/${variant.id}`}
+              className="text-sm underline-offset-4 hover:underline"
+            >
+              {t("stock.stockAndHistory")}
+            </Link>
           </div>
+          <StockSummary
+            variant={variant}
+            unit={item.unit}
+            currency={currency}
+          />
           <FieldValues
             fields={item.category.fields}
             values={variant.fieldValues}
