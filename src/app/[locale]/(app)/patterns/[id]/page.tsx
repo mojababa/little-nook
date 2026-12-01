@@ -5,10 +5,12 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { InstructionsView } from "@/components/patterns/instructions-view";
 import { PatternFacts } from "@/components/patterns/pattern-facts";
 import { PatternViewer } from "@/components/patterns/pattern-viewer";
 import { buttonVariants } from "@/components/ui/button";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
+import { getInstructions } from "@/server/patterns/instructions";
 import { getPattern } from "@/server/patterns/patterns";
 import { requireWorkspaceContext } from "@/server/session";
 
@@ -37,12 +39,16 @@ export default function PatternPage({
 }
 
 async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
-  const [t, ctx, { id }] = await Promise.all([
+  const [t, tInstructions, ctx, { id }] = await Promise.all([
     getTranslations("Patterns.pattern"),
+    getTranslations("Patterns.instructions"),
     requireWorkspaceContext(),
     params,
   ]);
-  const pattern = await getPattern(ctx, id);
+  const [pattern, parts] = await Promise.all([
+    getPattern(ctx, id),
+    getInstructions(ctx, id),
+  ]);
   if (!pattern) notFound();
 
   return (
@@ -81,6 +87,27 @@ async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="whitespace-pre-wrap">{pattern.overview}</p>
         ) : (
           <p className="text-muted-foreground">{t("noOverview")}</p>
+        )}
+      </section>
+      <section
+        aria-label={tInstructions("title")}
+        className="flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold tracking-tight">
+            {tInstructions("title")}
+          </h2>
+          <Link
+            href={`/patterns/${pattern.id}/instructions`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {parts.length ? tInstructions("edit") : tInstructions("write")}
+          </Link>
+        </div>
+        {parts.length ? (
+          <InstructionsView parts={parts} />
+        ) : (
+          <p className="text-muted-foreground">{tInstructions("none")}</p>
         )}
       </section>
     </PatternViewer>

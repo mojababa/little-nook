@@ -59,6 +59,20 @@ export function parseHours(
   return Number(hours) > 0 ? hours : undefined;
 }
 
+/** Counts of things, like stitches or pieces to make, are kept below this. */
+const maxCount = 100_000;
+
+/**
+ * The count typed in `input`, e.g. of stitches. Undefined unless it is a
+ * whole number of 1 or more, without separators.
+ */
+export function parseCount(input: string): number | undefined {
+  const text = input.trim();
+  if (!/^\d+$/.test(text)) return undefined;
+  const count = Number(text);
+  return count >= 1 && count < maxCount ? count : undefined;
+}
+
 /**
  * The decimal number typed in `input`, with a decimal point or comma
  * (Serbian writes 2,5), split into its parts with trailing zeros dropped.

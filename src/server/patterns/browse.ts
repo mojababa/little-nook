@@ -11,7 +11,7 @@ import {
   type SQL,
 } from "drizzle-orm";
 
-import { patternLinks, patterns } from "@/db/schema";
+import { patternLinks, patternParts, patternRows, patterns } from "@/db/schema";
 import {
   isPatternContentType,
   patternContentTypes,
@@ -41,6 +41,9 @@ export type BrowsedPattern = Pick<
 
 /** Whether a pattern holds each kind of content. */
 const holdsContent: Record<PatternContentType, SQL> = {
+  rows: exists(
+    sql`(select 1 from ${patternRows} join ${patternParts} on ${patternParts.id} = ${patternRows.partId} where ${patternParts.patternId} = ${patterns.id})`,
+  ),
   link: exists(
     sql`(select 1 from ${patternLinks} where ${patternLinks.patternId} = ${patterns.id})`,
   ),
