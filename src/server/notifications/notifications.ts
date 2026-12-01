@@ -1,7 +1,14 @@
 import { and, count, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 
-import { categories, items, notifications, variants } from "@/db/schema";
+import {
+  categories,
+  items,
+  notificationReads,
+  notifications,
+  variants,
+} from "@/db/schema";
 import type { ItemUnit } from "@/lib/units";
+import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
 import { lowStockOf } from "@/server/inventory/low-stock";
 import { isId } from "@/server/inventory/values";
@@ -12,11 +19,13 @@ import { fromDecimal } from "@/server/typed-numbers";
 // In-app notifications. A low-stock notification is open while its variant
 // runs low (see ../inventory/low-stock.ts): there is at most one open per
 // variant, and it resolves itself once the variant no longer runs low. Only
-// open ones are listed, and only while their variant isn't archived.
+// open ones are listed, and only while their variant isn't archived. Each
+// member reads them on their own: what one has read stays unread for others.
 
 export type Notification = {
   id: string;
   kind: "low-stock";
+  /** Whether the member it was listed for has read it. */
   read: boolean;
   createdAt: Date;
   /** The variant running low, as it stands now. */
@@ -130,14 +139,14 @@ export async function refreshCategoryLowStock(
   );
 }
 
-/** The workspace's open notifications, newest first. */
+/** The workspace's open notifications, newest first, as the member sees them. */
 export async function listNotifications(
-  ctx: WorkspaceContext,
+  ctx: MemberContext,
 ): Promise<Notification[]> {
   const rows = await ctx.db
     .select({
       id: notifications.id,
-      readAt: notifications.readAt,
+      readAt: notificationReads.readAt,
       createdAt: notifications.createdAt,
       variant: {
         id: variants.id,
@@ -151,6 +160,7 @@ export async function listNotifications(
     .innerJoin(variants, eq(variants.id, notifications.variantId))
     .innerJoin(items, eq(items.id, variants.itemId))
     .innerJoin(categories, eq(categories.id, items.categoryId))
+    .leftJoin(notificationReads, readBy(ctx))
     .where(listed(ctx))
     .orderBy(desc(notifications.createdAt), desc(notifications.id));
   const stock = await stockOf(
@@ -180,9 +190,9 @@ export async function listNotifications(
   });
 }
 
-/** How many of the workspace's listed notifications are unread. */
+/** How many of the workspace's listed notifications the member hasn't read. */
 export async function unreadNotificationCount(
-  ctx: WorkspaceContext,
+  ctx: MemberContext,
 ): Promise<number> {
   const [{ value }] = await ctx.db
     .select({ value: count() })
@@ -190,24 +200,22 @@ export async function unreadNotificationCount(
     .innerJoin(variants, eq(variants.id, notifications.variantId))
     .innerJoin(items, eq(items.id, variants.itemId))
     .innerJoin(categories, eq(categories.id, items.categoryId))
-    .where(and(listed(ctx), isNull(notifications.readAt)));
+    .leftJoin(notificationReads, readBy(ctx))
+    .where(and(listed(ctx), isNull(notificationReads.readAt)));
   return value;
 }
 
 /**
- * Marks one of the workspace's notifications read. Returns the variant it
- * is about, to go to.
+ * Marks one of the workspace's notifications read by the member. Returns the
+ * variant it is about, to go to.
  */
 export async function markNotificationRead(
-  ctx: WorkspaceContext,
+  ctx: MemberContext,
   id: string,
 ): Promise<Result<{ variantId: string }, "not-found">> {
   if (!isId(id)) return err("not-found");
   const [notification] = await ctx.db
-    .select({
-      variantId: notifications.variantId,
-      readAt: notifications.readAt,
-    })
+    .select({ variantId: notifications.variantId })
     .from(notifications)
     .where(
       and(
@@ -216,34 +224,40 @@ export async function markNotificationRead(
       ),
     );
   if (!notification?.variantId) return err("not-found");
-  if (!notification.readAt) {
-    await ctx.db
-      .update(notifications)
-      .set({ readAt: new Date() })
-      .where(
-        and(
-          eq(notifications.id, id),
-          eq(notifications.workspaceId, ctx.workspaceId),
-          isNull(notifications.readAt),
-        ),
-      );
-  }
+  await ctx.db
+    .insert(notificationReads)
+    .values({ notificationId: id, userId: ctx.userId })
+    .onConflictDoNothing();
   return ok({ variantId: notification.variantId });
 }
 
-/** Marks all of the workspace's notifications read. */
+/** Marks all of the workspace's listed notifications read by the member. */
 export async function markAllNotificationsRead(
-  ctx: WorkspaceContext,
+  ctx: MemberContext,
 ): Promise<void> {
+  const unread = await ctx.db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .innerJoin(variants, eq(variants.id, notifications.variantId))
+    .innerJoin(items, eq(items.id, variants.itemId))
+    .innerJoin(categories, eq(categories.id, items.categoryId))
+    .leftJoin(notificationReads, readBy(ctx))
+    .where(and(listed(ctx), isNull(notificationReads.readAt)));
+  if (!unread.length) return;
   await ctx.db
-    .update(notifications)
-    .set({ readAt: new Date() })
-    .where(
-      and(
-        eq(notifications.workspaceId, ctx.workspaceId),
-        isNull(notifications.readAt),
-      ),
-    );
+    .insert(notificationReads)
+    .values(
+      unread.map(({ id }) => ({ notificationId: id, userId: ctx.userId })),
+    )
+    .onConflictDoNothing();
+}
+
+/** The condition joining a notification to the member's read of it. */
+function readBy(ctx: MemberContext) {
+  return and(
+    eq(notificationReads.notificationId, notifications.id),
+    eq(notificationReads.userId, ctx.userId),
+  );
 }
 
 /** The condition picking the workspace's open low-stock notifications. */

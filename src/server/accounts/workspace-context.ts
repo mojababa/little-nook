@@ -10,7 +10,11 @@ import { err, ok, type Result } from "@/server/result";
 
 export type WorkspaceRole = (typeof workspaceMembers.$inferSelect)["role"];
 
-export type MemberContext = WorkspaceContext & { role: WorkspaceRole };
+/** A workspace context on behalf of one of its members, `userId`. */
+export type MemberContext = WorkspaceContext & {
+  userId: string;
+  role: WorkspaceRole;
+};
 
 /**
  * The context service functions receive on behalf of `userId`: their
@@ -32,7 +36,7 @@ export async function workspaceContextForUser(
     .where(eq(workspaceMembers.userId, userId))
     .orderBy(asc(workspaceMembers.createdAt))
     .limit(1);
-  return membership && { db, ...membership };
+  return membership && { db, userId, ...membership };
 }
 
 /**
@@ -66,7 +70,12 @@ export async function setUpPersonalWorkspace(
       ...input,
       currency,
     });
-    return ok({ db, workspaceId, role: "owner" as const });
+    return ok({
+      db,
+      workspaceId,
+      userId: input.ownerId,
+      role: "owner" as const,
+    });
   });
 }
 
@@ -86,7 +95,7 @@ export async function createPersonalWorkspace(
   const workspaceId = await db.transaction((tx) =>
     insertPersonalWorkspace(tx, input),
   );
-  return { db, workspaceId, role: "owner" };
+  return { db, workspaceId, userId: input.ownerId, role: "owner" };
 }
 
 async function insertPersonalWorkspace(

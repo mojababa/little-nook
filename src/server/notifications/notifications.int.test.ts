@@ -1,6 +1,11 @@
 import { describe, expect } from "vitest";
 
-import { createWorkspace, test } from "@tests/integration/fixtures";
+import {
+  addMember,
+  createWorkspace,
+  test as workspaceTest,
+} from "@tests/integration/fixtures";
+import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
 import { createCategory, updateCategory } from "@/server/inventory/categories";
 import { archiveItem, createItem, restoreItem } from "@/server/inventory/items";
@@ -19,6 +24,13 @@ import {
   markNotificationRead,
   unreadNotificationCount,
 } from "./notifications";
+
+// Read state is each member's own: tests act as a member of the workspace.
+const test = workspaceTest.extend<{ maker: MemberContext }>({
+  maker: async ({ ctx }, provide) => {
+    await provide(await addMember(ctx));
+  },
+});
 
 /** A yarn without variations, alerting at `threshold` skeins: its ids. */
 async function yarn(ctx: WorkspaceContext, threshold: string) {
@@ -72,13 +84,15 @@ async function adjust(
 }
 
 /** The variants the workspace is told run low, as the list shows them. */
-async function lowStockAlerts(ctx: WorkspaceContext) {
+async function lowStockAlerts(ctx: MemberContext) {
   const listed = await listNotifications(ctx);
   return listed.map((notification) => notification.variant.id);
 }
 
 describe("low-stock notifications", () => {
-  test("are raised when Available drops to the threshold", async ({ ctx }) => {
+  test("are raised when Available drops to the threshold", async ({
+    maker: ctx,
+  }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "5");
     expect(await lowStockAlerts(ctx)).toEqual([]);
@@ -102,7 +116,7 @@ describe("low-stock notifications", () => {
   });
 
   test("are raised once per variant, however often it drops further", async ({
-    ctx,
+    maker: ctx,
   }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "5");
@@ -120,7 +134,7 @@ describe("low-stock notifications", () => {
   });
 
   test("resolve themselves once a restock lifts Available above the threshold", async ({
-    ctx,
+    maker: ctx,
   }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "1");
@@ -135,7 +149,7 @@ describe("low-stock notifications", () => {
   });
 
   test("are raised anew, unread, when the variant runs low again", async ({
-    ctx,
+    maker: ctx,
   }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "1");
@@ -150,7 +164,9 @@ describe("low-stock notifications", () => {
     expect(again.read).toBe(false);
   });
 
-  test("follow a transaction being corrected or deleted", async ({ ctx }) => {
+  test("follow a transaction being corrected or deleted", async ({
+    maker: ctx,
+  }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "5");
     const used = await adjust(ctx, ids.variantId, "-1");
@@ -167,7 +183,7 @@ describe("low-stock notifications", () => {
   });
 
   test("follow the variant's threshold being set or cleared", async ({
-    ctx,
+    maker: ctx,
   }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "5");
@@ -180,7 +196,7 @@ describe("low-stock notifications", () => {
   });
 
   test("follow the category's default threshold for variants that inherit it", async ({
-    ctx,
+    maker: ctx,
   }) => {
     const ids = await yarn(ctx, "");
     const red = await addVariant(ctx, { itemId: ids.itemId, name: "Red" });
@@ -201,7 +217,7 @@ describe("low-stock notifications", () => {
   });
 
   test("are raised for a new variant that starts at or below its category's default", async ({
-    ctx,
+    maker: ctx,
   }) => {
     const category = await createCategory(ctx, {
       name: "Safety eyes",
@@ -227,7 +243,9 @@ describe("low-stock notifications", () => {
     );
   });
 
-  test("aren't raised for a variant without any threshold", async ({ ctx }) => {
+  test("aren't raised for a variant without any threshold", async ({
+    maker: ctx,
+  }) => {
     const ids = await yarn(ctx, "");
 
     await restock(ctx, ids.variantId, "1");
@@ -237,7 +255,7 @@ describe("low-stock notifications", () => {
   });
 
   test("once read, stay listed but no longer count as unread", async ({
-    ctx,
+    maker: ctx,
   }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "1");
@@ -250,7 +268,7 @@ describe("low-stock notifications", () => {
     expect(await unreadNotificationCount(ctx)).toBe(0);
   });
 
-  test("can all be marked read at once", async ({ ctx }) => {
+  test("can all be marked read at once", async ({ maker: ctx }) => {
     const ids = await yarn(ctx, "2");
     const red = await addVariant(ctx, { itemId: ids.itemId, name: "Red" });
     if (!red.ok) throw new Error(red.error);
@@ -265,7 +283,7 @@ describe("low-stock notifications", () => {
   });
 
   test("are hidden while the variant or its item is archived", async ({
-    ctx,
+    maker: ctx,
   }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "1");
@@ -278,11 +296,28 @@ describe("low-stock notifications", () => {
     expect(await lowStockAlerts(ctx)).toEqual([ids.variantId]);
   });
 
-  test("belong to their workspace", async ({ ctx }) => {
+  test("are read by each member on their own", async ({ maker: ctx }) => {
     const ids = await yarn(ctx, "2");
     await restock(ctx, ids.variantId, "1");
     const [notification] = await listNotifications(ctx);
-    const other = await createWorkspace();
+    const partner = await addMember(ctx);
+
+    await markNotificationRead(ctx, notification.id);
+
+    expect(await unreadNotificationCount(ctx)).toBe(0);
+    expect(await unreadNotificationCount(partner)).toBe(1);
+    expect(await listNotifications(partner)).toMatchObject([{ read: false }]);
+
+    await markAllNotificationsRead(partner);
+    await adjust(ctx, ids.variantId, "-1");
+    expect(await unreadNotificationCount(partner)).toBe(0);
+  });
+
+  test("belong to their workspace", async ({ maker: ctx }) => {
+    const ids = await yarn(ctx, "2");
+    await restock(ctx, ids.variantId, "1");
+    const [notification] = await listNotifications(ctx);
+    const other = await addMember(await createWorkspace());
 
     expect(await listNotifications(other)).toEqual([]);
     expect(await unreadNotificationCount(other)).toBe(0);

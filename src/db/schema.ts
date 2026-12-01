@@ -290,7 +290,6 @@ export const notifications = pgTable(
     kind: notificationKind().notNull(),
     /** For low stock: the variant running low. Not history: goes with it. */
     variantId: uuid().references(() => variants.id, { onDelete: "cascade" }),
-    readAt: timestamp({ withTimezone: true }),
     /** Set once what it reports no longer holds, e.g. after a restock. */
     resolvedAt: timestamp({ withTimezone: true }),
     ...timestamps,
@@ -305,5 +304,23 @@ export const notifications = pgTable(
       "notifications_low_stock_check",
       sql`${table.kind} <> 'low_stock' or ${table.variantId} is not null`,
     ),
+  ],
+);
+
+/** Who has read which notification: read state is each member's own. */
+export const notificationReads = pgTable(
+  "notification_reads",
+  {
+    notificationId: uuid()
+      .notNull()
+      .references(() => notifications.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.notificationId, table.userId] }),
+    index().on(table.userId),
   ],
 );
