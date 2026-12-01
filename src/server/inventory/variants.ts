@@ -6,6 +6,7 @@ import type { WorkspaceContext } from "@/server/context";
 import { err, ok, type Result } from "@/server/result";
 
 import { getCategory } from "./categories";
+import { getItem, type Item, type Variant } from "./items";
 import { deleteUnlessInHistory } from "./history";
 import { isId, normalizeFieldValues } from "./values";
 
@@ -95,6 +96,17 @@ export async function updateVariant(
     .set({ name, fieldValues: fieldValues.value })
     .where(theVariant(ctx, variant.id));
   return ok();
+}
+
+/** One of the workspace's variants with its stock, and its item. */
+export async function getVariant(
+  ctx: WorkspaceContext,
+  id: string,
+): Promise<{ item: Item; variant: Variant } | undefined> {
+  const found = await findVariant(ctx, id);
+  const item = found && (await getItem(ctx, found.itemId));
+  const variant = item?.variants.find((each) => each.id === found!.id);
+  return variant && { item: item!, variant };
 }
 
 /** The condition picking one of the workspace's variants. */

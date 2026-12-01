@@ -59,9 +59,9 @@ export async function createWorkspace(
 }
 
 /**
- * Records that history (a transaction, reservation or pattern) refers to an
- * inventory record, using the stand-in table global-setup creates until the
- * real history tables exist.
+ * Records that history (a reservation or pattern) refers to an inventory
+ * record, using the stand-in table global-setup creates until those history
+ * tables exist. Transactions are real: record a purchase instead.
  */
 export async function recordHistory(
   ctx: WorkspaceContext,

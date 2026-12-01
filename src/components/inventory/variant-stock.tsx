@@ -1,0 +1,192 @@
+import { useFormatter, useLocale, useTranslations } from "next-intl";
+
+import { minorUnitDigits, type Currency } from "@/lib/currencies";
+import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
+import { quantityDigits, type ItemUnit } from "@/lib/units";
+import type { Variant } from "@/server/inventory/items";
+import type { Transaction } from "@/server/ledger/transactions";
+
+import { StockDialog, type EditableTransaction } from "./stock-dialog";
+
+/**
+ * A variant's On hand and average cost, with Restock and Correct count while
+ * it takes new stock (`active`), and its transaction history.
+ */
+export function VariantStock({
+  variant,
+  unit,
+  currency,
+  active,
+  history,
+}: {
+  variant: Variant;
+  unit: ItemUnit;
+  currency: Currency;
+  active: boolean;
+  history: Transaction[];
+}) {
+  const t = useTranslations("Inventory");
+  const locale = useLocale();
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3">
+        <StockSummary variant={variant} unit={unit} currency={currency} />
+        {active && (
+          <div className="flex flex-wrap gap-2">
+            <StockDialog
+              target={{ record: "purchase", variantId: variant.id }}
+              unit={unit}
+              currency={currency}
+              label={t("stock.restock")}
+              variant="default"
+            />
+            <StockDialog
+              target={{ record: "adjustment", variantId: variant.id }}
+              unit={unit}
+              currency={currency}
+              label={t("stock.adjust")}
+            />
+          </div>
+        )}
+      </div>
+
+      <section className="flex flex-col gap-3">
+        <h3 className="font-semibold tracking-tight">{t("stock.history")}</h3>
+        {history.length ? (
+          <ul className="flex flex-col divide-y rounded-lg border">
+            {history.map((transaction) => (
+              <HistoryEntry
+                key={transaction.id}
+                transaction={transaction}
+                unit={unit}
+                currency={currency}
+                editable={toEditable(transaction, currency, locale)}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {t("stock.noHistory")}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** "On hand: 3 skeins · Average cost: €3.20 per skein". */
+export function StockSummary({
+  variant,
+  unit,
+  currency,
+}: {
+  variant: Variant;
+  unit: ItemUnit;
+  currency: Currency;
+}) {
+  const t = useTranslations("Inventory");
+  const format = useFormatter();
+  return (
+    <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+      <span className="font-medium">
+        {t("onHand", {
+          quantity: t(`units.${unit}`, { count: variant.onHand }),
+        })}
+      </span>
+      <span className="text-muted-foreground">
+        {variant.averageUnitCost === null
+          ? t("stock.noCost")
+          : t("stock.averageCost", {
+              cost: t(`perUnit.${unit}`, {
+                cost: format.number(
+                  fromMinorUnits(variant.averageUnitCost, currency),
+                  moneyFormat(currency),
+                ),
+              }),
+            })}
+      </span>
+    </p>
+  );
+}
+
+function HistoryEntry({
+  transaction,
+  unit,
+  currency,
+  editable,
+}: {
+  transaction: Transaction;
+  unit: ItemUnit;
+  currency: Currency;
+  editable: EditableTransaction;
+}) {
+  const t = useTranslations("Inventory");
+  const format = useFormatter();
+  const { quantity, amount } = transaction;
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-2 p-3">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm">
+          <span className="font-medium">
+            {t(`stock.types.${transaction.type}`)}
+          </span>{" "}
+          <span className={quantity < 0 ? "text-destructive" : undefined}>
+            {t(quantity < 0 ? "stock.removed" : "stock.added", {
+              quantity: t(`units.${unit}`, { count: Math.abs(quantity) }),
+            })}
+          </span>
+          {amount !== null && (
+            <>
+              {" · "}
+              {format.number(
+                fromMinorUnits(amount, currency),
+                moneyFormat(currency),
+              )}
+            </>
+          )}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {format.dateTime(new Date(`${transaction.date}T00:00:00Z`), {
+            dateStyle: "medium",
+            timeZone: "UTC",
+          })}
+          {transaction.note && ` · ${transaction.note}`}
+        </span>
+      </div>
+      <StockDialog
+        target={{ edit: editable }}
+        unit={unit}
+        currency={currency}
+        label={t("stock.edit")}
+        variant="ghost"
+      />
+    </li>
+  );
+}
+
+/** What the edit form starts from: numbers as typed in `locale`. */
+function toEditable(
+  transaction: Transaction,
+  currency: Currency,
+  locale: string,
+): EditableTransaction {
+  const digits = minorUnitDigits(currency);
+  return {
+    id: transaction.id,
+    type: transaction.type,
+    quantity: editableNumber(Math.abs(transaction.quantity), locale, {
+      max: quantityDigits,
+    }),
+    removed: transaction.quantity < 0,
+    totalPrice:
+      transaction.amount === null
+        ? null
+        : editableNumber(fromMinorUnits(transaction.amount, currency), locale, {
+            min: digits,
+            max: digits,
+          }),
+    date: transaction.date,
+    note: transaction.note ?? "",
+  };
+}

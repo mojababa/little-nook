@@ -24,6 +24,12 @@ import {
   restoreVariant,
   updateVariant,
 } from "@/server/inventory/variants";
+import {
+  deleteTransaction,
+  recordAdjustment,
+  recordPurchase,
+  updateTransaction,
+} from "@/server/ledger/transactions";
 import type { Result } from "@/server/result";
 import { requireWorkspaceContext } from "@/server/session";
 
@@ -223,4 +229,61 @@ export async function variantLifecycleAction(
         : await archiveVariant(ctx, id);
   refresh();
   return failed(result) ?? { error: null };
+}
+
+// ── Stock ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The stock change the form enters. An adjustment picks a `direction` and
+ * enters the amount without a sign: phone number pads often lack a minus.
+ */
+function stockChange(form: FormData) {
+  const quantity = text(form, "quantity").trim();
+  return {
+    quantity: text(form, "direction") === "remove" ? `-${quantity}` : quantity,
+    totalPrice: text(form, "totalPrice"),
+    date: text(form, "date"),
+    note: text(form, "note"),
+  };
+}
+
+/** Records a purchase (restock) or an adjustment (`type`) of variant `variantId`. */
+export async function recordStockAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const input = { variantId: text(form, "variantId"), ...stockChange(form) };
+  const result =
+    text(form, "type") === "adjustment"
+      ? await recordAdjustment(ctx, input)
+      : await recordPurchase(ctx, input);
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+export async function updateTransactionAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await updateTransaction(ctx, {
+    id: text(form, "id"),
+    ...stockChange(form),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
+}
+
+export async function deleteTransactionAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await deleteTransaction(ctx, text(form, "id"));
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, saved: true };
 }

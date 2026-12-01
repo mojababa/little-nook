@@ -13,6 +13,7 @@ import {
 
 import { categories, categoryFields, items, variants } from "@/db/schema";
 import type { WorkspaceContext } from "@/server/context";
+import { stockOf } from "@/server/ledger/stock";
 
 import { getCategory } from "./categories";
 import type { Item, Variant } from "./items";
@@ -80,6 +81,10 @@ export async function browseInventory(
       asc(variants.id),
     );
 
+  const stock = await stockOf(
+    ctx,
+    rows.map((row) => row.variant.id),
+  );
   const byItem = new Map<string, BrowsedItem>();
   for (const { item, category, variant } of rows) {
     let browsed = byItem.get(item.id);
@@ -103,7 +108,7 @@ export async function browseInventory(
       name: variant.name,
       fieldValues: variant.fieldValues,
       archived: variant.archivedAt !== null,
-      onHand: 0,
+      ...stock(variant.id),
     });
   }
   return [...byItem.values()];

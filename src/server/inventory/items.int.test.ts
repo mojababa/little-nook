@@ -51,6 +51,7 @@ describe("createItem", () => {
           fieldValues: { [yarn.brand.id]: "Alize" },
           archived: false,
           onHand: 0,
+          averageUnitCost: null,
         },
       ],
     });
