@@ -445,6 +445,77 @@
       "none": "No low-stock alert is set."
     }
   },
+  "Patterns": {
+    "newPattern": "New pattern",
+    "search": "Search",
+    "searchPlaceholder": "Name or overview",
+    "content": "Content",
+    "anyContent": "Any content",
+    "contentTypes": {
+      "link": "Links"
+    },
+    "showArchived": "Show only archived",
+    "filter": "Filter",
+    "clearFilters": "Clear filters",
+    "empty": "No patterns yet. Add the first one to start your collection.",
+    "noArchived": "No archived patterns.",
+    "noMatches": "No patterns match these filters.",
+    "archived": "Archived",
+    "hours": "{count, plural, one {# hour} other {# hours}}",
+    "difficulties": {
+      "beginner": "Beginner",
+      "easy": "Easy",
+      "intermediate": "Intermediate",
+      "experienced": "Experienced"
+    },
+    "pattern": {
+      "backToPatterns": "All patterns",
+      "backToPattern": "Back to the pattern",
+      "newTitle": "New pattern",
+      "editTitle": "Edit pattern",
+      "edit": "Edit",
+      "name": "Name",
+      "namePlaceholder": "e.g. Sleepy bunny",
+      "difficulty": "Difficulty",
+      "noDifficulty": "Not set",
+      "estimatedHours": "Estimated hours to make",
+      "estimatedHoursHint": "For one piece, e.g. 6.5. Leave it blank if you don't know yet.",
+      "overview": "Overview",
+      "overviewHint": "What it should look like, notes, gauge…",
+      "noOverview": "No overview yet.",
+      "links": "Links",
+      "linksHint": "Videos, blog posts or other pages to open alongside the pattern.",
+      "linkUrl": "Web address",
+      "linkLabel": "Label (optional)",
+      "addLink": "Add link",
+      "removeLink": "Remove link",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "opensInNewTab": "(opens in a new tab)",
+      "watchBeside": "Watch beside",
+      "closeVideo": "Close video",
+      "create": "Add pattern",
+      "creating": "Adding…",
+      "save": "Save",
+      "saving": "Saving…",
+      "archivedNotice": "This pattern is archived: it's hidden from your patterns, but kept for the projects and offers that use it."
+    },
+    "lifecycle": {
+      "archive": "Archive",
+      "restore": "Restore",
+      "delete": "Delete",
+      "confirmDelete": "Delete this pattern with its links? This can't be undone.",
+      "hint": "Archive hides it but keeps it for the projects and offers that use it. Delete removes it for good, and only works for patterns nothing uses."
+    },
+    "errors": {
+      "name-required": "Enter a name.",
+      "invalid-difficulty": "Choose a difficulty from the list.",
+      "invalid-hours": "Enter the hours as a number above 0, like 6.5, with at most 2 decimals and no thousands separator, or leave it blank.",
+      "invalid-link": "Every link needs a web address, like https://www.youtube.com/watch?v=….",
+      "not-found": "It no longer exists. Reload the page.",
+      "in-history": "A project or offer uses it, so it can't be deleted. Archive it instead."
+    }
+  },
   "Workspace": {
     "personalName": "{name}'s nook"
   },

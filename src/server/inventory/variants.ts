@@ -9,7 +9,7 @@ import { err, ok, type Result } from "@/server/result";
 
 import { getCategory } from "./categories";
 import { getItem, type Item, type Variant } from "./items";
-import { deleteUnlessInHistory } from "./history";
+import { deleteUnlessInHistory } from "@/server/history";
 import { parseThreshold } from "./low-stock";
 import { isId, normalizeFieldValues } from "./values";
 

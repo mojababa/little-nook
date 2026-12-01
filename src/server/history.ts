@@ -1,14 +1,14 @@
 import { err, type Result } from "@/server/result";
 
 /**
- * Runs `remove`, which hard-deletes inventory records, and reports
- * "in-history" when history still refers to any of them.
+ * Runs `remove`, which hard-deletes records (inventory, patterns), and
+ * reports "in-history" when history still refers to any of them.
  *
- * The tables that hold history (transactions, reservations, patterns,
- * projects) refer to inventory records with `no action` foreign keys, so the
- * database refuses such a delete, whichever history table it is: a new kind
- * of history is covered by declaring its foreign keys that way. Those records
- * can only be archived. See docs/adr/0001-archive-vs-delete-by-foreign-keys.md.
+ * The tables that hold history (transactions, reservations, pattern material
+ * slots, projects, offers) refer to the records they use with `no action`
+ * foreign keys, so the database refuses such a delete, whichever history
+ * table it is: a new kind of history is covered by declaring its foreign keys
+ * that way. Those records can only be archived. See docs/adr/0001-archive-vs-delete-by-foreign-keys.md.
  */
 export async function deleteUnlessInHistory<E extends string>(
   remove: () => Promise<Result<undefined, E>>,
