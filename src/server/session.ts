@@ -11,6 +11,8 @@ import {
   type MemberContext,
 } from "@/server/accounts/workspace-context";
 import { getAuth } from "@/server/auth";
+import { getFileStore } from "@/server/files";
+import type { StorageContext } from "@/server/files/files";
 
 // The session helpers adapters (pages, server actions, route handlers) use.
 // Each one re-checks the session itself: never rely on a layout or the proxy
@@ -57,6 +59,16 @@ export const requireWorkspaceContext = cache(
     return ctx;
   },
 );
+
+/**
+ * `requireWorkspaceContext()` with the app's object storage, for services
+ * that keep files.
+ */
+export async function requireStorageContext(): Promise<
+  MemberContext & StorageContext
+> {
+  return { ...(await requireWorkspaceContext()), files: getFileStore() };
+}
 
 /**
  * The workspace context for the logged-in user, or null when no one is

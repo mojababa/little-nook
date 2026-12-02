@@ -5,11 +5,14 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { StoredImage } from "@/components/app/stored-image";
 import { InstructionsView } from "@/components/patterns/instructions-view";
 import { PatternFacts } from "@/components/patterns/pattern-facts";
+import { PatternFiles } from "@/components/patterns/pattern-files";
 import { PatternViewer } from "@/components/patterns/pattern-viewer";
 import { buttonVariants } from "@/components/ui/button";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
+import { getAttachments } from "@/server/patterns/attachments";
 import { getInstructions } from "@/server/patterns/instructions";
 import { getPattern } from "@/server/patterns/patterns";
 import { requireWorkspaceContext } from "@/server/session";
@@ -39,17 +42,20 @@ export default function PatternPage({
 }
 
 async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
-  const [t, tInstructions, ctx, { id }] = await Promise.all([
+  const [t, tInstructions, tFiles, ctx, { id }] = await Promise.all([
     getTranslations("Patterns.pattern"),
     getTranslations("Patterns.instructions"),
+    getTranslations("Patterns.files"),
     requireWorkspaceContext(),
     params,
   ]);
-  const [pattern, parts] = await Promise.all([
+  const [pattern, parts, attachments] = await Promise.all([
     getPattern(ctx, id),
     getInstructions(ctx, id),
+    getAttachments(ctx, id),
   ]);
   if (!pattern) notFound();
+  const cover = attachments.find((attachment) => attachment.cover);
 
   return (
     <PatternViewer
@@ -60,6 +66,13 @@ async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
         embed: embedUrl(link.url),
       }))}
     >
+      {cover && (
+        <StoredImage
+          fileId={cover.id}
+          alt={tFiles("coverOf", { name: pattern.name })}
+          className="max-h-80 w-full rounded-lg border object-cover"
+        />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -110,6 +123,7 @@ async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-muted-foreground">{tInstructions("none")}</p>
         )}
       </section>
+      <PatternFiles patternId={pattern.id} attachments={attachments} />
     </PatternViewer>
   );
 }

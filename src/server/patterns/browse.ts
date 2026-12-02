@@ -11,7 +11,15 @@ import {
   type SQL,
 } from "drizzle-orm";
 
-import { patternLinks, patternParts, patternRows, patterns } from "@/db/schema";
+import {
+  files,
+  patternAttachments,
+  patternLinks,
+  patternParts,
+  patternRows,
+  patterns,
+} from "@/db/schema";
+import { fileKinds } from "@/lib/files";
 import {
   isPatternContentType,
   patternContentTypes,
@@ -37,12 +45,17 @@ export type BrowsedPattern = Pick<
 > & {
   /** The kinds of content it holds, in `patternContentTypes` order. */
   contents: PatternContentType[];
+  /** The file id of its cover image, if it has one. */
+  coverId: string | null;
 };
 
 /** Whether a pattern holds each kind of content. */
 const holdsContent: Record<PatternContentType, SQL> = {
   rows: exists(
     sql`(select 1 from ${patternRows} join ${patternParts} on ${patternParts.id} = ${patternRows.partId} where ${patternParts.patternId} = ${patterns.id})`,
+  ),
+  pdf: exists(
+    sql`(select 1 from ${patternAttachments} join ${files} on ${files.id} = ${patternAttachments.fileId} where ${patternAttachments.patternId} = ${patterns.id} and ${files.contentType} in ${fileKinds.pdf.types})`,
   ),
   link: exists(
     sql`(select 1 from ${patternLinks} where ${patternLinks.patternId} = ${patterns.id})`,
@@ -85,6 +98,9 @@ export async function browsePatterns(
         patternContentTypes.map((type) => holdsContent[type]),
         sql`, `,
       )}]`,
+      coverId: sql<
+        string | null
+      >`(select ${patternAttachments.fileId} from ${patternAttachments} where ${patternAttachments.patternId} = ${patterns.id} and ${patternAttachments.cover})`,
     })
     .from(patterns)
     .where(and(...conditions))
@@ -97,5 +113,6 @@ export async function browsePatterns(
     estimatedHours: fromDecimal(row.estimatedHours),
     archived: row.archivedAt !== null,
     contents: patternContentTypes.filter((_, index) => row.holds[index]),
+    coverId: row.coverId,
   }));
 }

@@ -3,6 +3,17 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import type {
+  PreparedUpload,
+  Upload,
+  UploadRequest,
+} from "@/server/files/files";
+import {
+  attachUpload,
+  prepareAttachmentUpload,
+  removeAttachment,
+  setCover,
+} from "@/server/patterns/attachments";
 import {
   addPart,
   addRow,
@@ -23,7 +34,11 @@ import {
   updatePattern,
 } from "@/server/patterns/patterns";
 import type { Result } from "@/server/result";
-import { requireUser, requireWorkspaceContext } from "@/server/session";
+import {
+  requireStorageContext,
+  requireUser,
+  requireWorkspaceContext,
+} from "@/server/session";
 
 import type { PatternError } from "./errors";
 
@@ -165,6 +180,55 @@ export async function arrangeInstructionsAction(
   }
 }
 
+// ── Attachments ───────────────────────────────────────────────────────────────
+
+/**
+ * Where the browser uploads `file` to attach to the pattern `patternId`,
+ * or why it can't. Once uploaded, `attachUploadAction` attaches it.
+ */
+export async function prepareAttachmentUploadAction(
+  patternId: string,
+  file: UploadRequest,
+): Promise<Result<PreparedUpload, PatternError>> {
+  const ctx = await requireStorageContext();
+  return prepareAttachmentUpload(ctx, String(patternId), {
+    name: String(file?.name ?? ""),
+    contentType: String(file?.contentType ?? ""),
+    size: Number(file?.size),
+  });
+}
+
+/** Attaches the file uploaded to `upload.key` to the pattern `patternId`. */
+export async function attachUploadAction(
+  patternId: string,
+  upload: Upload,
+): Promise<FormState> {
+  const ctx = await requireStorageContext();
+  return settled(
+    await attachUpload(ctx, String(patternId), {
+      key: String(upload?.key ?? ""),
+      name: String(upload?.name ?? ""),
+    }),
+  );
+}
+
+/** Makes the attachment `id` its pattern's cover, or removes it (`intent`). */
+export async function attachmentAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireStorageContext();
+  const id = text(form, "id");
+  switch (text(form, "intent")) {
+    case "cover":
+      return settled(await setCover(ctx, id));
+    case "remove":
+      return settled(await removeAttachment(ctx, id));
+    default:
+      return { error: null };
+  }
+}
+
 /** Archive, restore or delete (`intent`) the pattern `id`. */
 export async function patternLifecycleAction(
   _previous: FormState,
@@ -174,7 +238,7 @@ export async function patternLifecycleAction(
   const id = text(form, "id");
   const intent = text(form, "intent");
   if (intent === "delete") {
-    const result = await deletePattern(ctx, id);
+    const result = await deletePattern(await requireStorageContext(), id);
     if (!result.ok) return { error: result.error };
     redirect("/patterns");
   }
