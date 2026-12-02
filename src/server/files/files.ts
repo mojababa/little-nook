@@ -136,6 +136,13 @@ export async function recordUpload(
   ) {
     return err("upload-missing");
   }
+  // Before anything below deletes what doesn't fit `accept`: a recorded
+  // file's bytes are never at stake.
+  const [recorded] = await ctx.db
+    .select({ id: files.id })
+    .from(files)
+    .where(eq(files.key, upload.key));
+  if (recorded) return err("upload-missing");
   const object = await ctx.files.stat(upload.key);
   if (!object) return err("upload-missing");
   const checked = checkFile(object.contentType, object.size, accept);

@@ -115,8 +115,20 @@ describe("uploads", () => {
 
     expect(await record()).toEqual({ ok: false, error: "upload-missing" });
     await put(prepared.value, pdf);
-    expect((await record()).ok).toBe(true);
+    const recorded = await record();
+    if (!recorded.ok) throw new Error(recorded.error);
     expect(await record()).toEqual({ ok: false, error: "upload-missing" });
+
+    // Recording it again for something that takes only images leaves it be.
+    expect(
+      await recordUpload(ctx, { key: prepared.value.key, name: "a.pdf" }, [
+        "image",
+      ]),
+    ).toEqual({ ok: false, error: "upload-missing" });
+    const url = await fileDownloadUrl(ctx, recorded.value.id, {
+      download: false,
+    });
+    expect((await get(url!)).status).toBe(200);
   });
 
   test("keeps the name's letters but not its folders", async ({ ctx }) => {

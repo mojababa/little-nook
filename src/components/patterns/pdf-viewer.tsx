@@ -44,6 +44,8 @@ export function PdfViewer({
     let destroy: (() => Promise<void>) | undefined;
     (async () => {
       const pdfjs = await import("pdfjs-dist");
+      // Left before PDF.js arrived: don't start loading the file.
+      if (cancelled) return;
       pdfjs.GlobalWorkerOptions.workerSrc ||= new URL(
         "pdfjs-dist/build/pdf.worker.min.mjs",
         import.meta.url,

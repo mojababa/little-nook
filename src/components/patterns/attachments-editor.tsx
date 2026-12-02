@@ -25,7 +25,8 @@ type Upload = { id: string; name: string; error?: PatternError };
 
 /**
  * Uploads a file to attach to the pattern: straight to storage, then
- * attached. Returns why it failed, if it did.
+ * attached. Returns why it was refused, if it was; throws when a request
+ * fails on the way.
  */
 async function attachFile(
   patternId: string,
@@ -44,16 +45,12 @@ async function attachFile(
     size: file.size,
   });
   if (!prepared.ok) return prepared.error;
-  try {
-    const response = await fetch(prepared.value.url, {
-      method: "PUT",
-      headers: prepared.value.headers,
-      body: file,
-    });
-    if (!response.ok) return "upload-failed";
-  } catch {
-    return "upload-failed";
-  }
+  const response = await fetch(prepared.value.url, {
+    method: "PUT",
+    headers: prepared.value.headers,
+    body: file,
+  });
+  if (!response.ok) return "upload-failed";
   const attached = await attachUploadAction(patternId, {
     key: prepared.value.key,
     name: file.name,
@@ -79,10 +76,16 @@ export function AttachmentsEditor({
   const [state, act, acting] = useActionState(attachmentAction, initialState);
 
   async function upload(files: File[]) {
+    // A new choice starts afresh: earlier failures were seen.
+    setUploads((current) => current.filter((each) => !each.error));
     for (const file of files) {
       const entry = { id: crypto.randomUUID(), name: file.name };
       setUploads((current) => [...current, entry]);
-      const error = await attachFile(patternId, file);
+      // The upload, or an action, failing on the way (a dropped connection)
+      // fails this file only.
+      const error = await attachFile(patternId, file).catch(
+        (): PatternError => "upload-failed",
+      );
       setUploads((current) =>
         error
           ? current.map((each) =>

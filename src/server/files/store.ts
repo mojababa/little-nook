@@ -58,10 +58,17 @@ function downloadWindow(now = Date.now()) {
   return { start, expires: start + 2 * hourMs };
 }
 
+/** `value` percent-encoded as RFC 5987 asks of an extended parameter. */
+const rfc5987 = (value: string) =>
+  encodeURIComponent(value).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+
 /** A Content-Disposition header that keeps `name`'s letters (č, š). */
 export function contentDisposition(name: string, download: boolean): string {
   const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
-  return `${download ? "attachment" : "inline"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+  return `${download ? "attachment" : "inline"}; filename="${ascii}"; filename*=UTF-8''${rfc5987(name)}`;
 }
 
 // ── S3-compatible storage (Cloudflare R2 in production) ───────────────────────

@@ -12,7 +12,7 @@ import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { fromDecimal, parseHours } from "@/server/typed-numbers";
 
-import { attachedFileIds } from "./attachments";
+import { attachedFileIds, lockPattern } from "./attachments";
 
 export type PatternLink = { id: string; url: string; label: string };
 
@@ -212,6 +212,7 @@ export function deletePattern(ctx: StorageContext, id: string) {
       if (!isId(id)) return err("not-found");
       const deleteStored = await ctx.db.transaction(async (tx) => {
         const txCtx = { ...ctx, db: tx };
+        if (!(await lockPattern(txCtx, id))) return undefined;
         const fileIds = await attachedFileIds(txCtx, id);
         const [deleted] = await tx
           .delete(patterns)

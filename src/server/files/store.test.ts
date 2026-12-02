@@ -134,4 +134,16 @@ describe("S3 file store", () => {
     );
     expect(url.searchParams.get("X-Amz-Expires")).toBe("7200");
   });
+
+  test("percent-encodes what a header's extended file name may not hold", async () => {
+    const url = new URL(
+      await store.downloadUrl(key, {
+        name: "Bunny's ears (v2)*.pdf",
+        download: true,
+      }),
+    );
+    expect(url.searchParams.get("response-content-disposition")).toBe(
+      `attachment; filename="Bunny's ears (v2)*.pdf"; filename*=UTF-8''Bunny%27s%20ears%20%28v2%29%2A.pdf`,
+    );
+  });
 });

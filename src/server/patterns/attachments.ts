@@ -32,9 +32,9 @@ export type PatternAttachment = {
 /** A workspace context whose queries may run in a transaction in progress. */
 type Queries = { db: Executor; workspaceId: string };
 
-async function patternExists(ctx: Queries, patternId: string) {
+async function patternExists(ctx: Queries, patternId: string, lock = false) {
   if (!isId(patternId)) return false;
-  const [pattern] = await ctx.db
+  const query = ctx.db
     .select({ id: patterns.id })
     .from(patterns)
     .where(
@@ -43,7 +43,18 @@ async function patternExists(ctx: Queries, patternId: string) {
         eq(patterns.workspaceId, ctx.workspaceId),
       ),
     );
+  const [pattern] = await (lock ? query.for("update") : query);
   return pattern !== undefined;
+}
+
+/**
+ * Locks the workspace's pattern `patternId` until the transaction `ctx.db`
+ * ends, so that changes to its attachments go one at a time: two can't
+ * both make an image the one cover, and a delete takes along every file
+ * attached until then. False when there is no such pattern.
+ */
+export function lockPattern(ctx: Queries, patternId: string) {
+  return patternExists(ctx, patternId, true);
 }
 
 /** Where the browser uploads a file to attach to the pattern. */
@@ -67,7 +78,7 @@ export async function attachUpload(
 ): Promise<Result<{ id: string }, UploadError | "not-found">> {
   return ctx.db.transaction(async (tx) => {
     const txCtx = { ...ctx, db: tx };
-    if (!(await patternExists(txCtx, patternId))) return err("not-found");
+    if (!(await lockPattern(txCtx, patternId))) return err("not-found");
     const recorded = await recordUpload(txCtx, upload, patternAttachmentKinds);
     if (!recorded.ok) return recorded;
     const fileId = recorded.value.id;
@@ -127,13 +138,22 @@ async function findAttachment(ctx: Queries, fileId: string) {
   return attachment;
 }
 
+/** As `findAttachment`, with its pattern locked as by `lockPattern`. */
+async function lockAttachment(ctx: Queries, fileId: string) {
+  const found = await findAttachment(ctx, fileId);
+  if (!found) return undefined;
+  await lockPattern(ctx, found.patternId);
+  // Again: it may have changed, or gone, while waiting for the lock.
+  return findAttachment(ctx, fileId);
+}
+
 /** Makes the image `fileId` its pattern's cover. */
 export async function setCover(
   ctx: StorageContext,
   fileId: string,
 ): Promise<Result<undefined, "not-found" | "not-an-image">> {
   return ctx.db.transaction(async (tx) => {
-    const attachment = await findAttachment({ ...ctx, db: tx }, fileId);
+    const attachment = await lockAttachment({ ...ctx, db: tx }, fileId);
     if (!attachment) return err("not-found");
     if (fileKindOf(attachment.contentType) !== "image") {
       return err("not-an-image");
@@ -165,7 +185,7 @@ export async function removeAttachment(
   fileId: string,
 ): Promise<Result<undefined, "not-found">> {
   const removed = await ctx.db.transaction(async (tx) => {
-    const attachment = await findAttachment({ ...ctx, db: tx }, fileId);
+    const attachment = await lockAttachment({ ...ctx, db: tx }, fileId);
     if (!attachment) return undefined;
     const deleteStored = await deleteFiles({ ...ctx, db: tx }, [fileId]);
     if (attachment.cover) {

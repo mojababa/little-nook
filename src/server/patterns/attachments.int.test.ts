@@ -106,6 +106,23 @@ describe("attachments", () => {
     });
   });
 
+  test("images attached, or picked as cover, at the same time leave one cover", async ({
+    ctx,
+  }) => {
+    const patternId = await newPattern(ctx);
+    const names = ["A.png", "B.png", "C.png", "D.png", "E.png"];
+    const images = await Promise.all(
+      names.map((name) => attach(ctx, patternId, name, "png")),
+    );
+    const covers = async () =>
+      (await getAttachments(ctx, patternId)).filter(({ cover }) => cover);
+    expect(await covers()).toHaveLength(1);
+
+    const picked = await Promise.all(images.map(({ id }) => setCover(ctx, id)));
+    expect(picked.every(({ ok }) => ok)).toBe(true);
+    expect(await covers()).toHaveLength(1);
+  });
+
   test("removing one deletes the stored file", async ({ ctx }) => {
     const patternId = await newPattern(ctx);
     const chart = await attach(ctx, patternId, "Chart.pdf", "pdf");
