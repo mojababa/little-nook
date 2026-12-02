@@ -210,19 +210,22 @@ export function deletePattern(ctx: StorageContext, id: string) {
   return deleteUnlessInHistory(
     async (): Promise<Result<undefined, "not-found">> => {
       if (!isId(id)) return err("not-found");
-      return ctx.db.transaction(async (tx) => {
-        const fileIds = await attachedFileIds(tx, id);
+      const deleteStored = await ctx.db.transaction(async (tx) => {
+        const txCtx = { ...ctx, db: tx };
+        const fileIds = await attachedFileIds(txCtx, id);
         const [deleted] = await tx
           .delete(patterns)
           .where(
             and(eq(patterns.id, id), eq(patterns.workspaceId, ctx.workspaceId)),
           )
           .returning({ id: patterns.id });
-        if (!deleted) return err("not-found");
-        // Only once the database has let the pattern go.
-        await deleteFiles(ctx, tx, fileIds);
-        return ok();
+        if (!deleted) return undefined;
+        return deleteFiles(txCtx, fileIds);
       });
+      if (!deleteStored) return err("not-found");
+      // Only once the database has let the pattern go.
+      await deleteStored();
+      return ok();
     },
   );
 }

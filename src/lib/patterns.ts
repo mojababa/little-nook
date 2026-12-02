@@ -1,3 +1,5 @@
+import type { FileKind } from "./files";
+
 /** How hard a pattern is to make, on the Craft Yarn Council's scale. */
 export const patternDifficulties = [
   "beginner",
@@ -27,6 +29,12 @@ export function isPatternContentType(
 ): value is PatternContentType {
   return (patternContentTypes as readonly unknown[]).includes(value);
 }
+
+/** The kinds of file a pattern can have attached. */
+export const patternAttachmentKinds = [
+  "pdf",
+  "image",
+] as const satisfies readonly FileKind[];
 
 /** Estimated hours are kept to this many decimals, e.g. 2.5 or 0.25 hours. */
 export const hoursDigits = 2;

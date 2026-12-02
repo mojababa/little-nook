@@ -155,7 +155,10 @@ export function PdfViewer({
   );
 }
 
-/** One page, drawn once it comes near the screen, `width` pixels wide. */
+/**
+ * One page, `width` pixels wide, drawn while it is on or near the screen
+ * and cleared once it is well away.
+ */
 function PdfPage({
   pdf,
   number,
@@ -177,13 +180,8 @@ function PdfPage({
     const element = canvas.current;
     if (!element) return;
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setNear(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "100% 0px" },
+      ([entry]) => setNear(entry.isIntersecting),
+      { rootMargin: "150% 0px" },
     );
     observer.observe(element);
     return () => observer.disconnect();
@@ -215,6 +213,9 @@ function PdfPage({
     return () => {
       cancelled = true;
       task?.cancel();
+      // Let go of the drawing: phones only have memory for a few pages'.
+      element.width = 0;
+      element.height = 0;
     };
   }, [pdf, number, width, near]);
 

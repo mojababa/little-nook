@@ -1,6 +1,6 @@
 import { describe, expect } from "vitest";
 
-import { createWorkspace, test } from "@tests/integration/fixtures";
+import { createWorkspace, test as base } from "@tests/integration/fixtures";
 import { createTestFileStore } from "@tests/integration/file-store";
 
 import {
@@ -15,6 +15,12 @@ const { store, put, get } = createTestFileStore();
 async function workspace(): Promise<StorageContext> {
   return { ...(await createWorkspace()), files: store };
 }
+
+const test = base.extend<{ ctx: StorageContext }>({
+  ctx: async ({}, provide) => {
+    await provide(await workspace());
+  },
+});
 
 const pdf = "%PDF-1.4 a pattern";
 
@@ -32,19 +38,18 @@ async function upload(
   );
   if (!prepared.ok) throw new Error(prepared.error);
   await put(prepared.value, body);
-  const recorded = await recordUpload(
-    ctx,
-    ctx.db,
-    { key: prepared.value.key, name },
-    ["pdf", "image"],
-  );
+  const recorded = await recordUpload(ctx, { key: prepared.value.key, name }, [
+    "pdf",
+    "image",
+  ]);
   if (!recorded.ok) throw new Error(recorded.error);
   return recorded.value;
 }
 
 describe("uploads", () => {
-  test("stores an upload in the workspace and serves it back", async () => {
-    const ctx = await workspace();
+  test("stores an upload in the workspace and serves it back", async ({
+    ctx,
+  }) => {
     const file = await upload(ctx, "Bunny.pdf", "application/pdf", pdf);
     expect(file).toMatchObject({
       name: "Bunny.pdf",
@@ -61,8 +66,9 @@ describe("uploads", () => {
     );
   });
 
-  test("keeps each workspace's files under its own storage keys", async () => {
-    const ctx = await workspace();
+  test("keeps each workspace's files under its own storage keys", async ({
+    ctx,
+  }) => {
     const prepared = await prepareUpload(
       ctx,
       { name: "a.png", contentType: "image/png", size: 10 },
@@ -73,8 +79,9 @@ describe("uploads", () => {
     );
   });
 
-  test("refuses files of another kind, or too big, before uploading", async () => {
-    const ctx = await workspace();
+  test("refuses files of another kind, or too big, before uploading", async ({
+    ctx,
+  }) => {
     const ask = (contentType: string, size: number) =>
       prepareUpload(ctx, { name: "x", contentType, size }, ["image"]);
 
@@ -96,8 +103,7 @@ describe("uploads", () => {
     });
   });
 
-  test("records only uploads that arrived, once", async () => {
-    const ctx = await workspace();
+  test("records only uploads that arrived, once", async ({ ctx }) => {
     const prepared = await prepareUpload(
       ctx,
       { name: "a.pdf", contentType: "application/pdf", size: pdf.length },
@@ -105,9 +111,7 @@ describe("uploads", () => {
     );
     if (!prepared.ok) throw new Error(prepared.error);
     const record = () =>
-      recordUpload(ctx, ctx.db, { key: prepared.value.key, name: "a.pdf" }, [
-        "pdf",
-      ]);
+      recordUpload(ctx, { key: prepared.value.key, name: "a.pdf" }, ["pdf"]);
 
     expect(await record()).toEqual({ ok: false, error: "upload-missing" });
     await put(prepared.value, pdf);
@@ -115,8 +119,7 @@ describe("uploads", () => {
     expect(await record()).toEqual({ ok: false, error: "upload-missing" });
   });
 
-  test("keeps the name's letters but not its folders", async () => {
-    const ctx = await workspace();
+  test("keeps the name's letters but not its folders", async ({ ctx }) => {
     const file = await upload(
       ctx,
       "C:\\Shemes\\Šešir za zeku.pdf",
@@ -128,8 +131,8 @@ describe("uploads", () => {
 });
 
 describe("another workspace", () => {
-  test("cannot get a download URL for a file", async () => {
-    const owner = await workspace();
+  test("cannot get a download URL for a file", async ({ ctx }) => {
+    const owner = ctx;
     const file = await upload(owner, "Bunny.pdf", "application/pdf", pdf);
     const stranger = await workspace();
 
@@ -141,8 +144,8 @@ describe("another workspace", () => {
     ).toBeUndefined();
   });
 
-  test("cannot record an upload into its own workspace", async () => {
-    const owner = await workspace();
+  test("cannot record an upload into its own workspace", async ({ ctx }) => {
+    const owner = ctx;
     const prepared = await prepareUpload(
       owner,
       { name: "a.pdf", contentType: "application/pdf", size: pdf.length },
@@ -153,12 +156,9 @@ describe("another workspace", () => {
     const stranger = await workspace();
 
     expect(
-      await recordUpload(
-        stranger,
-        stranger.db,
-        { key: prepared.value.key, name: "a.pdf" },
-        ["pdf"],
-      ),
+      await recordUpload(stranger, { key: prepared.value.key, name: "a.pdf" }, [
+        "pdf",
+      ]),
     ).toEqual({ ok: false, error: "upload-missing" });
   });
 });

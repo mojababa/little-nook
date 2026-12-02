@@ -16,6 +16,7 @@ async function expectLoaded(image: Locator) {
 
 test("maker attaches a PDF and pictures to a pattern, reads the PDF on a phone and picks a cover", async ({
   page,
+  browser,
 }) => {
   const email = newEmailAddress();
   await signUp(page, email);
@@ -90,6 +91,16 @@ test("maker attaches a PDF and pictures to a pattern, reads the PDF on a phone a
   const entry = page.getByRole("listitem").filter({ hasText: "Sleepy bunny" });
   await expect(entry).toContainText("PDFs");
   await expectLoaded(entry.locator("img"));
+
+  // Another maker, logged in, gets nothing for it.
+  const cover = await entry.locator("img").getAttribute("src");
+  const stranger = await (await browser.newContext()).newPage();
+  const strangerEmail = newEmailAddress();
+  await signUp(stranger, strangerEmail);
+  await verifyEmail(stranger, strangerEmail);
+  const response = await stranger.request.get(cover!, { maxRedirects: 0 });
+  expect(response.status()).toBe(404);
+  await stranger.context().close();
 
   // Removing the PDF deletes it.
   await page.goto("/patterns");

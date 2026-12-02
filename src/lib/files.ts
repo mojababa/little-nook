@@ -18,9 +18,14 @@ export const fileKinds = {
 
 export type FileKind = keyof typeof fileKinds;
 
+/** `contentType` without parameters, in lower case: image/png. */
+export function bareContentType(contentType: string): string {
+  return contentType.split(";")[0].trim().toLowerCase();
+}
+
 /** The kind of file of type `contentType`, when it is one the app takes. */
 export function fileKindOf(contentType: string): FileKind | undefined {
-  const type = contentType.split(";")[0].trim().toLowerCase();
+  const type = bareContentType(contentType);
   return (Object.keys(fileKinds) as FileKind[]).find((kind) =>
     (fileKinds[kind].types as readonly string[]).includes(type),
   );
@@ -31,5 +36,17 @@ export function acceptedTypes(kinds: readonly FileKind[]): string {
   return kinds.flatMap((kind) => fileKinds[kind].types).join(",");
 }
 
-/** Whole megabytes, for telling people the limit. */
-export const megabytes = (bytes: number) => Math.round(bytes / mb);
+/** The size limits, in whole megabytes, as the messages that name them take. */
+export const fileLimits = {
+  pdfMb: fileKinds.pdf.maxBytes / mb,
+  imageMb: fileKinds.image.maxBytes / mb,
+};
+
+/**
+ * Where pages link to a stored file: the app's own route, which checks it
+ * is the workspace's and redirects to storage (src/app/api/files). Shown
+ * in the browser, or saved when `download`.
+ */
+export function fileUrl(fileId: string, options?: { download: boolean }) {
+  return `/api/files/${fileId}${options?.download ? "?download=1" : ""}`;
+}

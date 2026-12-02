@@ -4,7 +4,12 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import type { Executor } from "@/db/client";
 import { files } from "@/db/schema";
-import { fileKindOf, fileKinds, type FileKind } from "@/lib/files";
+import {
+  bareContentType,
+  fileKindOf,
+  fileKinds,
+  type FileKind,
+} from "@/lib/files";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
@@ -21,10 +26,16 @@ import type { FileStore, UploadTarget } from "./store";
 //    of whoever attaches it.
 //
 // Files are then downloaded through `fileDownloadUrl`, which only hands out
-// URLs for the workspace's own files.
+// URLs for the workspace's own files, and removed with `deleteFiles`.
+//
+// Uploads prepared but never recorded leave their bytes in storage: nothing
+// clears them up yet.
 
 /** A workspace context with object storage, for services that keep files. */
 export type StorageContext = WorkspaceContext & { files: FileStore };
+
+/** A storage context whose queries may run in a transaction in progress. */
+type StorageExecutor = Omit<StorageContext, "db"> & { db: Executor };
 
 export type UploadError =
   | "unsupported-file-type"
@@ -41,8 +52,16 @@ export type UploadRequest = {
 };
 
 export type PreparedUpload = UploadTarget & {
-  /** To pass to `recordUpload` once the browser has uploaded the file. */
+  /** Names the upload to `recordUpload` once the browser has sent it. */
   key: string;
+};
+
+/** A finished upload, as the browser reports it to be recorded. */
+export type Upload = {
+  /** From `prepareUpload`. */
+  key: string;
+  /** The file's name on the uploader's device. */
+  name: string;
 };
 
 export type StoredFile = {
@@ -61,16 +80,16 @@ function checkFile(
   size: number,
   accept: readonly FileKind[],
 ): Result<{ kind: FileKind; type: string }, UploadError> {
-  const type = contentType.split(";")[0].trim().toLowerCase();
-  const kind = fileKindOf(type);
+  const kind = fileKindOf(contentType);
   if (!kind || !accept.includes(kind) || !Number.isInteger(size) || size < 1) {
     return err("unsupported-file-type");
   }
   if (size > fileKinds[kind].maxBytes) return err("file-too-large");
-  return ok({ kind, type });
+  return ok({ kind, type: bareContentType(contentType) });
 }
 
-const workspaceFolder = (ctx: WorkspaceContext) =>
+/** Every key of the workspace's files starts with this. */
+const workspaceFolder = (ctx: { workspaceId: string }) =>
   `workspaces/${ctx.workspaceId}/`;
 
 /**
@@ -100,15 +119,14 @@ function cleanName(name: string): string {
 }
 
 /**
- * Records the upload at `key` (from `prepareUpload`), named `name`, in
- * `db` (the caller's transaction, so the file and what it is attached to
- * are saved together). What arrived is checked against `accept` again, and
- * removed when it doesn't fit.
+ * Records `upload` as the workspace's file. Pass the transaction that
+ * attaches it as `ctx.db`, so the file and what it is attached to are saved
+ * together. What arrived is checked against `accept` again, and removed
+ * when it doesn't fit.
  */
 export async function recordUpload(
-  ctx: StorageContext,
-  db: Executor,
-  upload: { key: string; name: string },
+  ctx: StorageExecutor,
+  upload: Upload,
   accept: readonly FileKind[],
 ): Promise<Result<StoredFile, UploadError>> {
   const folder = workspaceFolder(ctx);
@@ -127,7 +145,7 @@ export async function recordUpload(
   }
 
   const name = cleanName(upload.name);
-  const [file] = await db
+  const [file] = await ctx.db
     .insert(files)
     .values({
       workspaceId: ctx.workspaceId,
@@ -150,6 +168,9 @@ export async function recordUpload(
 /**
  * A short-lived URL for one of the workspace's files, shown in the browser
  * or, when `download`, saved. Undefined when the workspace has no such file.
+ *
+ * Anyone holding the URL can use it until it expires (up to two hours, see
+ * `FileStore.downloadUrl`), even after leaving the workspace.
  */
 export async function fileDownloadUrl(
   ctx: StorageContext,
@@ -169,24 +190,34 @@ export async function fileDownloadUrl(
 }
 
 /**
- * Deletes the workspace's files `fileIds`, with what they are attached to,
- * in `db` (the caller's transaction), then their stored bytes. Run it in a
- * transaction: when storage fails, it throws, and the files stay.
+ * Deletes the workspace's files `fileIds` and what they are attached to,
+ * in `ctx.db` (the caller's transaction). Their bytes stay in storage until
+ * the caller runs the returned clean-up, once the transaction has
+ * committed: a rolled-back delete then never loses a file's bytes.
  */
 export async function deleteFiles(
-  ctx: StorageContext,
-  db: Executor,
+  ctx: StorageExecutor,
   fileIds: readonly string[],
-): Promise<void> {
-  if (!fileIds.length) return;
-  const deleted = await db
-    .delete(files)
-    .where(
-      and(
-        inArray(files.id, [...fileIds]),
-        eq(files.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .returning({ key: files.key });
-  for (const { key } of deleted) await ctx.files.delete(key);
+): Promise<() => Promise<void>> {
+  const deleted = fileIds.length
+    ? await ctx.db
+        .delete(files)
+        .where(
+          and(
+            inArray(files.id, [...fileIds]),
+            eq(files.workspaceId, ctx.workspaceId),
+          ),
+        )
+        .returning({ key: files.key })
+    : [];
+  return async () => {
+    for (const { key } of deleted) {
+      try {
+        await ctx.files.delete(key);
+      } catch (error) {
+        // The file is gone from the app; its bytes are only orphaned.
+        console.error(`Couldn't delete stored file ${key}`, error);
+      }
+    }
+  };
 }

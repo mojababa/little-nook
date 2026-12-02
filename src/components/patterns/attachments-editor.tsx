@@ -11,11 +11,13 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
 import type { PatternError } from "@/app/[locale]/(app)/patterns/errors";
+import { StoredImage } from "@/components/app/stored-image";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { acceptedTypes, fileKindOf, fileKinds } from "@/lib/files";
+import { acceptedTypes, fileKindOf, fileKinds, fileLimits } from "@/lib/files";
+import { patternAttachmentKinds } from "@/lib/patterns";
 import type { PatternAttachment } from "@/server/patterns/attachments";
 
-import { fileLimits, PatternFormError } from "./pattern-form-error";
+import { PatternFormError } from "./pattern-form-error";
 
 const initialState: FormState = { error: null };
 
@@ -31,7 +33,9 @@ async function attachFile(
 ): Promise<PatternError | null> {
   // Checked again on the server; this saves uploading what it will refuse.
   const kind = fileKindOf(file.type);
-  if (!kind) return "unsupported-file-type";
+  if (!kind || !patternAttachmentKinds.includes(kind)) {
+    return "unsupported-file-type";
+  }
   if (file.size > fileKinds[kind].maxBytes) return "file-too-large";
 
   const prepared = await prepareAttachmentUploadAction(patternId, {
@@ -107,7 +111,7 @@ export function AttachmentsEditor({
           id={inputId}
           type="file"
           multiple
-          accept={acceptedTypes(["pdf", "image"])}
+          accept={acceptedTypes(patternAttachmentKinds)}
           className="sr-only"
           disabled={uploading}
           onChange={(event) => {
@@ -217,11 +221,8 @@ export function AttachmentPreview({
 }) {
   if (attachment.kind === "image") {
     return (
-      // Served by our own route, which redirects to storage: next/image
-      // can't optimise it.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={`/api/files/${attachment.id}`}
+      <StoredImage
+        fileId={attachment.id}
         alt=""
         loading="lazy"
         className="size-14 shrink-0 rounded-md border object-cover"

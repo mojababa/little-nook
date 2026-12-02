@@ -20,13 +20,13 @@ export default function PatternFilesPage({
   return (
     <main className="flex max-w-2xl flex-col gap-6">
       <Suspense>
-        <PatternFiles params={params} />
+        <ManageFiles params={params} />
       </Suspense>
     </main>
   );
 }
 
-async function PatternFiles({ params }: { params: Promise<{ id: string }> }) {
+async function ManageFiles({ params }: { params: Promise<{ id: string }> }) {
   const [t, ctx, { id }] = await Promise.all([
     getTranslations("Patterns"),
     requireWorkspaceContext(),

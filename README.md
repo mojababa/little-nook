@@ -34,7 +34,7 @@ Compose publishes Postgres on port **5433** so it doesn't clash with a locally i
 | `GOOGLE_CLIENT_ID`     | Google OAuth client for “Continue with Google”; off unless both Google vars are set |
 | `GOOGLE_CLIENT_SECRET` | Its secret                                                                          |
 | `R2_BUCKET`            | Keeps uploaded files in this Cloudflare R2 bucket (required on Vercel)              |
-| `R2_ACCOUNT_ID`        | The Cloudflare account the bucket is in (or `R2_ENDPOINT` for other S3 storage)     |
+| `R2_ACCOUNT_ID`        | The Cloudflare account the bucket is in                                             |
 | `R2_ACCESS_KEY_ID`     | R2 API token with Object Read & Write on the bucket                                 |
 | `R2_SECRET_ACCESS_KEY` | Its secret                                                                          |
 | `FILE_STORAGE_DIR`     | Without R2: keep uploaded files in this folder (default `.local-files`)             |
@@ -55,7 +55,7 @@ Vercel previews get a new URL per deployment, which Google won't accept as a red
 
 Uploaded files (pattern PDFs and images) live in Cloudflare R2. Browsers upload and download them directly, through short-lived signed URLs the app hands out, so file bytes never pass through the app's functions. Pages link to `/api/files/<id>`, which checks the file belongs to the user's workspace and redirects to a signed URL. See `src/server/files/`.
 
-Without `R2_BUCKET` (locally, in tests and in CI) files are kept on disk instead, served through `/api/local-files/*` with the same kind of signed URLs. Hosted deployments must use R2.
+Without `R2_BUCKET` (locally, in tests and in CI) files are kept on disk instead, served through `/api/local-files/*` with the same kind of signed URLs. That route checks no session: like R2, it accepts only URLs the app signed, and the signature is the authorisation. Hosted deployments must use R2.
 
 To set up R2:
 
@@ -128,7 +128,7 @@ export async function renameWorkspace(
 - Better Auth (`src/server/auth/auth.ts`) handles email + password, email verification, password reset and Google sign-in; its endpoints are served at `/api/auth/*` and called from the browser through `src/lib/auth-client.ts`. A session only exists for a verified user.
 - Signing up with email creates the user's personal workspace in the currency they picked, with them as `owner` (`workspace_members`). Signing up with Google creates the user without one: `requireWorkspaceContext()` (and so every app page) sends them to `/welcome` to choose the currency, which calls `setUpPersonalWorkspace()`.
 - Account linking: continuing with Google links to an existing account with the same email only when Google and the account have both verified it; otherwise it fails with `account_not_linked` and creates nothing. Logged-in users link and unlink Google in settings (the Google address may differ); the only remaining way to log in can't be unlinked. The rules are tested in `src/server/auth/google.int.test.ts`. Every user has exactly one workspace for now; `workspaceContextForUser()` resolves it. It and `createPersonalWorkspace()` take a `db` rather than a context, because they run before there is one.
-- `src/proxy.ts` redirects app routes to `/login` when there is no session cookie, but that is only an optimisation. **Every page, server action and route handler that reads or changes data calls `requireUser()` or `requireWorkspaceContext()` itself**, because layouts don't re-render on client-side navigation. Under Cache Components, those calls read the request, so the components making them sit inside `<Suspense>`.
+- `src/proxy.ts` redirects app routes to `/login` when there is no session cookie, but that is only an optimisation. **Every page, server action and route handler that reads or changes data calls `requireUser()` or `requireWorkspaceContext()` (or `requireStorageContext()`, which adds file storage) itself**, because layouts don't re-render on client-side navigation. Under Cache Components, those calls read the request, so the components making them sit inside `<Suspense>`.
 - The app's sections are listed in `src/lib/app-sections.ts`; the proxy treats their paths as logged-in only.
 
 ### Tests

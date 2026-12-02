@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { PdfViewer } from "@/components/patterns/pdf-viewer";
+import { fileUrl } from "@/lib/files";
 import { getAttachments } from "@/server/patterns/attachments";
 import { getPattern } from "@/server/patterns/patterns";
 import { requireWorkspaceContext } from "@/server/session";
@@ -61,8 +62,8 @@ async function PatternPdf({
         <p className="text-muted-foreground">{pattern.name}</p>
       </div>
       <PdfViewer
-        src={`/api/files/${pdf.id}`}
-        downloadHref={`/api/files/${pdf.id}?download=1`}
+        src={fileUrl(pdf.id)}
+        downloadHref={fileUrl(pdf.id, { download: true })}
       />
     </>
   );

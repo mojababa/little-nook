@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { StoredImage } from "@/components/app/stored-image";
 import {
   PatternFilters,
   type PatternSearchParams,
@@ -96,11 +97,8 @@ function PatternEntry({ pattern }: { pattern: BrowsedPattern }) {
   return (
     <li className="flex items-start gap-3 rounded-lg border p-3 sm:p-4">
       {pattern.coverId ? (
-        // Served by our own route, which redirects to storage: next/image
-        // can't optimise it.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/api/files/${pattern.coverId}`}
+        <StoredImage
+          fileId={pattern.coverId}
           alt=""
           loading="lazy"
           className="size-16 shrink-0 rounded-md border object-cover"

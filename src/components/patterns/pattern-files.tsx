@@ -2,7 +2,9 @@ import { FileText } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
+import { StoredImage } from "@/components/app/stored-image";
 import { buttonVariants } from "@/components/ui/button";
+import { fileUrl } from "@/lib/files";
 import type { PatternAttachment } from "@/server/patterns/attachments";
 
 /**
@@ -56,17 +58,14 @@ export function PatternFiles({
           {images.map((image) => (
             <li key={image.id}>
               <a
-                href={`/api/files/${image.id}`}
+                href={fileUrl(image.id)}
                 target="_blank"
                 rel="noopener"
                 aria-label={t("openImage", { name: image.name })}
                 className="block"
               >
-                {/* Served by our own route, which redirects to storage:
-                    next/image can't optimise it. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/api/files/${image.id}`}
+                <StoredImage
+                  fileId={image.id}
                   alt={image.name}
                   loading="lazy"
                   className="aspect-square w-full rounded-lg border object-cover"

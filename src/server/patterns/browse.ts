@@ -19,6 +19,7 @@ import {
   patternRows,
   patterns,
 } from "@/db/schema";
+import { fileKinds } from "@/lib/files";
 import {
   isPatternContentType,
   patternContentTypes,
@@ -54,7 +55,7 @@ const holdsContent: Record<PatternContentType, SQL> = {
     sql`(select 1 from ${patternRows} join ${patternParts} on ${patternParts.id} = ${patternRows.partId} where ${patternParts.patternId} = ${patterns.id})`,
   ),
   pdf: exists(
-    sql`(select 1 from ${patternAttachments} join ${files} on ${files.id} = ${patternAttachments.fileId} where ${patternAttachments.patternId} = ${patterns.id} and ${files.contentType} = 'application/pdf')`,
+    sql`(select 1 from ${patternAttachments} join ${files} on ${files.id} = ${patternAttachments.fileId} where ${patternAttachments.patternId} = ${patterns.id} and ${files.contentType} in ${fileKinds.pdf.types})`,
   ),
   link: exists(
     sql`(select 1 from ${patternLinks} where ${patternLinks.patternId} = ${patterns.id})`,

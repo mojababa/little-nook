@@ -3,8 +3,11 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { getFileStore } from "@/server/files";
-import type { PreparedUpload, UploadRequest } from "@/server/files/files";
+import type {
+  PreparedUpload,
+  Upload,
+  UploadRequest,
+} from "@/server/files/files";
 import {
   attachUpload,
   prepareAttachmentUpload,
@@ -31,7 +34,11 @@ import {
   updatePattern,
 } from "@/server/patterns/patterns";
 import type { Result } from "@/server/result";
-import { requireUser, requireWorkspaceContext } from "@/server/session";
+import {
+  requireStorageContext,
+  requireUser,
+  requireWorkspaceContext,
+} from "@/server/session";
 
 import type { PatternError } from "./errors";
 
@@ -43,11 +50,6 @@ import type { PatternError } from "./errors";
 export type FormState = { error: PatternError | null };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
-
-/** The workspace context with object storage, for what keeps files. */
-async function requireStorageContext() {
-  return { ...(await requireWorkspaceContext()), files: getFileStore() };
-}
 
 /**
  * The pattern form as the patterns module takes it. Links are sent as
@@ -199,7 +201,7 @@ export async function prepareAttachmentUploadAction(
 /** Attaches the file uploaded to `upload.key` to the pattern `patternId`. */
 export async function attachUploadAction(
   patternId: string,
-  upload: { key: string; name: string },
+  upload: Upload,
 ): Promise<FormState> {
   const ctx = await requireStorageContext();
   return settled(
@@ -236,7 +238,7 @@ export async function patternLifecycleAction(
   const id = text(form, "id");
   const intent = text(form, "intent");
   if (intent === "delete") {
-    const result = await deletePattern({ ...ctx, files: getFileStore() }, id);
+    const result = await deletePattern(await requireStorageContext(), id);
     if (!result.ok) return { error: result.error };
     redirect("/patterns");
   }

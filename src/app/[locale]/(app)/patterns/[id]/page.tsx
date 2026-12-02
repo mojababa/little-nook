@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { StoredImage } from "@/components/app/stored-image";
 import { InstructionsView } from "@/components/patterns/instructions-view";
 import { PatternFacts } from "@/components/patterns/pattern-facts";
 import { PatternFiles } from "@/components/patterns/pattern-files";
@@ -66,11 +67,8 @@ async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
       }))}
     >
       {cover && (
-        // Served by our own route, which redirects to storage: next/image
-        // can't optimise it.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={`/api/files/${cover.id}`}
+        <StoredImage
+          fileId={cover.id}
           alt={tFiles("coverOf", { name: pattern.name })}
           className="max-h-80 w-full rounded-lg border object-cover"
         />

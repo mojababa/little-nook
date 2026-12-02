@@ -1,8 +1,7 @@
 import type { NextRequest } from "next/server";
 
-import { getFileStore } from "@/server/files";
 import { fileDownloadUrl } from "@/server/files/files";
-import { requireWorkspaceContext } from "@/server/session";
+import { requireStorageContext } from "@/server/session";
 
 /**
  * One of the workspace's files: redirects to a short-lived storage URL for
@@ -14,8 +13,8 @@ export async function GET(
   request: NextRequest,
   { params }: RouteContext<"/api/files/[id]">,
 ) {
-  const [ctx, { id }] = await Promise.all([requireWorkspaceContext(), params]);
-  const url = await fileDownloadUrl({ ...ctx, files: getFileStore() }, id, {
+  const [ctx, { id }] = await Promise.all([requireStorageContext(), params]);
+  const url = await fileDownloadUrl(ctx, id, {
     download: request.nextUrl.searchParams.get("download") === "1",
   });
   if (!url) return new Response("Not found", { status: 404 });

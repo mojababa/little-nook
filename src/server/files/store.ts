@@ -72,12 +72,10 @@ export type S3StoreConfig = {
   bucket: string;
   accessKeyId: string;
   secretAccessKey: string;
-  /** R2 takes "auto". */
-  region?: string;
 };
 
 /**
- * Cloudflare R2, or any S3-compatible storage, addressed path-style. The
+ * Cloudflare R2 through its S3-compatible API, addressed path-style. The
  * bucket must allow the app's origin to PUT and GET (CORS): see the README.
  */
 export function s3FileStore(config: S3StoreConfig): FileStore {
@@ -85,7 +83,7 @@ export function s3FileStore(config: S3StoreConfig): FileStore {
     accessKeyId: config.accessKeyId,
     secretAccessKey: config.secretAccessKey,
     service: "s3",
-    region: config.region ?? "auto",
+    region: "auto",
   };
   const client = new AwsClient(credentials);
   const objectUrl = (key: string) =>
@@ -173,15 +171,15 @@ export type LocalFileStore = FileStore & {
 
 const safeKey = /^[\w-]+(\/[\w-]+)*$/;
 
+/** The route that calls `receive` and `serve`. */
+const routePath = "/api/local-files";
+
 export function localFileStore(options: {
   /** The folder to keep files in. */
   dir: string;
   /** Signs the URLs. */
   secret: string;
-  /** The route that calls `receive` and `serve`. */
-  routePath?: string;
 }): LocalFileStore {
-  const routePath = options.routePath ?? "/api/local-files";
   const filePath = (key: string) => {
     if (!safeKey.test(key)) throw new Error(`Unexpected storage key ${key}`);
     return path.join(options.dir, ...key.split("/"));
