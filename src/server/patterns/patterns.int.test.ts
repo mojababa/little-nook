@@ -5,6 +5,7 @@ import {
   recordHistory,
   test,
 } from "@tests/integration/fixtures";
+import { createTestFileStore } from "@tests/integration/file-store";
 
 import {
   archivePattern,
@@ -14,6 +15,8 @@ import {
   restorePattern,
   updatePattern,
 } from "./patterns";
+
+const { store } = createTestFileStore();
 
 const bunny = {
   name: "Sleepy bunny",
@@ -207,7 +210,10 @@ describe("archiving and deleting a pattern", () => {
     const created = await createPattern(ctx, bunny);
     if (!created.ok) throw new Error(created.error);
 
-    const result = await deletePattern(ctx, created.value.id);
+    const result = await deletePattern(
+      { ...ctx, files: store },
+      created.value.id,
+    );
 
     expect(result).toEqual({ ok: true, value: undefined });
     expect(await getPattern(ctx, created.value.id)).toBeUndefined();
@@ -220,7 +226,10 @@ describe("archiving and deleting a pattern", () => {
     if (!created.ok) throw new Error(created.error);
     await recordHistory(ctx, { patternId: created.value.id });
 
-    const deleted = await deletePattern(ctx, created.value.id);
+    const deleted = await deletePattern(
+      { ...ctx, files: store },
+      created.value.id,
+    );
     const archived = await archivePattern(ctx, created.value.id);
 
     expect(deleted).toEqual({ ok: false, error: "in-history" });
@@ -249,7 +258,9 @@ describe("archiving and deleting a pattern", () => {
     const theirs = await createPattern(other, bunny);
     if (!theirs.ok) throw new Error(theirs.error);
 
-    expect(await deletePattern(ctx, theirs.value.id)).toEqual({
+    expect(
+      await deletePattern({ ...ctx, files: store }, theirs.value.id),
+    ).toEqual({
       ok: false,
       error: "not-found",
     });

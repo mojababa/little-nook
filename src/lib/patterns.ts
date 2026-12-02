@@ -16,10 +16,9 @@ export function isPatternDifficulty(
 
 /**
  * The kinds of content a pattern can hold, which the pattern list filters
- * by, in the order they are listed. PDFs join this list as patterns can
- * hold them.
+ * by, in the order they are listed.
  */
-export const patternContentTypes = ["rows", "link"] as const;
+export const patternContentTypes = ["rows", "pdf", "link"] as const;
 
 export type PatternContentType = (typeof patternContentTypes)[number];
 

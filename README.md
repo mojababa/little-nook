@@ -33,6 +33,11 @@ Compose publishes Postgres on port **5433** so it doesn't clash with a locally i
 | `EMAIL_OUTBOX_DIR`     | Without Resend: write emails as JSON files here instead of printing them to stdout  |
 | `GOOGLE_CLIENT_ID`     | Google OAuth client for “Continue with Google”; off unless both Google vars are set |
 | `GOOGLE_CLIENT_SECRET` | Its secret                                                                          |
+| `R2_BUCKET`            | Keeps uploaded files in this Cloudflare R2 bucket (required on Vercel)              |
+| `R2_ACCOUNT_ID`        | The Cloudflare account the bucket is in (or `R2_ENDPOINT` for other S3 storage)     |
+| `R2_ACCESS_KEY_ID`     | R2 API token with Object Read & Write on the bucket                                 |
+| `R2_SECRET_ACCESS_KEY` | Its secret                                                                          |
+| `FILE_STORAGE_DIR`     | Without R2: keep uploaded files in this folder (default `.local-files`)             |
 
 Locally, without `RESEND_API_KEY`, verification and reset emails (with their links) are printed in the `pnpm dev` output.
 
@@ -45,6 +50,31 @@ Locally, without `RESEND_API_KEY`, verification and reset emails (with their lin
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Pages read them at build time to show the button, so redeploy after setting them.
 
 Vercel previews get a new URL per deployment, which Google won't accept as a redirect URI, so Google sign-in only works on origins you have registered.
+
+### File storage
+
+Uploaded files (pattern PDFs and images) live in Cloudflare R2. Browsers upload and download them directly, through short-lived signed URLs the app hands out, so file bytes never pass through the app's functions. Pages link to `/api/files/<id>`, which checks the file belongs to the user's workspace and redirects to a signed URL. See `src/server/files/`.
+
+Without `R2_BUCKET` (locally, in tests and in CI) files are kept on disk instead, served through `/api/local-files/*` with the same kind of signed URLs. Hosted deployments must use R2.
+
+To set up R2:
+
+1. Create a bucket (e.g. `little-nook`) and an API token with **Object Read & Write** on it; set `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+2. Add a CORS policy to the bucket, so the browser can upload to it and the PDF viewer can read from it:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://<your app's origin>"],
+       "AllowedMethods": ["GET", "PUT"],
+       "AllowedHeaders": ["content-type", "range"],
+       "ExposeHeaders": ["content-length", "content-range", "accept-ranges"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+Keep the bucket private (no public access or custom domain): only signed URLs should reach it.
 
 ## Database and migrations
 

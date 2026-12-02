@@ -6,10 +6,13 @@ import type { Locale } from "@/i18n/config";
 import { linkUrl } from "@/lib/pattern-links";
 import { isPatternDifficulty, type PatternDifficulty } from "@/lib/patterns";
 import type { WorkspaceContext } from "@/server/context";
+import { deleteFiles, type StorageContext } from "@/server/files/files";
 import { deleteUnlessInHistory } from "@/server/history";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { fromDecimal, parseHours } from "@/server/typed-numbers";
+
+import { attachedFileIds } from "./attachments";
 
 export type PatternLink = { id: string; url: string; label: string };
 
@@ -199,20 +202,27 @@ async function setPatternArchived(
 }
 
 /**
- * Deletes the pattern with its links. Refused when history (a project or
- * offer) refers to it: archive it instead.
+ * Deletes the pattern with its links, instructions and attached files.
+ * Refused when history (a project or offer) refers to it: archive it
+ * instead.
  */
-export function deletePattern(ctx: WorkspaceContext, id: string) {
+export function deletePattern(ctx: StorageContext, id: string) {
   return deleteUnlessInHistory(
     async (): Promise<Result<undefined, "not-found">> => {
       if (!isId(id)) return err("not-found");
-      const [deleted] = await ctx.db
-        .delete(patterns)
-        .where(
-          and(eq(patterns.id, id), eq(patterns.workspaceId, ctx.workspaceId)),
-        )
-        .returning({ id: patterns.id });
-      return deleted ? ok() : err("not-found");
+      return ctx.db.transaction(async (tx) => {
+        const fileIds = await attachedFileIds(tx, id);
+        const [deleted] = await tx
+          .delete(patterns)
+          .where(
+            and(eq(patterns.id, id), eq(patterns.workspaceId, ctx.workspaceId)),
+          )
+          .returning({ id: patterns.id });
+        if (!deleted) return err("not-found");
+        // Only once the database has let the pattern go.
+        await deleteFiles(ctx, tx, fileIds);
+        return ok();
+      });
     },
   );
 }

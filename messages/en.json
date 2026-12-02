@@ -453,6 +453,7 @@
     "anyContent": "Any content",
     "contentTypes": {
       "rows": "Written rows",
+      "pdf": "PDFs",
       "link": "Links"
     },
     "showArchived": "Show only archived",
@@ -544,7 +545,7 @@
       "archive": "Archive",
       "restore": "Restore",
       "delete": "Delete",
-      "confirmDelete": "Delete this pattern with its instructions and links? This can't be undone.",
+      "confirmDelete": "Delete this pattern with its instructions, links and files? This can't be undone.",
       "hint": "Archive hides it but keeps it for the projects and offers that use it. Delete removes it for good, and only works for patterns nothing uses."
     },
     "errors": {
@@ -557,7 +558,42 @@
       "part-name-required": "Enter the part's name.",
       "invalid-repeat-count": "Enter how many to make as a whole number from 1, or leave it blank for 1.",
       "instruction-required": "Enter the row's instruction.",
-      "invalid-stitch-count": "Enter the stitches as a whole number from 1, or leave it blank."
+      "invalid-stitch-count": "Enter the stitches as a whole number from 1, or leave it blank.",
+      "unsupported-file-type": "Only PDFs and JPEG, PNG, WebP or GIF images can be attached.",
+      "file-too-large": "That file is too big: PDFs can be up to {pdfMb} MB and images up to {imageMb} MB.",
+      "upload-missing": "The upload didn't finish. Try again.",
+      "upload-failed": "The upload failed. Check your connection and try again.",
+      "not-an-image": "Only an image can be the cover."
+    },
+    "files": {
+      "title": "Files",
+      "editTitle": "Pattern files",
+      "intro": "Keep the pattern's PDFs and pictures here. One of the pictures is the cover your pattern list shows.",
+      "none": "No PDFs or pictures yet.",
+      "manage": "Add or remove files",
+      "add": "Add files",
+      "choose": "Add PDFs or pictures",
+      "limits": "PDFs up to {pdfMb} MB, pictures (JPEG, PNG, WebP or GIF) up to {imageMb} MB.",
+      "uploading": "Uploading {name}…",
+      "failed": "{name}: {reason}",
+      "cover": "Cover",
+      "useAsCover": "Use as cover",
+      "remove": "Remove",
+      "confirmRemove": "Remove {name}? The file is deleted for good.",
+      "fileActions": "{name}: actions",
+      "view": "Read",
+      "openImage": "Open {name}",
+      "download": "Download",
+      "coverOf": "Cover of {name}"
+    },
+    "viewer": {
+      "loading": "Opening the PDF…",
+      "failed": "This PDF can't be shown here. Download it to read it.",
+      "pages": "{count, plural, one {# page} other {# pages}}",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fitWidth": "Fit to width",
+      "page": "Page {number} of {count}"
     }
   },
   "Workspace": {

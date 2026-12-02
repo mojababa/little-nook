@@ -280,6 +280,32 @@ export const transactions = pgTable(
   ],
 );
 
+// ── Files ─────────────────────────────────────────────────────────────────────
+//
+// Uploaded files (pattern PDFs and images, later avatars and photos). The
+// bytes live in object storage (src/server/files); a row records a finished
+// upload and the workspace it belongs to, which is who may download it.
+
+export const files = pgTable(
+  "files",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** Where the bytes are stored: `workspaces/<workspace id>/<uuid>`. */
+    key: text().notNull().unique(),
+    /** The file's name on the uploader's device, shown and downloaded as. */
+    name: text().notNull(),
+    /** As stored, e.g. application/pdf or image/jpeg. */
+    contentType: text().notNull(),
+    /** In bytes. */
+    size: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [index().on(table.workspaceId)],
+);
+
 // ── Patterns ──────────────────────────────────────────────────────────────────
 //
 // Blueprints for a piece. Projects and offers will refer to patterns with
@@ -333,6 +359,32 @@ export const patternLinks = pgTable(
     ...timestamps,
   },
   (table) => [index().on(table.patternId)],
+);
+
+/**
+ * PDFs and images attached to a pattern. Part of the pattern, not history:
+ * removing one, or the pattern, deletes the stored file too. A pattern with
+ * images has exactly one of them as its cover.
+ */
+export const patternAttachments = pgTable(
+  "pattern_attachments",
+  {
+    fileId: uuid()
+      .primaryKey()
+      .references(() => files.id, { onDelete: "cascade" }),
+    patternId: uuid()
+      .notNull()
+      .references(() => patterns.id, { onDelete: "cascade" }),
+    /** Whether this image is the pattern's cover, shown in the list. */
+    cover: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.patternId),
+    uniqueIndex("pattern_attachments_one_cover_index")
+      .on(table.patternId)
+      .where(sql`${table.cover}`),
+  ],
 );
 
 /**

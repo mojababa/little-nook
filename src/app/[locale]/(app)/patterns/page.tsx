@@ -1,3 +1,4 @@
+import { Image as ImageIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -93,22 +94,39 @@ async function Patterns({
 function PatternEntry({ pattern }: { pattern: BrowsedPattern }) {
   const t = useTranslations("Patterns");
   return (
-    <li className="flex flex-col gap-1 rounded-lg border p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <Link
-          href={`/patterns/${pattern.id}`}
-          className="font-medium underline-offset-4 hover:underline"
-        >
-          {pattern.name}
-        </Link>
-        <span className="text-sm text-muted-foreground">
-          {[
-            ...pattern.contents.map((type) => t(`contentTypes.${type}`)),
-            ...(pattern.archived ? [t("archived")] : []),
-          ].join(" · ")}
+    <li className="flex items-start gap-3 rounded-lg border p-3 sm:p-4">
+      {pattern.coverId ? (
+        // Served by our own route, which redirects to storage: next/image
+        // can't optimise it.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/api/files/${pattern.coverId}`}
+          alt=""
+          loading="lazy"
+          className="size-16 shrink-0 rounded-md border object-cover"
+        />
+      ) : (
+        <span className="flex size-16 shrink-0 items-center justify-center rounded-md border bg-muted">
+          <ImageIcon aria-hidden className="size-6 text-muted-foreground" />
         </span>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <Link
+            href={`/patterns/${pattern.id}`}
+            className="font-medium underline-offset-4 hover:underline"
+          >
+            {pattern.name}
+          </Link>
+          <span className="text-sm text-muted-foreground">
+            {[
+              ...pattern.contents.map((type) => t(`contentTypes.${type}`)),
+              ...(pattern.archived ? [t("archived")] : []),
+            ].join(" · ")}
+          </span>
+        </div>
+        <PatternFacts pattern={pattern} />
       </div>
-      <PatternFacts pattern={pattern} />
     </li>
   );
 }

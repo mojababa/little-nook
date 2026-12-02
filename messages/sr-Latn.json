@@ -453,6 +453,7 @@
     "anyContent": "Bilo koji sadržaj",
     "contentTypes": {
       "rows": "Ispisani redovi",
+      "pdf": "PDF-ovi",
       "link": "Linkovi"
     },
     "showArchived": "Prikaži samo arhivirano",
@@ -544,7 +545,7 @@
       "archive": "Arhiviraj",
       "restore": "Vrati",
       "delete": "Obriši",
-      "confirmDelete": "Obrisati ovu šemu sa njenim uputstvom i linkovima? Ovo se ne može poništiti.",
+      "confirmDelete": "Obrisati ovu šemu sa njenim uputstvom, linkovima i fajlovima? Ovo se ne može poništiti.",
       "hint": "Arhiviranje je skriva, ali je čuva za projekte i ponude koji je koriste. Brisanje je uklanja zauvek i radi samo za šeme koje ništa ne koristi."
     },
     "errors": {
@@ -557,7 +558,42 @@
       "part-name-required": "Unesi naziv dela.",
       "invalid-repeat-count": "Unesi broj komada kao ceo broj od 1, ili ostavi prazno za 1.",
       "instruction-required": "Unesi uputstvo za red.",
-      "invalid-stitch-count": "Unesi broj bodova kao ceo broj od 1, ili ostavi prazno."
+      "invalid-stitch-count": "Unesi broj bodova kao ceo broj od 1, ili ostavi prazno.",
+      "unsupported-file-type": "Možeš priložiti samo PDF-ove i slike u formatu JPEG, PNG, WebP ili GIF.",
+      "file-too-large": "Fajl je prevelik: PDF može imati do {pdfMb} MB, a slika do {imageMb} MB.",
+      "upload-missing": "Otpremanje nije završeno. Pokušaj ponovo.",
+      "upload-failed": "Otpremanje nije uspelo. Proveri vezu i pokušaj ponovo.",
+      "not-an-image": "Naslovna može biti samo slika."
+    },
+    "files": {
+      "title": "Fajlovi",
+      "editTitle": "Fajlovi šeme",
+      "intro": "Ovde čuvaj PDF-ove i slike šeme. Jedna od slika je naslovna koju prikazuje lista šema.",
+      "none": "Još nema PDF-ova ni slika.",
+      "manage": "Dodaj ili ukloni fajlove",
+      "add": "Dodaj fajlove",
+      "choose": "Dodaj PDF-ove ili slike",
+      "limits": "PDF do {pdfMb} MB, slike (JPEG, PNG, WebP ili GIF) do {imageMb} MB.",
+      "uploading": "Otprema se {name}…",
+      "failed": "{name}: {reason}",
+      "cover": "Naslovna",
+      "useAsCover": "Postavi kao naslovnu",
+      "remove": "Ukloni",
+      "confirmRemove": "Ukloniti {name}? Fajl se trajno briše.",
+      "fileActions": "{name}: radnje",
+      "view": "Čitaj",
+      "openImage": "Otvori {name}",
+      "download": "Preuzmi",
+      "coverOf": "Naslovna slika: {name}"
+    },
+    "viewer": {
+      "loading": "PDF se otvara…",
+      "failed": "Ovaj PDF ne može da se prikaže ovde. Preuzmi ga da ga pročitaš.",
+      "pages": "{count, plural, one {# strana} few {# strane} other {# strana}}",
+      "zoomIn": "Uvećaj",
+      "zoomOut": "Umanji",
+      "fitWidth": "Uklopi po širini",
+      "page": "Strana {number} od {count}"
     }
   },
   "Workspace": {

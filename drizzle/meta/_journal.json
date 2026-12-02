@@ -71,6 +71,13 @@
       "when": 1796154697427,
       "tag": "0009_pattern_parts_rows",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796218571273,
+      "tag": "0010_pattern_attachments",
+      "breakpoints": true
     }
   ]
 }

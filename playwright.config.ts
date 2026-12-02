@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 import { e2eOutboxDir } from "./e2e/support/outbox-dir";
@@ -30,6 +32,9 @@ export default defineConfig({
       // Emails land here as JSON files; e2e/support/mailbox.ts reads them.
       EMAIL_OUTBOX_DIR: e2eOutboxDir,
       RESEND_API_KEY: "",
+      // Uploads are kept on disk, never in R2.
+      R2_BUCKET: "",
+      FILE_STORAGE_DIR: path.resolve(".e2e-files"),
       // Every test signs up and logs in from the same IP.
       AUTH_DISABLE_RATE_LIMIT: "true",
     },

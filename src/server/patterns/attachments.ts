@@ -1,0 +1,216 @@
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+
+import type { Executor } from "@/db/client";
+import { files, patternAttachments, patterns } from "@/db/schema";
+import { fileKindOf, fileKinds, type FileKind } from "@/lib/files";
+import {
+  deleteFiles,
+  prepareUpload,
+  recordUpload,
+  type PreparedUpload,
+  type StorageContext,
+  type UploadError,
+  type UploadRequest,
+} from "@/server/files/files";
+import type { WorkspaceContext } from "@/server/context";
+import { isId } from "@/server/inventory/values";
+import { err, ok, type Result } from "@/server/result";
+
+/** What a pattern can have attached. */
+export const attachmentKinds = [
+  "pdf",
+  "image",
+] as const satisfies readonly FileKind[];
+
+export type PatternAttachment = {
+  /** The stored file's id. */
+  id: string;
+  name: string;
+  kind: FileKind;
+  /** In bytes. */
+  size: number;
+  /** Whether it is the pattern's cover image. */
+  cover: boolean;
+};
+
+const imageTypes: string[] = [...fileKinds.image.types];
+
+async function patternExists(
+  ctx: WorkspaceContext,
+  db: Executor,
+  patternId: string,
+) {
+  if (!isId(patternId)) return false;
+  const [pattern] = await db
+    .select({ id: patterns.id })
+    .from(patterns)
+    .where(
+      and(
+        eq(patterns.id, patternId),
+        eq(patterns.workspaceId, ctx.workspaceId),
+      ),
+    );
+  return pattern !== undefined;
+}
+
+/** Where the browser uploads a file to attach to the pattern. */
+export async function prepareAttachmentUpload(
+  ctx: StorageContext,
+  patternId: string,
+  request: UploadRequest,
+): Promise<Result<PreparedUpload, UploadError | "not-found">> {
+  if (!(await patternExists(ctx, ctx.db, patternId))) return err("not-found");
+  return prepareUpload(ctx, request, attachmentKinds);
+}
+
+/**
+ * Attaches the file uploaded to `key` (from `prepareAttachmentUpload`) to
+ * the pattern. The first image becomes the cover.
+ */
+export async function attachUpload(
+  ctx: StorageContext,
+  patternId: string,
+  upload: { key: string; name: string },
+): Promise<Result<{ id: string }, UploadError | "not-found">> {
+  return ctx.db.transaction(async (tx) => {
+    if (!(await patternExists(ctx, tx, patternId))) {
+      return err("not-found");
+    }
+    const recorded = await recordUpload(ctx, tx, upload, attachmentKinds);
+    if (!recorded.ok) return recorded;
+    const fileId = recorded.value.id;
+    await tx.insert(patternAttachments).values({
+      fileId,
+      patternId,
+      cover:
+        recorded.value.kind === "image"
+          ? sql`not exists (select 1 from ${patternAttachments} where ${patternAttachments.patternId} = ${patternId} and ${patternAttachments.cover})`
+          : false,
+    });
+    return ok({ id: fileId });
+  });
+}
+
+/** The pattern's attachments, in the order they were attached. */
+export async function getAttachments(
+  ctx: WorkspaceContext,
+  patternId: string,
+): Promise<PatternAttachment[]> {
+  if (!isId(patternId)) return [];
+  const rows = await ctx.db
+    .select({
+      id: files.id,
+      name: files.name,
+      contentType: files.contentType,
+      size: files.size,
+      cover: patternAttachments.cover,
+    })
+    .from(patternAttachments)
+    .innerJoin(files, eq(files.id, patternAttachments.fileId))
+    .where(
+      and(
+        eq(patternAttachments.patternId, patternId),
+        eq(files.workspaceId, ctx.workspaceId),
+      ),
+    )
+    .orderBy(asc(files.createdAt), asc(files.id));
+  return rows.map(({ contentType, ...row }) => ({
+    ...row,
+    kind: fileKindOf(contentType) ?? "pdf",
+  }));
+}
+
+/** The attachment `fileId` of one of the workspace's patterns. */
+async function findAttachment(
+  ctx: WorkspaceContext,
+  db: Executor,
+  fileId: string,
+) {
+  if (!isId(fileId)) return undefined;
+  const [attachment] = await db
+    .select({
+      patternId: patternAttachments.patternId,
+      contentType: files.contentType,
+      cover: patternAttachments.cover,
+    })
+    .from(patternAttachments)
+    .innerJoin(files, eq(files.id, patternAttachments.fileId))
+    .where(and(eq(files.id, fileId), eq(files.workspaceId, ctx.workspaceId)));
+  return attachment;
+}
+
+/** Makes the image `fileId` its pattern's cover. */
+export async function setCover(
+  ctx: StorageContext,
+  fileId: string,
+): Promise<Result<undefined, "not-found" | "not-an-image">> {
+  return ctx.db.transaction(async (tx) => {
+    const attachment = await findAttachment(ctx, tx, fileId);
+    if (!attachment) return err("not-found");
+    if (!imageTypes.includes(attachment.contentType)) {
+      return err("not-an-image");
+    }
+    await tx
+      .update(patternAttachments)
+      .set({ cover: false })
+      .where(
+        and(
+          eq(patternAttachments.patternId, attachment.patternId),
+          eq(patternAttachments.cover, true),
+        ),
+      );
+    await tx
+      .update(patternAttachments)
+      .set({ cover: true })
+      .where(eq(patternAttachments.fileId, fileId));
+    return ok();
+  });
+}
+
+/**
+ * Removes the attachment `fileId` from its pattern and deletes the stored
+ * file. When it was the cover, the pattern's next image takes its place.
+ */
+export async function removeAttachment(
+  ctx: StorageContext,
+  fileId: string,
+): Promise<Result<undefined, "not-found">> {
+  return ctx.db.transaction(async (tx) => {
+    const attachment = await findAttachment(ctx, tx, fileId);
+    if (!attachment) return err("not-found");
+    await deleteFiles(ctx, tx, [fileId]);
+    if (attachment.cover) {
+      const [next] = await tx
+        .select({ fileId: patternAttachments.fileId })
+        .from(patternAttachments)
+        .innerJoin(files, eq(files.id, patternAttachments.fileId))
+        .where(
+          and(
+            eq(patternAttachments.patternId, attachment.patternId),
+            inArray(files.contentType, imageTypes),
+          ),
+        )
+        .orderBy(asc(files.createdAt), asc(files.id))
+        .limit(1);
+      if (next) {
+        await tx
+          .update(patternAttachments)
+          .set({ cover: true })
+          .where(eq(patternAttachments.fileId, next.fileId));
+      }
+    }
+    return ok();
+  });
+}
+
+/** The ids of the files attached to the pattern, to delete with it. */
+export async function attachedFileIds(
+  db: Executor,
+  patternId: string,
+): Promise<string[]> {
+  const attached = await db
+    .select({ fileId: patternAttachments.fileId })
+    .from(patternAttachments)
+    .where(eq(patternAttachments.patternId, patternId));
+  return attached.map(({ fileId }) => fileId);
+}

@@ -49,3 +49,7 @@ next-env.d.ts
 
 # e2e emails (see e2e/support/outbox-dir.ts)
 /.e2e-outbox/
+
+# uploaded files kept on disk without R2 (see src/server/files)
+/.local-files/
+/.e2e-files/
