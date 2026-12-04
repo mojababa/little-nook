@@ -244,6 +244,17 @@
         "title": "Jezik",
         "hint": "Čuva se na tvom nalogu, pa važi na svakom uređaju na kom se prijaviš."
       },
+      "stitches": {
+        "title": "Nazivi bodova",
+        "hint": "Nazivi bodova kojima pišeš i čitaš redove. Američki i britanski šabloni različito nazivaju bodove: američki single crochet (sc) je britanski double crochet (dc).",
+        "us": "Američki nazivi",
+        "usExample": "sc, hdc, dc, tr",
+        "uk": "Britanski nazivi",
+        "ukExample": "dc, htr, tr, dtr",
+        "save": "Sačuvaj nazive",
+        "saving": "Čuvamo…",
+        "saved": "Sačuvano."
+      },
       "profile": {
         "title": "Profil",
         "name": "Tvoje ime",
@@ -315,7 +326,8 @@
         "unsupported-file-type": "Izaberi sliku u formatu JPEG, PNG, WebP ili GIF.",
         "file-too-large": "Slika je prevelika: može imati do {imageMb} MB.",
         "upload-missing": "Otpremanje nije završeno. Pokušaj ponovo.",
-        "upload-failed": "Otpremanje nije uspelo. Proveri vezu i pokušaj ponovo."
+        "upload-failed": "Otpremanje nije uspelo. Proveri vezu i pokušaj ponovo.",
+        "unsupported-terminology": "Izaberi američke ili britanske nazive."
       }
     }
   },
@@ -618,7 +630,15 @@
       "delete": "Obriši",
       "partActions": "{name}: radnje",
       "rowActions": "Red {number}: radnje",
-      "confirmDeletePart": "Obrisati deo {name} sa njegovim redovima? Ovo se ne može poništiti."
+      "confirmDeletePart": "Obrisati deo {name} sa njegovim redovima? Ovo se ne može poništiti.",
+      "stitchBar": "Dugmad za bodove",
+      "insert": "Ubaci {text}",
+      "group": "Grupa",
+      "repeat": "Ponavljanje",
+      "preview": "Čita se kao",
+      "readsAs": "{count, plural, one {Čita se kao # bod:} few {Čita se kao # boda:} other {Čita se kao # bodova:}}",
+      "notRead": "Ne čita se kao bodovi: čuva se kako je napisano.",
+      "mismatch": "Zbir bodova je {parsed}, a ne {expected}."
     },
     "lifecycle": {
       "archive": "Arhiviraj",

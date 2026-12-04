@@ -11,11 +11,14 @@ import { EmailSection } from "@/components/settings/email-section";
 import { ProfileSection } from "@/components/settings/profile-section";
 import { SecuritySection } from "@/components/settings/security-section";
 import { SettingsNotice } from "@/components/settings/settings-notice";
+import { StitchTerminologySection } from "@/components/settings/stitch-terminology-section";
 import { WorkspaceSection } from "@/components/settings/workspace-section";
+import { getStitchTerminology } from "@/server/accounts/preferences";
 import { getProfile } from "@/server/accounts/profile";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { isGoogleSignInEnabled } from "@/server/auth";
 import {
+  requireProfileContext,
   requireSignInMethods,
   requireWorkspaceContext,
 } from "@/server/session";
@@ -59,6 +62,11 @@ export default function SettingsPage() {
       </section>
       <Suspense>
         <SessionGate>
+          <StitchTerminology />
+        </SessionGate>
+      </Suspense>
+      <Suspense>
+        <SessionGate>
           <SecuritySections />
         </SessionGate>
       </Suspense>
@@ -84,6 +92,12 @@ async function AccountSections() {
       />
     </>
   );
+}
+
+/** The stitch names the user writes and reads rows in. */
+async function StitchTerminology() {
+  const terminology = await getStitchTerminology(await requireProfileContext());
+  return <StitchTerminologySection terminology={terminology} />;
 }
 
 /** How the user logs in, their password and sessions, and deleting it all. */

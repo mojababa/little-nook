@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { InstructionsEditor } from "@/components/patterns/instructions-editor";
+import { getStitchTerminology } from "@/server/accounts/preferences";
 import { getInstructions } from "@/server/patterns/instructions";
 import { getPattern } from "@/server/patterns/patterns";
 import { requireWorkspaceContext } from "@/server/session";
@@ -36,9 +37,10 @@ async function EditInstructions({
     requireWorkspaceContext(),
     params,
   ]);
-  const [pattern, parts] = await Promise.all([
+  const [pattern, parts, terminology] = await Promise.all([
     getPattern(ctx, id),
     getInstructions(ctx, id),
+    getStitchTerminology(ctx),
   ]);
   if (!pattern) notFound();
 
@@ -57,7 +59,11 @@ async function EditInstructions({
         <p className="text-muted-foreground">{pattern.name}</p>
       </div>
       <p className="text-sm text-muted-foreground">{t("instructions.intro")}</p>
-      <InstructionsEditor patternId={pattern.id} parts={parts} />
+      <InstructionsEditor
+        patternId={pattern.id}
+        parts={parts}
+        terminology={terminology}
+      />
     </>
   );
 }

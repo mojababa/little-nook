@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 
+import { setStitchTerminology } from "@/server/accounts/preferences";
 import {
   prepareAvatarUpload,
   removeAvatar,
@@ -95,5 +96,15 @@ export async function changeCurrencyAction(
   const ctx = await requireWorkspaceContext();
   return settled(
     await changeWorkspaceCurrency(ctx, { currency: text(form, "currency") }),
+  );
+}
+
+export async function setStitchTerminologyAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireProfileContext();
+  return settled(
+    await setStitchTerminology(ctx, { terminology: text(form, "terminology") }),
   );
 }

@@ -19,6 +19,7 @@ import {
 
 import type { Locale } from "@/i18n/config";
 import type { Currency } from "@/lib/currencies";
+import type { Terminology } from "@/lib/notation/terminology";
 import { patternDifficulties } from "@/lib/patterns";
 import { transactionTypes } from "@/lib/transaction-types";
 import { itemUnits } from "@/lib/units";
@@ -41,6 +42,8 @@ export const users = pgTable("users", {
   image: text(),
   /** The interface language, applied on every device the user logs in on. */
   locale: text().$type<Locale>().notNull().default("en"),
+  /** The stitch names their patterns' rows are read and written in. */
+  stitchTerminology: text().$type<Terminology>().notNull().default("us"),
   ...timestamps,
 });
 
