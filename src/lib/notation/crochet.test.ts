@@ -1,11 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import {
-  parseCrochetRow,
-  stitchLabel,
-  type StitchToken,
-  type Terminology,
-} from "./crochet";
+import { parseCrochetRow, stitchLabel, type StitchToken } from "./crochet";
+import type { Terminology } from "./terminology";
 
 /** A token as `stitch`, `stitch:base` or `stitch/loop`, for compact tables. */
 function show(token: StitchToken): string {
@@ -109,6 +105,19 @@ describe("a row in US terms", () => {
     ["Rnd 3: (sc, inc) x6 (18)", times(6, "single", "increase"), 18],
     ["Row 12: sc 4, turn [4 sts]", times(4, "single"), 4],
     ["R2: inc x6. (12 st)", times(6, "increase"), 12],
+    ["(sc, inc) x6 (18 sc)", times(6, "single", "increase"), 18],
+    [
+      "sc 6, sl st to first sc to join",
+      [...times(6, "single"), "slip-stitch"],
+      6,
+    ],
+    // Repeats between stars
+    ["*sc, inc* x6", times(6, "single", "increase"), 18],
+    [
+      "*2 sc, inc* 3 times, sc 2",
+      [...times(3, "single", "single", "increase"), "single", "single"],
+      14,
+    ],
   ])("%s", (text, tokens, stitchCount) => {
     const row = parseCrochetRow(text, "us");
     expect(row.status).toBe("parsed");

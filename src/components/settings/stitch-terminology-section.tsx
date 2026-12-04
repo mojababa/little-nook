@@ -8,7 +8,7 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/settings/actions";
 import { Button } from "@/components/ui/button";
-import { terminologies, type Terminology } from "@/lib/notation/crochet";
+import { terminologies, type Terminology } from "@/lib/notation/terminology";
 
 import {
   SettingsFormError,

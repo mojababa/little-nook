@@ -1,14 +1,8 @@
 // The notation parser for crochet: a row's text, as written in a pattern,
-// into the stitches it makes, in order.
+// into the stitches it makes, in order. What it knows of crochet is the
+// vocabulary below; the reading itself is the grammar after it.
 
-/** The stitch names of US patterns, or of UK ones. */
-export const terminologies = ["us", "uk"] as const;
-
-export type Terminology = (typeof terminologies)[number];
-
-export function isTerminology(value: unknown): value is Terminology {
-  return terminologies.includes(value as Terminology);
-}
+import type { Terminology } from "./terminology";
 
 export type CrochetStitch =
   | "magic-ring"
@@ -44,6 +38,8 @@ export type ParsedRow =
   | { status: "parsed"; tokens: StitchToken[]; stitchCount: number }
   | { status: "unparseable"; tokens: WordToken[]; stitchCount: null };
 
+// The vocabulary
+
 /** How many stitches each stitch leaves in the row. */
 const counts: Record<CrochetStitch, number> = {
   // Rings, chains and slip stitches start, turn or join rows: no stitch of
@@ -67,68 +63,74 @@ const foundation: CrochetStitch = "chain";
 /** Stitches not worked into a loop of another. */
 const loopless = new Set<CrochetStitch>(["magic-ring", "chain"]);
 
-/** A stitch as named: `sc2tog` is a decrease made of single crochets. */
-type Named = { stitch: CrochetStitch; base?: CrochetStitch };
-
-/** The stitches named alike in both terminologies. */
-const shared: Record<string, CrochetStitch> = {
-  mr: "magic-ring",
-  "magic ring": "magic-ring",
-  "magic circle": "magic-ring",
-  ch: "chain",
-  chain: "chain",
-  "sl st": "slip-stitch",
-  slst: "slip-stitch",
-  ss: "slip-stitch",
-  inc: "increase",
-  dec: "decrease",
-  invdec: "invisible-decrease",
-  "inv dec": "invisible-decrease",
-};
-
-/** The basic stitches each terminology names its own way. */
-const basics: Record<Terminology, Record<string, CrochetStitch>> = {
+/** What each terminology writes for a stitch. */
+const labels: Record<Terminology, Record<CrochetStitch, string>> = {
   us: {
-    sc: "single",
-    hdc: "half-double",
-    dc: "double",
-    tr: "treble",
-    dtr: "double-treble",
+    "magic-ring": "MR",
+    chain: "ch",
+    "slip-stitch": "sl st",
+    single: "sc",
+    "half-double": "hdc",
+    double: "dc",
+    treble: "tr",
+    "double-treble": "dtr",
+    increase: "inc",
+    decrease: "dec",
+    "invisible-decrease": "invdec",
   },
   // UK names each basic stitch one up from US: a US sc is a UK dc.
   uk: {
-    dc: "single",
-    htr: "half-double",
-    tr: "double",
-    dtr: "treble",
-    trtr: "double-treble",
-    ttr: "double-treble",
+    "magic-ring": "MR",
+    chain: "ch",
+    "slip-stitch": "ss",
+    single: "dc",
+    "half-double": "htr",
+    double: "tr",
+    treble: "dtr",
+    "double-treble": "trtr",
+    increase: "inc",
+    decrease: "dec",
+    "invisible-decrease": "invdec",
   },
 };
 
+/** Other names a stitch goes by, in either terminology… */
+const sharedAliases: Record<string, CrochetStitch> = {
+  "magic ring": "magic-ring",
+  "magic circle": "magic-ring",
+  chain: "chain",
+  slst: "slip-stitch",
+  "inv dec": "invisible-decrease",
+};
+
+/** …and in one of them only. */
+const aliases: Record<Terminology, Record<string, CrochetStitch>> = {
+  us: { ...sharedAliases, ss: "slip-stitch" },
+  uk: { ...sharedAliases, "sl st": "slip-stitch", ttr: "double-treble" },
+};
+
 /** Basic stitches an increase or decrease is named after, e.g. `hdc inc`. */
-const bases = new Set<CrochetStitch>([
-  "single",
-  "half-double",
-  "double",
-  "treble",
-]);
+const bases: CrochetStitch[] = ["single", "half-double", "double", "treble"];
+
+/** A stitch as named: `sc2tog` is a decrease made of single crochets. */
+type Named = { stitch: CrochetStitch; base?: CrochetStitch };
 
 /**
- * Every name of a stitch in `terminology`, as its words (see `lex`): the
- * basic stitches, the shared ones, and increases and decreases of a basic
- * stitch (`sc inc`, `sc dec`, `sc2tog`).
+ * Every name of a stitch in `terminology`, as its words (see `lex`): its
+ * label, its aliases, and increases and decreases of a basic stitch
+ * (`sc inc`, `sc dec`, `sc2tog`).
  */
 function vocabulary(terminology: Terminology): Map<string, Named> {
   const names = new Map<string, Named>();
-  for (const [name, stitch] of Object.entries({
-    ...shared,
-    ...basics[terminology],
-  })) {
+  const label = labels[terminology];
+  for (const [stitch, name] of Object.entries(label)) {
+    names.set(lex(name).join(" "), { stitch: stitch as CrochetStitch });
+  }
+  for (const [name, stitch] of Object.entries(aliases[terminology])) {
     names.set(lex(name).join(" "), { stitch });
   }
-  for (const [name, base] of Object.entries(basics[terminology])) {
-    if (!bases.has(base)) continue;
+  for (const base of bases) {
+    const name = lex(label[base]).join(" ");
     names.set(`${name} inc`, { stitch: "increase", base });
     names.set(`${name} dec`, { stitch: "decrease", base });
     names.set(`${name} 2 tog`, { stitch: "decrease", base });
@@ -155,8 +157,65 @@ const loops = new Map<string, Loop>([
   ["front loops only", "front"],
 ]);
 
+/** What patterns write for a loop, in either terminology. */
+export const loopLabels: Record<Loop, string> = { back: "BLO", front: "FLO" };
+
+/**
+ * The stitch's abbreviation in `terminology`, e.g. `sc`, or `hdc inc` for
+ * an increase of a named stitch.
+ */
+export function stitchLabel(
+  token: Pick<StitchToken, "stitch" | "base">,
+  terminology: Terminology,
+): string {
+  const label = labels[terminology];
+  return token.base
+    ? `${label[token.base]} ${label[token.stitch]}`
+    : label[token.stitch];
+}
+
+// The grammar
+
 /** The most words a name of a stitch or loop has. */
 const longestName = 3;
+
+/** The most stitches a row may make: more is surely a typo. */
+const maxTokens = 1000;
+
+const separators = new Set([",", ";", "."]);
+
+/** Group brackets, by their closer: stars too, as in `*sc, inc* x6`. */
+const brackets: Record<string, string> = {
+  "(": ")",
+  "[": "]",
+  "{": "}",
+  "*": "*",
+};
+
+/** What a row's label starts with, as in `Rnd 3:` or `R3:`. */
+const rowLabels = new Set(["row", "rnd", "round", "rd", "r"]);
+
+/** Words a stated count may end with, as in `(18 sts)`. */
+const stitchWords = new Set(["st", "sts", "stitch", "stitches"]);
+
+/** Items that make no stitches. */
+const ignoredItems = new Set(["turn", "join"]);
+
+/** What starts where stitches go: `in next st`, `to first sc`. */
+const prepositions = new Set(["in", "into", "to"]);
+
+/** Words saying where stitches go, after a preposition. */
+const locationWords = new Set([
+  ...prepositions,
+  "next",
+  "same",
+  "first",
+  "st",
+  "sts",
+  "stitch",
+  "stitches",
+  "join",
+]);
 
 /**
  * The text's words, numbers and marks, lower-cased: "2sc, inv dec" is
@@ -181,8 +240,8 @@ class Reader {
     return this.at >= this.lexemes.length;
   }
 
-  peek(): string | undefined {
-    return this.lexemes[this.at];
+  peek(ahead = 0): string | undefined {
+    return this.lexemes[this.at + ahead];
   }
 
   next(): string | undefined {
@@ -231,34 +290,6 @@ class Reader {
   }
 }
 
-const separators = new Set([",", ";", "."]);
-const brackets: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
-const repeatMarks = new Set(["x", "×", "*"]);
-
-/** What a row's label starts with, as in `Rnd 3:` or `R3:`. */
-const rowLabels = new Set(["row", "rnd", "round", "rd", "r"]);
-
-/** Words a stated count may end with, as in `(18 sts)`. */
-const stitchWords = new Set(["st", "sts", "stitch", "stitches"]);
-
-/** Items that make no stitches. */
-const ignoredItems = new Set(["turn", "join"]);
-
-/** Words saying where stitches go, after `in`, `into` or `to`. */
-const locationWords = new Set([
-  "next",
-  "same",
-  "first",
-  "st",
-  "sts",
-  "stitch",
-  "stitches",
-  "join",
-]);
-
-/** The most stitches a row may make: more is surely a typo. */
-const maxTokens = 1000;
-
 /** `tokens` made `times` times over, at least once. */
 function repeat<T>(tokens: T[], times: number): T[] {
   if (times < 1 || tokens.length * times > maxTokens) throw new Unparseable();
@@ -267,15 +298,21 @@ function repeat<T>(tokens: T[], times: number): T[] {
 
 /**
  * How many times what was just read is made, if the reader is at a
- * repeat: `x6`, `× 6`, `*6` or `6 times`.
+ * repeat: `x6`, `× 6`, `*6` or `6 times`. Within a list that ends at
+ * `closer`, which may be a star.
  */
-function repeatCount(reader: Reader): number | undefined {
+function repeatCount(reader: Reader, closer?: string): number | undefined {
   const next = reader.peek();
-  if (next !== undefined && repeatMarks.has(next)) {
+  if (next === "x" || next === "×") {
     reader.next();
     const times = reader.number();
     if (times === undefined) throw new Unparseable();
     return times;
+  }
+  // A star closes a group of stars instead, or one without a number.
+  if (next === "*" && closer !== "*" && /^\d+$/.test(reader.peek(1) ?? "")) {
+    reader.next();
+    return reader.number();
   }
   const save = reader.mark();
   const times = reader.number();
@@ -303,12 +340,11 @@ type Location = {
 };
 
 /**
- * Where the stitches go, if the reader is at `in`, `into` or `to` and the
- * words after it. Stitches named there are only where, as in `to first sc`.
+ * Where the stitches go, if the reader is at a preposition and the words
+ * after it. Stitches named there are only where, as in `to first sc`.
  */
 function location(reader: Reader): Location | undefined {
-  const next = reader.peek();
-  if (next !== "in" && next !== "into" && next !== "to") return undefined;
+  if (!prepositions.has(reader.peek()!)) return undefined;
   reader.next();
   const where: Location = { ring: false };
   let read = 0;
@@ -339,9 +375,13 @@ function location(reader: Reader): Location | undefined {
 /**
  * One item of a list: a stitch with how many to make and where, e.g.
  * `6 sc in MR`, `sc 3`, `blo sc` or `inc x6`; worked into `inherited`
- * when it names no loop.
+ * when it names no loop. Within a list that ends at `closer`.
  */
-function item(reader: Reader, inherited?: Loop): StitchToken[] {
+function item(
+  reader: Reader,
+  inherited?: Loop,
+  closer?: string,
+): StitchToken[] {
   const first = reader.loop();
   const before = reader.number();
   const named = reader.stitch();
@@ -352,7 +392,7 @@ function item(reader: Reader, inherited?: Loop): StitchToken[] {
     }
     throw new Unparseable();
   }
-  const times = repeatCount(reader);
+  const times = repeatCount(reader, closer);
   const after = times === undefined ? reader.number() : undefined;
   const then = reader.loop();
   const where = location(reader);
@@ -374,15 +414,23 @@ function item(reader: Reader, inherited?: Loop): StitchToken[] {
     : [];
   return repeat(
     [...ring, ...repeat([token], made[0] ?? 1)],
-    times ?? repeatCount(reader) ?? 1,
+    times ?? repeatCount(reader, closer) ?? 1,
   );
 }
 
-/** A bracketed list, made once or as many times as its repeat says. */
-function group(reader: Reader, closer: string, loop?: Loop): StitchToken[] {
+/**
+ * A bracketed list, up to `closer`, made once or as many times as its
+ * repeat says. Within a list that ends at `outer`.
+ */
+function group(
+  reader: Reader,
+  closer: string,
+  loop?: Loop,
+  outer?: string,
+): StitchToken[] {
   const tokens = list(reader, closer, loop);
   if (reader.next() !== closer) throw new Unparseable();
-  return repeat(tokens, repeatCount(reader) ?? 1);
+  return repeat(tokens, repeatCount(reader, outer) ?? 1);
 }
 
 /**
@@ -400,51 +448,27 @@ function loopForTheRest(reader: Reader): Loop | undefined {
 }
 
 /**
- * Whether the reader is at the stitch count a row states at its end, as in
- * `(18)` or `[18 sts]`; if so, reads it.
- */
-function statedCount(reader: Reader): boolean {
-  const save = reader.mark();
-  const opener = reader.next();
-  if (
-    opener !== undefined &&
-    opener in brackets &&
-    reader.number() !== undefined
-  ) {
-    if (stitchWords.has(reader.peek()!)) reader.next();
-    if (reader.next() === brackets[opener]) {
-      if (reader.peek() === ".") reader.next();
-      if (reader.done()) return true;
-    }
-  }
-  reader.reset(save);
-  return false;
-}
-
-/**
  * Items and groups separated by commas or semicolons, up to `closer` or the
  * end of the row, worked into `loop` when they name none. After a group,
  * the next may follow without a separator.
  */
 function list(reader: Reader, closer?: string, loop?: Loop): StitchToken[] {
   const tokens: StitchToken[] = [];
-  const atEnd = () =>
-    reader.done() ||
-    reader.peek() === closer ||
-    (closer === undefined && statedCount(reader));
+  const atEnd = () => reader.done() || reader.peek() === closer;
   for (;;) {
     loop = loopForTheRest(reader) ?? loop;
     const opener = reader.peek();
     const isGroup = opener !== undefined && opener in brackets;
-    if (isGroup && !atEnd()) {
+    if (isGroup) {
       reader.next();
-      tokens.push(...group(reader, brackets[opener], loop));
+      tokens.push(...group(reader, brackets[opener], loop, closer));
     } else {
-      tokens.push(...item(reader, loop));
+      tokens.push(...item(reader, loop, closer));
     }
     if (atEnd()) return tokens;
     if (separators.has(reader.peek()!)) {
       reader.next();
+      // A row may end with one, as in `inc x6.`
       if (atEnd()) return tokens;
     } else if (!isGroup) {
       throw new Unparseable();
@@ -452,17 +476,32 @@ function list(reader: Reader, closer?: string, loop?: Loop): StitchToken[] {
   }
 }
 
-/** Reads past the row's label, as in `Rnd 3:`, if it has one. */
-function label(reader: Reader) {
-  const save = reader.mark();
-  if (
-    rowLabels.has(reader.next()!) &&
-    reader.number() !== undefined &&
-    reader.next() === ":"
-  ) {
-    return;
-  }
-  reader.reset(save);
+/** The row's lexemes without its label, as in `Rnd 3:`, if it has one. */
+function withoutLabel(lexemes: string[]): string[] {
+  const [first, number, colon] = lexemes;
+  return rowLabels.has(first) && /^\d+$/.test(number) && colon === ":"
+    ? lexemes.slice(3)
+    : lexemes;
+}
+
+/**
+ * The row's lexemes without the stitch count it states at its end, as in
+ * `(18)`, `[18 sts]` or `(18 sc)`, if it states one.
+ */
+function withoutStatedCount(
+  lexemes: string[],
+  terminology: Terminology,
+): string[] {
+  const end = lexemes.at(-1) === "." ? lexemes.length - 1 : lexemes.length;
+  const start = lexemes.findLastIndex((lexeme) => lexeme in brackets);
+  if (start < 0) return lexemes;
+  const reader = new Reader(lexemes.slice(start, end), terminology);
+  const opener = reader.next()!;
+  if (reader.number() === undefined) return lexemes;
+  if (stitchWords.has(reader.peek()!)) reader.next();
+  else reader.stitch();
+  if (reader.next() !== brackets[opener] || !reader.done()) return lexemes;
+  return lexemes.slice(0, start);
 }
 
 /** The row's words, as they were written. */
@@ -483,9 +522,10 @@ export function parseCrochetRow(
   terminology: Terminology,
 ): ParsedRow {
   try {
-    const reader = new Reader(lex(text), terminology);
-    label(reader);
-    const tokens = list(reader).map((token) => ({ ...token }));
+    const lexemes = withoutStatedCount(withoutLabel(lex(text)), terminology);
+    const tokens = list(new Reader(lexemes, terminology)).map((token) => ({
+      ...token,
+    }));
     if (tokens.length === 0 || tokens.length > maxTokens) {
       throw new Unparseable();
     }
@@ -498,51 +538,4 @@ export function parseCrochetRow(
     if (!(error instanceof Unparseable)) throw error;
     return { status: "unparseable", tokens: words(text), stitchCount: null };
   }
-}
-
-/** What each terminology writes for a stitch. */
-const labels: Record<Terminology, Record<CrochetStitch, string>> = {
-  us: {
-    "magic-ring": "MR",
-    chain: "ch",
-    "slip-stitch": "sl st",
-    single: "sc",
-    "half-double": "hdc",
-    double: "dc",
-    treble: "tr",
-    "double-treble": "dtr",
-    increase: "inc",
-    decrease: "dec",
-    "invisible-decrease": "invdec",
-  },
-  uk: {
-    "magic-ring": "MR",
-    chain: "ch",
-    "slip-stitch": "ss",
-    single: "dc",
-    "half-double": "htr",
-    double: "tr",
-    treble: "dtr",
-    "double-treble": "trtr",
-    increase: "inc",
-    decrease: "dec",
-    "invisible-decrease": "invdec",
-  },
-};
-
-/** What `terminology` writes for a loop. */
-export const loopLabels: Record<Loop, string> = { back: "BLO", front: "FLO" };
-
-/**
- * The stitch's abbreviation in `terminology`, e.g. `sc`, or `hdc inc` for
- * an increase of a named stitch.
- */
-export function stitchLabel(
-  token: Pick<StitchToken, "stitch" | "base">,
-  terminology: Terminology,
-): string {
-  const names = labels[terminology];
-  return token.base
-    ? `${names[token.base]} ${names[token.stitch]}`
-    : names[token.stitch];
 }

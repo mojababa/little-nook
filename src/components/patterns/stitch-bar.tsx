@@ -8,9 +8,9 @@ import {
   stitchLabel,
   type CrochetStitch,
   type Loop,
-  type Terminology,
 } from "@/lib/notation/crochet";
 import type { Insertion } from "@/lib/notation/insert";
+import type { Terminology } from "@/lib/notation/terminology";
 
 /** The stitches on the bar, most used first. */
 const stitches: CrochetStitch[] = [

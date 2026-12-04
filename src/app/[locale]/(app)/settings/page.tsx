@@ -96,8 +96,7 @@ async function AccountSections() {
 
 /** The stitch names the user writes and reads rows in. */
 async function StitchTerminology() {
-  const { db, userId } = await requireProfileContext();
-  const terminology = await getStitchTerminology(db, userId);
+  const terminology = await getStitchTerminology(await requireProfileContext());
   return <StitchTerminologySection terminology={terminology} />;
 }
 

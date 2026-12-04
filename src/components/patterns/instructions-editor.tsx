@@ -26,13 +26,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { parseCrochetRow, type Terminology } from "@/lib/notation/crochet";
+import { parseCrochetRow } from "@/lib/notation/crochet";
 import { insertNotation, type Insertion } from "@/lib/notation/insert";
+import type { Terminology } from "@/lib/notation/terminology";
 import type { PatternPart, PatternRow } from "@/server/patterns/instructions";
 
 import { PartHeading, RowText } from "./instructions-view";
 import { PatternFormError } from "./pattern-form-error";
-import { CountMismatch, countMismatch, RowPreview } from "./row-preview";
+import { countMismatch, CountMismatchWarning, RowPreview } from "./row-preview";
 import { StitchBar } from "./stitch-bar";
 
 const initialState: FormState = { error: null };
@@ -284,7 +285,9 @@ function RowItem({
       >
         <RowText row={row} />
       </button>
-      {mismatch && <CountMismatch mismatch={mismatch} className="pb-2 pl-9" />}
+      {mismatch && (
+        <CountMismatchWarning mismatch={mismatch} className="pb-2 pl-9" />
+      )}
       {selected && (
         <div
           id={actionsId}
@@ -645,7 +648,7 @@ function RowForm({
           {t("stitchCountHint")}
         </p>
         {mismatch && (
-          <CountMismatch
+          <CountMismatchWarning
             id={mismatchId}
             mismatch={mismatch}
             className="col-span-2"

@@ -3,7 +3,8 @@ import { eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { users } from "@/db/schema";
 import { isLocale, type Locale } from "@/i18n/config";
-import { isTerminology, type Terminology } from "@/lib/notation/crochet";
+import { isTerminology, type Terminology } from "@/lib/notation/terminology";
+import type { UserContext } from "@/server/accounts/profile";
 import { err, ok, type Result } from "@/server/result";
 
 /** The interface language saved on the user's account. */
@@ -31,26 +32,25 @@ export async function setUserLocale(
 
 /** The stitch names the user reads and writes their patterns' rows in. */
 export async function getStitchTerminology(
-  db: Db,
-  userId: string,
+  ctx: UserContext,
 ): Promise<Terminology> {
-  const [user] = await db
+  const [user] = await ctx.db
     .select({ terminology: users.stitchTerminology })
     .from(users)
-    .where(eq(users.id, userId));
+    .where(eq(users.id, ctx.userId));
   return user.terminology;
 }
 
 /** Saves the stitch names the user reads and writes rows in: US or UK. */
 export async function setStitchTerminology(
-  db: Db,
-  input: { userId: string; terminology: string },
+  ctx: UserContext,
+  input: { terminology: string },
 ): Promise<Result<undefined, "unsupported-terminology">> {
-  const { userId, terminology } = input;
+  const { terminology } = input;
   if (!isTerminology(terminology)) return err("unsupported-terminology");
-  await db
+  await ctx.db
     .update(users)
     .set({ stitchTerminology: terminology, updatedAt: new Date() })
-    .where(eq(users.id, userId));
+    .where(eq(users.id, ctx.userId));
   return ok();
 }

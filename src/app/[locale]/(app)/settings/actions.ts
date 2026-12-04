@@ -103,11 +103,8 @@ export async function setStitchTerminologyAction(
   _previous: FormState,
   form: FormData,
 ): Promise<FormState> {
-  const { db, userId } = await requireProfileContext();
+  const ctx = await requireProfileContext();
   return settled(
-    await setStitchTerminology(db, {
-      userId,
-      terminology: text(form, "terminology"),
-    }),
+    await setStitchTerminology(ctx, { terminology: text(form, "terminology") }),
   );
 }

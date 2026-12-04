@@ -18,8 +18,8 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { Locale } from "@/i18n/config";
-import type { Terminology } from "@/lib/notation/crochet";
 import type { Currency } from "@/lib/currencies";
+import type { Terminology } from "@/lib/notation/terminology";
 import { patternDifficulties } from "@/lib/patterns";
 import { transactionTypes } from "@/lib/transaction-types";
 import { itemUnits } from "@/lib/units";

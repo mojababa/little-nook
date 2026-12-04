@@ -40,7 +40,7 @@ async function EditInstructions({
   const [pattern, parts, terminology] = await Promise.all([
     getPattern(ctx, id),
     getInstructions(ctx, id),
-    getStitchTerminology(ctx.db, ctx.userId),
+    getStitchTerminology(ctx),
   ]);
   if (!pattern) notFound();
 
