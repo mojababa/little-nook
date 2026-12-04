@@ -15,8 +15,10 @@ import {
 import { messages } from "@/i18n/messages";
 import { resolveLocale } from "@/i18n/resolve-locale";
 import { isCurrency } from "@/lib/currencies";
+import { deleteUserData } from "@/server/accounts/deletion";
 import { createPersonalWorkspace } from "@/server/accounts/workspace-context";
 import type { Mailer } from "@/server/email/mailer";
+import type { FileStore } from "@/server/files/store";
 
 export type AuthDeps = {
   db: Db;
@@ -31,6 +33,11 @@ export type AuthDeps = {
   disableRateLimit?: boolean;
   /** Google OAuth client; without it, "Continue with Google" is off. */
   google?: { clientId: string; clientSecret: string };
+  /**
+   * The app's object storage, to delete an account's stored files with it.
+   * Only asked for then.
+   */
+  files: () => FileStore;
 };
 
 const emailSignUpPath = "/sign-up/email";
@@ -58,6 +65,10 @@ function translator<N extends "Emails" | "Workspace">(
  * their browser's), and emails speak the user's language. Logging in sets the
  * device's locale cookie to the language saved on the account.
  *
+ * From settings, users change their email (once they open the link sent to
+ * the new address), change their password, log out everywhere and delete
+ * their account, which deletes their workspace and stored files with it.
+ *
  * The app's instance comes from `getAuth()` (`@/server/auth`); tests build one
  * on the test database.
  */
@@ -68,6 +79,7 @@ export function createAuth({
   secret,
   disableRateLimit,
   google,
+  files,
 }: AuthDeps) {
   return betterAuth({
     appName: "Little Nook",
@@ -85,6 +97,15 @@ export function createAuth({
           required: false,
           defaultValue: defaultLocale,
           input: false,
+        },
+      },
+      // Verified by a link to the new address (see sendVerificationEmail).
+      changeEmail: { enabled: true },
+      // Confirmed with the password, or a session under a day old.
+      deleteUser: {
+        enabled: true,
+        async beforeDelete(user) {
+          await deleteUserData({ db, files: files() }, user.id);
         },
       },
     },
@@ -108,10 +129,20 @@ export function createAuth({
       autoSignInAfterVerification: true,
       async sendVerificationEmail({ user, url }) {
         const t = translator(accountLocale(user), "Emails");
+        // Changing the email address sends the link to the new one, which
+        // isn't the account's until it is opened.
+        const [account] = await db
+          .select({ email: schema.users.email })
+          .from(schema.users)
+          .where(eq(schema.users.id, user.id));
+        const message =
+          account && account.email !== user.email
+            ? "changeEmail"
+            : "verifyEmail";
         await mailer.send({
           to: user.email,
-          subject: t("verifyEmail.subject"),
-          text: t("verifyEmail.body", { name: user.name, url }),
+          subject: t(`${message}.subject`),
+          text: t(`${message}.body`, { name: user.name, url }),
         });
       },
     },

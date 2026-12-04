@@ -22,6 +22,8 @@ const errorCodes = [
   "TOO_MANY_REQUESTS",
   "FAILED_TO_UNLINK_LAST_ACCOUNT",
   "SESSION_NOT_FRESH",
+  "INVALID_PASSWORD",
+  "SESSION_EXPIRED",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number] | "UNKNOWN";
@@ -37,9 +39,10 @@ function toErrorCode(error: AuthClientError): ErrorCode {
 /**
  * Submit state for an auth form. `submit` runs an auth client call: on failure
  * it shows the error, on success it runs `onSuccess` and stays pending, so the
- * form can't be sent twice while the page moves on.
+ * form can't be sent twice while the page moves on. Forms that stay on the
+ * page (settings) pass `staysPending: false` to be sent again.
  */
-export function useAuthSubmit() {
+export function useAuthSubmit({ staysPending = true } = {}) {
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -56,6 +59,7 @@ export function useAuthSubmit() {
       return;
     }
     onSuccess();
+    if (!staysPending) setPending(false);
   }
 
   return { error, pending, submit };

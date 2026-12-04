@@ -6,6 +6,7 @@ import { cache } from "react";
 
 import { getDb } from "@/db";
 import { toLocale } from "@/i18n/config";
+import type { ProfileContext } from "@/server/accounts/profile";
 import {
   workspaceContextForUser,
   type MemberContext,
@@ -68,6 +69,15 @@ export async function requireStorageContext(): Promise<
   MemberContext & StorageContext
 > {
   return { ...(await requireWorkspaceContext()), files: getFileStore() };
+}
+
+/**
+ * The logged-in user's context for editing their profile, with the app's
+ * object storage. Redirects to /login when no one is logged in.
+ */
+export async function requireProfileContext(): Promise<ProfileContext> {
+  const { id } = await requireUser();
+  return { db: getDb(), userId: id, files: getFileStore() };
 }
 
 /**

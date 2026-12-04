@@ -78,6 +78,13 @@
       "when": 1796218571273,
       "tag": "0010_pattern_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796416873025,
+      "tag": "0011_user_files_and_avatars",
+      "breakpoints": true
     }
   ]
 }

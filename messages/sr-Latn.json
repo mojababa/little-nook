@@ -135,6 +135,8 @@
       "TOO_MANY_REQUESTS": "Previše pokušaja. Sačekaj malo pa pokušaj ponovo.",
       "FAILED_TO_UNLINK_LAST_ACCOUNT": "To je jedini način da se prijaviš, pa ne može da se ukloni.",
       "SESSION_NOT_FRESH": "Radi tvoje bezbednosti, odjavi se i ponovo prijavi, pa pokušaj ponovo.",
+      "INVALID_PASSWORD": "Lozinka nije tačna.",
+      "SESSION_EXPIRED": "Radi tvoje bezbednosti, odjavi se i ponovo prijavi, pa pokušaj ponovo.",
       "UNKNOWN": "Nešto nije u redu. Pokušaj ponovo."
     },
     "continueWithGoogle": "Nastavi sa Google-om",
@@ -241,6 +243,80 @@
       "language": {
         "title": "Jezik",
         "hint": "Čuva se na tvom nalogu, pa važi na svakom uređaju na kom se prijaviš."
+      },
+      "profile": {
+        "title": "Profil",
+        "name": "Tvoje ime",
+        "save": "Sačuvaj ime",
+        "saving": "Čuvamo…",
+        "saved": "Sačuvano.",
+        "picture": "Profilna slika",
+        "noPicture": "Još nema slike",
+        "choosePicture": "Izaberi sliku",
+        "changePicture": "Promeni sliku",
+        "uploading": "Otpremamo…",
+        "pictureLimits": "JPEG, PNG, WebP ili GIF, do {imageMb} MB.",
+        "removePicture": "Ukloni sliku",
+        "confirmRemovePicture": "Ukloniti profilnu sliku?"
+      },
+      "email": {
+        "title": "Imejl",
+        "current": "Prijavljuješ se sa {email}.",
+        "newEmail": "Nova imejl adresa",
+        "submit": "Promeni imejl",
+        "submitting": "Šaljemo link…",
+        "sent": "Poslali smo link na {email}. Imejl se menja kada ga otvoriš. Ako ne stigne, proveri spam: moguće je i da ta adresa već ima nalog.",
+        "same": "To je već tvoja imejl adresa.",
+        "changed": "Nova imejl adresa je potvrđena. Od sada se prijavljuješ njome.",
+        "linkFailed": "Taj link iz imejla nije ispravan ili je istekao. Zatraži novi ispod."
+      },
+      "workspace": {
+        "title": "Radni prostor",
+        "name": "Naziv radnog prostora",
+        "save": "Sačuvaj naziv",
+        "saving": "Čuvamo…",
+        "saved": "Sačuvano.",
+        "currency": "Valuta",
+        "currencyHint": "Svi troškovi i cene u tvom radnom prostoru su u ovoj valuti. Može da se promeni samo dok ne zabeležiš prvu transakciju.",
+        "currencyLocked": "U tvom radnom prostoru su zabeležene transakcije u valuti {currency}, pa valuta više ne može da se promeni.",
+        "changeCurrency": "Promeni valutu",
+        "changingCurrency": "Menjamo…",
+        "currencyChanged": "Valuta je promenjena."
+      },
+      "security": {
+        "title": "Lozinka i sesije",
+        "changePassword": "Promeni lozinku",
+        "currentPassword": "Trenutna lozinka",
+        "newPassword": "Nova lozinka",
+        "passwordHint": "Najmanje 8 znakova.",
+        "submitPassword": "Promeni lozinku",
+        "submittingPassword": "Menjamo…",
+        "passwordChanged": "Lozinka je promenjena.",
+        "noPassword": "Prijavljuješ se preko Google-a, pa nema lozinke za promenu.",
+        "logOutEverywhere": "Odjavi se sa svih uređaja",
+        "logOutEverywhereHint": "Završava svaku sesiju, i ovu: moraćeš ponovo da se prijaviš svuda.",
+        "loggingOut": "Odjavljujemo…"
+      },
+      "deleteAccount": {
+        "title": "Brisanje naloga",
+        "intro": "Trajno briše tvoj nalog i radni prostor: zalihe, šeme, transakcije i sve otpremljene fajlove. Ovo ne može da se poništi.",
+        "open": "Obriši nalog…",
+        "confirmTitle": "Obrisati nalog?",
+        "confirmPassword": "Sve u tvom radnom prostoru se trajno briše. Unesi lozinku da potvrdiš.",
+        "confirmRecentLogin": "Sve u tvom radnom prostoru se trajno briše. Ako je od tvoje prijave prošlo više od jednog dana, prvo se odjavi i ponovo prijavi.",
+        "password": "Lozinka",
+        "cancel": "Otkaži",
+        "confirm": "Obriši trajno",
+        "deleting": "Brišemo…"
+      },
+      "errors": {
+        "name-required": "Unesi naziv.",
+        "invalid-currency": "Izaberi valutu sa liste.",
+        "currency-locked": "Transakcije su zabeležene u trenutnoj valuti, pa ona više ne može da se promeni.",
+        "unsupported-file-type": "Izaberi sliku u formatu JPEG, PNG, WebP ili GIF.",
+        "file-too-large": "Slika je prevelika: može imati do {imageMb} MB.",
+        "upload-missing": "Otpremanje nije završeno. Pokušaj ponovo.",
+        "upload-failed": "Otpremanje nije uspelo. Proveri vezu i pokušaj ponovo."
       }
     }
   },
@@ -248,6 +324,10 @@
     "verifyEmail": {
       "subject": "Potvrdi svoj imejl za Little Nook",
       "body": "Zdravo, {name},\n\nDobro došli u Little Nook! Potvrdi svoju imejl adresu i počni da koristiš svoj radni prostor:\n\n{url}\n\nLink važi sat vremena. Ako nalog nije tvoj, slobodno zanemari ovaj imejl."
+    },
+    "changeEmail": {
+      "subject": "Potvrdi svoj novi imejl za Little Nook",
+      "body": "Zdravo, {name},\n\nStigao nam je zahtev da tvoja Little Nook imejl adresa postane ova. Potvrdi je ovde i od tada se prijavljuješ njome:\n\n{url}\n\nLink važi sat vremena. Ako zahtev nije od tebe, slobodno zanemari ovaj imejl i ništa se neće promeniti."
     },
     "resetPassword": {
       "subject": "Promena lozinke za Little Nook",

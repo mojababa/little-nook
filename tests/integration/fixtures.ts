@@ -9,6 +9,7 @@ import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
 import { createAuth } from "@/server/auth/auth";
 import type { Email } from "@/server/email/mailer";
+import type { FileStore } from "@/server/files/store";
 
 import { testDatabaseUrl } from "./test-database-url";
 
@@ -108,9 +109,10 @@ export const testBaseUrl = "http://localhost:3000";
 
 /**
  * An auth instance on the test database. Emails it sends land in `outbox`
- * instead of being delivered.
+ * instead of being delivered. Deleting an account deletes its stored files
+ * from `files` (see ./file-store.ts), and fails without one.
  */
-export function createTestAuth() {
+export function createTestAuth(options: { files?: FileStore } = {}) {
   const outbox: Email[] = [];
   const auth = createAuth({
     db: testDb(),
@@ -122,6 +124,10 @@ export function createTestAuth() {
       async send(email) {
         outbox.push(email);
       },
+    },
+    files: () => {
+      if (!options.files) throw new Error("Pass createTestAuth a file store");
+      return options.files;
     },
   });
   return { auth, outbox };

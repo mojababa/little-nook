@@ -6,7 +6,11 @@ import type { Locale } from "@/i18n/config";
 import { linkUrl } from "@/lib/pattern-links";
 import { isPatternDifficulty, type PatternDifficulty } from "@/lib/patterns";
 import type { WorkspaceContext } from "@/server/context";
-import { deleteFiles, type StorageContext } from "@/server/files/files";
+import {
+  deleteFiles,
+  workspaceFiles,
+  type StorageContext,
+} from "@/server/files/files";
 import { deleteUnlessInHistory } from "@/server/history";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
@@ -221,7 +225,7 @@ export function deletePattern(ctx: StorageContext, id: string) {
           )
           .returning({ id: patterns.id });
         if (!deleted) return undefined;
-        return deleteFiles(txCtx, fileIds);
+        return deleteFiles(txCtx, workspaceFiles(ctx), fileIds);
       });
       if (!deleteStored) return err("not-found");
       // Only once the database has let the pattern go.

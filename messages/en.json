@@ -135,6 +135,8 @@
       "TOO_MANY_REQUESTS": "Too many attempts. Wait a moment and try again.",
       "FAILED_TO_UNLINK_LAST_ACCOUNT": "That's your only way to log in, so it can't be removed.",
       "SESSION_NOT_FRESH": "For your security, log out and log back in, then try again.",
+      "INVALID_PASSWORD": "That password isn't right.",
+      "SESSION_EXPIRED": "For your security, log out and log back in, then try again.",
       "UNKNOWN": "Something went wrong. Please try again."
     },
     "continueWithGoogle": "Continue with Google",
@@ -241,6 +243,80 @@
       "language": {
         "title": "Language",
         "hint": "Saved to your account, so it follows you to every device you log in on."
+      },
+      "profile": {
+        "title": "Profile",
+        "name": "Your name",
+        "save": "Save name",
+        "saving": "Saving…",
+        "saved": "Saved.",
+        "picture": "Profile picture",
+        "noPicture": "No picture yet",
+        "choosePicture": "Choose a picture",
+        "changePicture": "Change picture",
+        "uploading": "Uploading…",
+        "pictureLimits": "JPEG, PNG, WebP or GIF, up to {imageMb} MB.",
+        "removePicture": "Remove picture",
+        "confirmRemovePicture": "Remove your profile picture?"
+      },
+      "email": {
+        "title": "Email",
+        "current": "You log in with {email}.",
+        "newEmail": "New email address",
+        "submit": "Change email",
+        "submitting": "Sending link…",
+        "sent": "We've sent a link to {email}. Your email changes once you open it. If it doesn't arrive, check spam: that address may also already have an account.",
+        "same": "That's already your email address.",
+        "changed": "Your new email address is confirmed. Log in with it from now on.",
+        "linkFailed": "That email link is invalid or has expired. Ask for a new one below."
+      },
+      "workspace": {
+        "title": "Workspace",
+        "name": "Workspace name",
+        "save": "Save name",
+        "saving": "Saving…",
+        "saved": "Saved.",
+        "currency": "Currency",
+        "currencyHint": "All costs and prices in your workspace use this currency. It can change only until you record your first transaction.",
+        "currencyLocked": "Your workspace has transactions recorded in {currency}, so its currency can no longer change.",
+        "changeCurrency": "Change currency",
+        "changingCurrency": "Changing…",
+        "currencyChanged": "Currency changed."
+      },
+      "security": {
+        "title": "Password and sessions",
+        "changePassword": "Change password",
+        "currentPassword": "Current password",
+        "newPassword": "New password",
+        "passwordHint": "At least 8 characters.",
+        "submitPassword": "Change password",
+        "submittingPassword": "Changing…",
+        "passwordChanged": "Your password is changed.",
+        "noPassword": "You log in with Google, so there's no password to change.",
+        "logOutEverywhere": "Log out of all devices",
+        "logOutEverywhereHint": "Ends every session, this one included: you'll need to log in again everywhere.",
+        "loggingOut": "Logging out…"
+      },
+      "deleteAccount": {
+        "title": "Delete account",
+        "intro": "Deletes your account and your workspace for good: its inventory, patterns, transactions and every uploaded file. This can't be undone.",
+        "open": "Delete account…",
+        "confirmTitle": "Delete your account?",
+        "confirmPassword": "Everything in your workspace is deleted for good. Enter your password to confirm.",
+        "confirmRecentLogin": "Everything in your workspace is deleted for good. If you logged in more than a day ago, log out and back in first.",
+        "password": "Password",
+        "cancel": "Cancel",
+        "confirm": "Delete for good",
+        "deleting": "Deleting…"
+      },
+      "errors": {
+        "name-required": "Enter a name.",
+        "invalid-currency": "Choose a currency from the list.",
+        "currency-locked": "Transactions are recorded in the current currency, so it can no longer change.",
+        "unsupported-file-type": "Choose a JPEG, PNG, WebP or GIF picture.",
+        "file-too-large": "That picture is too big: it can be up to {imageMb} MB.",
+        "upload-missing": "The upload didn't finish. Try again.",
+        "upload-failed": "The upload failed. Check your connection and try again."
       }
     }
   },
@@ -248,6 +324,10 @@
     "verifyEmail": {
       "subject": "Confirm your email for Little Nook",
       "body": "Hi {name},\n\nWelcome to Little Nook! Confirm your email address to start using your workspace:\n\n{url}\n\nThe link is valid for one hour. If you didn't sign up, you can ignore this email."
+    },
+    "changeEmail": {
+      "subject": "Confirm your new email for Little Nook",
+      "body": "Hi {name},\n\nYou asked to change your Little Nook email address to this one. Confirm it here, and you'll log in with it from then on:\n\n{url}\n\nThe link is valid for one hour. If you didn't ask for this, you can ignore this email and nothing changes."
     },
     "resetPassword": {
       "subject": "Reset your Little Nook password",

@@ -2,6 +2,7 @@ import "server-only";
 
 import { getDb } from "@/db";
 import { mailerFromEnv } from "@/server/email/mailer";
+import { getFileStore } from "@/server/files";
 
 import { createAuth, type Auth } from "./auth";
 
@@ -19,6 +20,7 @@ export function getAuth(): Auth {
       secret,
       disableRateLimit: process.env.AUTH_DISABLE_RATE_LIMIT === "true",
       google: googleClient(),
+      files: getFileStore,
     });
   }
   return auth;

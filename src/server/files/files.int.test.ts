@@ -1,22 +1,30 @@
 import { describe, expect } from "vitest";
 
-import { createWorkspace, test as base } from "@tests/integration/fixtures";
+import type { MemberContext } from "@/server/accounts/workspace-context";
+import {
+  addMember,
+  createWorkspace,
+  test as base,
+} from "@tests/integration/fixtures";
 import { createTestFileStore } from "@tests/integration/file-store";
 
 import {
   fileDownloadUrl,
   prepareUpload,
   recordUpload,
+  workspaceFiles,
   type StorageContext,
 } from "./files";
 
 const { store, put, get } = createTestFileStore();
 
-async function workspace(): Promise<StorageContext> {
-  return { ...(await createWorkspace()), files: store };
+type Ctx = StorageContext & MemberContext;
+
+async function workspace(): Promise<Ctx> {
+  return { ...(await addMember(await createWorkspace())), files: store };
 }
 
-const test = base.extend<{ ctx: StorageContext }>({
+const test = base.extend<{ ctx: Ctx }>({
   ctx: async ({}, provide) => {
     await provide(await workspace());
   },
@@ -26,22 +34,25 @@ const pdf = "%PDF-1.4 a pattern";
 
 /** Uploads `body` as `name` the way the browser does, and records it. */
 async function upload(
-  ctx: StorageContext,
+  ctx: Ctx,
   name: string,
   contentType: string,
   body: string,
 ) {
   const prepared = await prepareUpload(
     ctx,
+    workspaceFiles(ctx),
     { name, contentType, size: body.length },
     ["pdf", "image"],
   );
   if (!prepared.ok) throw new Error(prepared.error);
   await put(prepared.value, body);
-  const recorded = await recordUpload(ctx, { key: prepared.value.key, name }, [
-    "pdf",
-    "image",
-  ]);
+  const recorded = await recordUpload(
+    ctx,
+    workspaceFiles(ctx),
+    { key: prepared.value.key, name },
+    ["pdf", "image"],
+  );
   if (!recorded.ok) throw new Error(recorded.error);
   return recorded.value;
 }
@@ -71,6 +82,7 @@ describe("uploads", () => {
   }) => {
     const prepared = await prepareUpload(
       ctx,
+      workspaceFiles(ctx),
       { name: "a.png", contentType: "image/png", size: 10 },
       ["image"],
     );
@@ -83,7 +95,12 @@ describe("uploads", () => {
     ctx,
   }) => {
     const ask = (contentType: string, size: number) =>
-      prepareUpload(ctx, { name: "x", contentType, size }, ["image"]);
+      prepareUpload(
+        ctx,
+        workspaceFiles(ctx),
+        { name: "x", contentType, size },
+        ["image"],
+      );
 
     expect(await ask("application/pdf", 10)).toEqual({
       ok: false,
@@ -106,12 +123,18 @@ describe("uploads", () => {
   test("records only uploads that arrived, once", async ({ ctx }) => {
     const prepared = await prepareUpload(
       ctx,
+      workspaceFiles(ctx),
       { name: "a.pdf", contentType: "application/pdf", size: pdf.length },
       ["pdf"],
     );
     if (!prepared.ok) throw new Error(prepared.error);
     const record = () =>
-      recordUpload(ctx, { key: prepared.value.key, name: "a.pdf" }, ["pdf"]);
+      recordUpload(
+        ctx,
+        workspaceFiles(ctx),
+        { key: prepared.value.key, name: "a.pdf" },
+        ["pdf"],
+      );
 
     expect(await record()).toEqual({ ok: false, error: "upload-missing" });
     await put(prepared.value, pdf);
@@ -121,9 +144,12 @@ describe("uploads", () => {
 
     // Recording it again for something that takes only images leaves it be.
     expect(
-      await recordUpload(ctx, { key: prepared.value.key, name: "a.pdf" }, [
-        "image",
-      ]),
+      await recordUpload(
+        ctx,
+        workspaceFiles(ctx),
+        { key: prepared.value.key, name: "a.pdf" },
+        ["image"],
+      ),
     ).toEqual({ ok: false, error: "upload-missing" });
     const url = await fileDownloadUrl(ctx, recorded.value.id, {
       download: false,
@@ -160,6 +186,7 @@ describe("another workspace", () => {
     const owner = ctx;
     const prepared = await prepareUpload(
       owner,
+      workspaceFiles(owner),
       { name: "a.pdf", contentType: "application/pdf", size: pdf.length },
       ["pdf"],
     );
@@ -168,9 +195,12 @@ describe("another workspace", () => {
     const stranger = await workspace();
 
     expect(
-      await recordUpload(stranger, { key: prepared.value.key, name: "a.pdf" }, [
-        "pdf",
-      ]),
+      await recordUpload(
+        stranger,
+        workspaceFiles(stranger),
+        { key: prepared.value.key, name: "a.pdf" },
+        ["pdf"],
+      ),
     ).toEqual({ ok: false, error: "upload-missing" });
   });
 });

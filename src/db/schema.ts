@@ -282,18 +282,25 @@ export const transactions = pgTable(
 
 // ── Files ─────────────────────────────────────────────────────────────────────
 //
-// Uploaded files (pattern PDFs and images, later avatars and photos). The
-// bytes live in object storage (src/server/files); a row records a finished
-// upload and the workspace it belongs to, which is who may download it.
+// Uploaded files: a workspace's (pattern PDFs and images, later photos) or
+// one user's own (their avatar). The bytes live in object storage
+// (src/server/files); a row records a finished upload and who it belongs
+// to, which is who may download it.
 
 export const files = pgTable(
   "files",
   {
     id: uuid().primaryKey().defaultRandom(),
-    workspaceId: uuid()
-      .notNull()
-      .references(() => workspaces.id, { onDelete: "cascade" }),
-    /** Where the bytes are stored: `workspaces/<workspace id>/<uuid>`. */
+    /** Set for a workspace's file. */
+    workspaceId: uuid().references(() => workspaces.id, {
+      onDelete: "cascade",
+    }),
+    /** Set for a user's own file. */
+    userId: uuid().references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * Where the bytes are stored: `workspaces/<workspace id>/<uuid>`, or
+     * `users/<user id>/<uuid>` for a user's own.
+     */
     key: text().notNull().unique(),
     /** The file's name on the uploader's device, shown and downloaded as. */
     name: text().notNull(),
@@ -303,8 +310,30 @@ export const files = pgTable(
     size: integer().notNull(),
     ...timestamps,
   },
-  (table) => [index().on(table.workspaceId)],
+  (table) => [
+    index().on(table.workspaceId),
+    index().on(table.userId),
+    check(
+      "files_one_owner_check",
+      sql`num_nonnulls(${table.workspaceId}, ${table.userId}) = 1`,
+    ),
+  ],
 );
+
+/**
+ * The picture shown for a user: one of their own files. Picking another,
+ * or removing it, deletes the stored file too.
+ */
+export const userAvatars = pgTable("user_avatars", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  fileId: uuid()
+    .notNull()
+    .unique("user_avatars_file_id_unique")
+    .references(() => files.id, { onDelete: "cascade" }),
+  ...timestamps,
+});
 
 // ── Patterns ──────────────────────────────────────────────────────────────────
 //

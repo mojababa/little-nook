@@ -2,11 +2,13 @@ import { describe, expect } from "vitest";
 
 import { createTestFileStore } from "@tests/integration/file-store";
 import {
+  addMember,
   createWorkspace,
   recordHistory,
   test as base,
 } from "@tests/integration/fixtures";
 
+import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { StorageContext } from "@/server/files/files";
 import { fileDownloadUrl } from "@/server/files/files";
 
@@ -22,13 +24,18 @@ import { createPattern, deletePattern } from "./patterns";
 
 const { store, put } = createTestFileStore();
 
-const test = base.extend<{ ctx: StorageContext }>({
+type Ctx = StorageContext & MemberContext;
+
+const test = base.extend<{ ctx: Ctx }>({
   ctx: async ({}, provide) => {
-    await provide({ ...(await createWorkspace()), files: store });
+    await provide({
+      ...(await addMember(await createWorkspace())),
+      files: store,
+    });
   },
 });
 
-async function newPattern(ctx: StorageContext, name = "Sleepy bunny") {
+async function newPattern(ctx: Ctx, name = "Sleepy bunny") {
   const created = await createPattern(ctx, {
     name,
     difficulty: "",
@@ -44,7 +51,7 @@ const types = { pdf: "application/pdf", png: "image/png" } as const;
 
 /** Attaches a file named `name` to the pattern as the browser does. */
 async function attach(
-  ctx: StorageContext,
+  ctx: Ctx,
   patternId: string,
   name: string,
   type: keyof typeof types,
@@ -65,7 +72,7 @@ async function attach(
   return { id: attached.value.id, key: prepared.value.key };
 }
 
-const listed = async (ctx: StorageContext, patternId: string) =>
+const listed = async (ctx: Ctx, patternId: string) =>
   (await getAttachments(ctx, patternId)).map(
     ({ name, kind, cover }) => `${name} ${kind}${cover ? " cover" : ""}`,
   );
@@ -201,7 +208,10 @@ describe("another workspace", () => {
     const patternId = await newPattern(ctx);
     const front = await attach(ctx, patternId, "Front.png", "png");
     await attach(ctx, patternId, "Back.png", "png");
-    const stranger = { ...(await createWorkspace()), files: store };
+    const stranger = {
+      ...(await addMember(await createWorkspace())),
+      files: store,
+    };
 
     expect(
       await prepareAttachmentUpload(stranger, patternId, {
