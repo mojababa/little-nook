@@ -37,39 +37,42 @@ import type { FileStore, UploadTarget } from "./store";
 /** A workspace context with object storage, for services that keep files. */
 export type StorageContext = WorkspaceContext & { files: FileStore };
 
-/** Database and object storage; queries may run in a transaction in progress. */
-type Storage = { db: Executor; files: FileStore };
+/**
+ * The database and object storage, for what reads or changes both. Its
+ * queries may run in a transaction in progress.
+ */
+type FileAccess = { db: Executor; files: FileStore };
 
-/** Who a file belongs to, and so who may download it. */
-export type FileOwner = { workspace: string } | { user: string };
+/**
+ * Who a file belongs to, and so who may download it: from
+ * `workspaceFiles` or `userFiles`.
+ */
+export type FileOwner = {
+  /** Every key of the owner's files starts with this. */
+  folder: string;
+  /** The owner's column in `files`. */
+  column: { workspaceId: string } | { userId: string };
+  /** Matches the owner's files. */
+  owns: SQL;
+};
 
 /** The workspace's files, e.g. those attached to its patterns. */
-export const workspaceFiles = (ctx: { workspaceId: string }): FileOwner => ({
-  workspace: ctx.workspaceId,
+export const workspaceFiles = ({
+  workspaceId,
+}: {
+  workspaceId: string;
+}): FileOwner => ({
+  folder: `workspaces/${workspaceId}/`,
+  column: { workspaceId },
+  owns: eq(files.workspaceId, workspaceId),
 });
 
-/** The files that are only `ctx.userId`'s, e.g. their avatar. */
-export const userFiles = (ctx: { userId: string }): FileOwner => ({
-  user: ctx.userId,
+/** The files that are only the user's, e.g. their avatar. */
+export const userFiles = ({ userId }: { userId: string }): FileOwner => ({
+  folder: `users/${userId}/`,
+  column: { userId },
+  owns: eq(files.userId, userId),
 });
-
-/** Every key of the owner's files starts with this. */
-const ownerFolder = (owner: FileOwner) =>
-  "workspace" in owner
-    ? `workspaces/${owner.workspace}/`
-    : `users/${owner.user}/`;
-
-/** The owner's columns in `files`. */
-const ownerColumns = (owner: FileOwner) =>
-  "workspace" in owner
-    ? { workspaceId: owner.workspace }
-    : { userId: owner.user };
-
-/** Matches the owner's files. */
-const ownedBy = (owner: FileOwner) =>
-  "workspace" in owner
-    ? eq(files.workspaceId, owner.workspace)
-    : eq(files.userId, owner.user);
 
 export type UploadError =
   | "unsupported-file-type"
@@ -134,7 +137,7 @@ export async function prepareUpload(
 ): Promise<Result<PreparedUpload, UploadError>> {
   const checked = checkFile(request.contentType, request.size, accept);
   if (!checked.ok) return checked;
-  const key = `${ownerFolder(owner)}${randomUUID()}`;
+  const key = `${owner.folder}${randomUUID()}`;
   const target = await ctx.files.uploadUrl(key, {
     contentType: checked.value.type,
     size: request.size,
@@ -156,12 +159,12 @@ function cleanName(name: string): string {
  * `accept` again, and removed when it doesn't fit.
  */
 export async function recordUpload(
-  ctx: Storage,
+  ctx: FileAccess,
   owner: FileOwner,
   upload: Upload,
   accept: readonly FileKind[],
 ): Promise<Result<StoredFile, UploadError>> {
-  const folder = ownerFolder(owner);
+  const folder = owner.folder;
   if (
     !upload.key.startsWith(folder) ||
     !isId(upload.key.slice(folder.length))
@@ -187,7 +190,7 @@ export async function recordUpload(
   const [file] = await ctx.db
     .insert(files)
     .values({
-      ...ownerColumns(owner),
+      ...owner.column,
       key: upload.key,
       name,
       contentType: object.contentType,
@@ -224,7 +227,7 @@ export async function fileDownloadUrl(
     .where(
       and(
         eq(files.id, fileId),
-        or(ownedBy(workspaceFiles(ctx)), ownedBy(userFiles(ctx))),
+        or(workspaceFiles(ctx).owns, userFiles(ctx).owns),
       ),
     );
   if (!file) return undefined;
@@ -241,15 +244,12 @@ export async function fileDownloadUrl(
  * committed: a rolled-back delete then never loses a file's bytes.
  */
 export async function deleteFiles(
-  ctx: Storage,
+  ctx: FileAccess,
   owner: FileOwner,
   fileIds: readonly string[],
 ): Promise<() => Promise<void>> {
   if (!fileIds.length) return async () => {};
-  return deleteWhere(
-    ctx,
-    and(ownedBy(owner), inArray(files.id, [...fileIds]))!,
-  );
+  return deleteWhere(ctx, and(owner.owns, inArray(files.id, [...fileIds]))!);
 }
 
 /**
@@ -257,19 +257,19 @@ export async function deleteFiles(
  * the owner goes.
  */
 export function deleteEveryFile(
-  ctx: Storage,
+  ctx: FileAccess,
   owner: FileOwner,
 ): Promise<() => Promise<void>> {
-  return deleteWhere(ctx, ownedBy(owner));
+  return deleteWhere(ctx, owner.owns);
 }
 
 async function deleteWhere(
-  ctx: Storage,
-  which: SQL,
+  ctx: FileAccess,
+  condition: SQL,
 ): Promise<() => Promise<void>> {
   const deleted = await ctx.db
     .delete(files)
-    .where(which)
+    .where(condition)
     .returning({ key: files.key });
   return async () => {
     for (const { key } of deleted) {

@@ -276,7 +276,6 @@
         "save": "Sačuvaj naziv",
         "saving": "Čuvamo…",
         "saved": "Sačuvano.",
-        "currency": "Valuta",
         "currencyHint": "Svi troškovi i cene u tvom radnom prostoru su u ovoj valuti. Može da se promeni samo dok ne zabeležiš prvu transakciju.",
         "currencyLocked": "U tvom radnom prostoru su zabeležene transakcije u valuti {currency}, pa valuta više ne može da se promeni.",
         "changeCurrency": "Promeni valutu",

@@ -1,30 +1,29 @@
 import { and, eq, inArray, ne, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import type { Db } from "@/db/client";
 import { users, workspaceMembers, workspaces } from "@/db/schema";
 import {
   deleteEveryFile,
   userFiles,
   workspaceFiles,
 } from "@/server/files/files";
-import type { FileStore } from "@/server/files/store";
+
+import type { ProfileContext } from "./profile";
 
 /**
- * Deletes everything that is only the user's, for when their account is
- * deleted: the workspaces no one else belongs to, with all their data, and
- * the stored files of those and of the user's own (their avatar). Run
- * before the user is deleted.
+ * Deletes the user's account with everything that is only theirs: the
+ * workspaces no one else belongs to, with all their data, and the stored
+ * files of those and of the user's own (their avatar). Workspaces they
+ * share would keep going without them.
  *
- * Every stored file goes: the workspace and user rows are locked first,
+ * All in one transaction, so a failure deletes nothing; the stored bytes
+ * go once it has committed. Better Auth's own delete, which runs after
+ * this, finds nothing left. The workspace and user rows are locked first,
  * and recording a file key-share locks its owner's row, so an upload being
  * recorded either commits first, and is deleted here, or fails after.
  */
-export async function deleteUserData(
-  ctx: { db: Db; files: FileStore },
-  userId: string,
-): Promise<void> {
-  const deleteStored = await ctx.db.transaction(async (tx) => {
+export async function deleteAccount(ctx: ProfileContext): Promise<void> {
+  const cleanUps = await ctx.db.transaction(async (tx) => {
     const txCtx = { ...ctx, db: tx };
     const others = alias(workspaceMembers, "others");
     const ownWorkspaces = await tx
@@ -32,7 +31,7 @@ export async function deleteUserData(
       .from(workspaceMembers)
       .where(
         and(
-          eq(workspaceMembers.userId, userId),
+          eq(workspaceMembers.userId, ctx.userId),
           notExists(
             tx
               .select({ userId: others.userId })
@@ -40,7 +39,7 @@ export async function deleteUserData(
               .where(
                 and(
                   eq(others.workspaceId, workspaceMembers.workspaceId),
-                  ne(others.userId, userId),
+                  ne(others.userId, ctx.userId),
                 ),
               ),
           ),
@@ -51,9 +50,9 @@ export async function deleteUserData(
     await tx
       .select({ id: users.id })
       .from(users)
-      .where(eq(users.id, userId))
+      .where(eq(users.id, ctx.userId))
       .for("update");
-    const cleanUps = [await deleteEveryFile(txCtx, userFiles({ userId }))];
+    const pending = [await deleteEveryFile(txCtx, userFiles(ctx))];
     if (workspaceIds.length) {
       await tx
         .select({ id: workspaces.id })
@@ -61,14 +60,16 @@ export async function deleteUserData(
         .where(inArray(workspaces.id, workspaceIds))
         .for("update");
       for (const workspaceId of workspaceIds) {
-        cleanUps.push(
+        pending.push(
           await deleteEveryFile(txCtx, workspaceFiles({ workspaceId })),
         );
       }
       // Everything in them goes with them (foreign keys cascade).
       await tx.delete(workspaces).where(inArray(workspaces.id, workspaceIds));
     }
-    return cleanUps;
+    // Their sessions, sign-in methods and memberships cascade.
+    await tx.delete(users).where(eq(users.id, ctx.userId));
+    return pending;
   });
-  for (const cleanUp of deleteStored) await cleanUp();
+  for (const cleanUp of cleanUps) await cleanUp();
 }

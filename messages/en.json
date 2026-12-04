@@ -276,7 +276,6 @@
         "save": "Save name",
         "saving": "Saving…",
         "saved": "Saved.",
-        "currency": "Currency",
         "currencyHint": "All costs and prices in your workspace use this currency. It can change only until you record your first transaction.",
         "currencyLocked": "Your workspace has transactions recorded in {currency}, so its currency can no longer change.",
         "changeCurrency": "Change currency",

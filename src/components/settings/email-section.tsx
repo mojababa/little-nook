@@ -29,9 +29,10 @@ export function EmailSection({ email }: { email: string }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const newEmail = String(form.get("newEmail") ?? "").trim();
+    const unchanged = newEmail.toLowerCase() === email.toLowerCase();
     setSentTo(null);
-    setSame(newEmail.toLowerCase() === email.toLowerCase());
-    if (newEmail.toLowerCase() === email.toLowerCase()) return;
+    setSame(unchanged);
+    if (unchanged) return;
     void submit(
       () => authClient.changeEmail({ newEmail, callbackURL: afterVerifying }),
       () => setSentTo(newEmail),

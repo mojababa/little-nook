@@ -15,7 +15,7 @@ import {
 import { messages } from "@/i18n/messages";
 import { resolveLocale } from "@/i18n/resolve-locale";
 import { isCurrency } from "@/lib/currencies";
-import { deleteUserData } from "@/server/accounts/deletion";
+import { deleteAccount } from "@/server/accounts/deletion";
 import { createPersonalWorkspace } from "@/server/accounts/workspace-context";
 import type { Mailer } from "@/server/email/mailer";
 import type { FileStore } from "@/server/files/store";
@@ -101,11 +101,12 @@ export function createAuth({
       },
       // Verified by a link to the new address (see sendVerificationEmail).
       changeEmail: { enabled: true },
-      // Confirmed with the password, or a session under a day old.
+      // Confirmed with the password, or a session under a day old. The
+      // account goes in one transaction, with everything only theirs.
       deleteUser: {
         enabled: true,
         async beforeDelete(user) {
-          await deleteUserData({ db, files: files() }, user.id);
+          await deleteAccount({ db, files: files(), userId: user.id });
         },
       },
     },
