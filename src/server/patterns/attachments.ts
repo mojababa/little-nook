@@ -8,6 +8,7 @@ import {
   deleteFiles,
   prepareUpload,
   recordUpload,
+  workspaceFiles,
   type PreparedUpload,
   type StorageContext,
   type Upload,
@@ -64,7 +65,12 @@ export async function prepareAttachmentUpload(
   request: UploadRequest,
 ): Promise<Result<PreparedUpload, UploadError | "not-found">> {
   if (!(await patternExists(ctx, patternId))) return err("not-found");
-  return prepareUpload(ctx, request, patternAttachmentKinds);
+  return prepareUpload(
+    ctx,
+    workspaceFiles(ctx),
+    request,
+    patternAttachmentKinds,
+  );
 }
 
 /**
@@ -79,7 +85,12 @@ export async function attachUpload(
   return ctx.db.transaction(async (tx) => {
     const txCtx = { ...ctx, db: tx };
     if (!(await lockPattern(txCtx, patternId))) return err("not-found");
-    const recorded = await recordUpload(txCtx, upload, patternAttachmentKinds);
+    const recorded = await recordUpload(
+      txCtx,
+      workspaceFiles(ctx),
+      upload,
+      patternAttachmentKinds,
+    );
     if (!recorded.ok) return recorded;
     const fileId = recorded.value.id;
     await tx.insert(patternAttachments).values({
@@ -187,7 +198,11 @@ export async function removeAttachment(
   const removed = await ctx.db.transaction(async (tx) => {
     const attachment = await lockAttachment({ ...ctx, db: tx }, fileId);
     if (!attachment) return undefined;
-    const deleteStored = await deleteFiles({ ...ctx, db: tx }, [fileId]);
+    const deleteStored = await deleteFiles(
+      { ...ctx, db: tx },
+      workspaceFiles(ctx),
+      [fileId],
+    );
     if (attachment.cover) {
       const [next] = await tx
         .select({ fileId: patternAttachments.fileId })

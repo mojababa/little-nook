@@ -9,7 +9,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { currencies, currencyName } from "@/lib/currencies";
+import { currencies, currencyName, type Currency } from "@/lib/currencies";
 
 const errorCodes = [
   "INVALID_EMAIL_OR_PASSWORD",
@@ -22,6 +22,8 @@ const errorCodes = [
   "TOO_MANY_REQUESTS",
   "FAILED_TO_UNLINK_LAST_ACCOUNT",
   "SESSION_NOT_FRESH",
+  "INVALID_PASSWORD",
+  "SESSION_EXPIRED",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number] | "UNKNOWN";
@@ -37,9 +39,10 @@ function toErrorCode(error: AuthClientError): ErrorCode {
 /**
  * Submit state for an auth form. `submit` runs an auth client call: on failure
  * it shows the error, on success it runs `onSuccess` and stays pending, so the
- * form can't be sent twice while the page moves on.
+ * form can't be sent twice while the page moves on. Forms that stay on the
+ * page (settings) pass `staysPending: false` to be sent again.
  */
-export function useAuthSubmit() {
+export function useAuthSubmit({ staysPending = true } = {}) {
   const [error, setError] = useState<ErrorCode | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -56,6 +59,7 @@ export function useAuthSubmit() {
       return;
     }
     onSuccess();
+    if (!staysPending) setPending(false);
   }
 
   return { error, pending, submit };
@@ -99,19 +103,33 @@ export function Field({
   );
 }
 
-/** The workspace currency picker, submitted as `currency`. */
-export function CurrencyField() {
+/**
+ * The workspace currency picker, submitted as `currency`. Settings shows
+ * the workspace's (`defaultValue`), locked once it can't change.
+ */
+export function CurrencyField({
+  defaultValue = "EUR",
+  disabled,
+  hint,
+}: {
+  defaultValue?: Currency;
+  disabled?: boolean;
+  /** Instead of the default hint. */
+  hint?: string;
+}) {
   const t = useTranslations("Auth");
   const locale = useLocale();
+  const id = useId();
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor="field-currency">{t("currency")}</Label>
+      <Label htmlFor={id}>{t("currency")}</Label>
       <NativeSelect
-        id="field-currency"
+        id={id}
         name="currency"
-        defaultValue="EUR"
+        defaultValue={defaultValue}
+        disabled={disabled}
         className="w-full [&_select]:h-10"
-        aria-describedby="field-currency-hint"
+        aria-describedby={`${id}-hint`}
       >
         {currencies.map((code) => (
           <NativeSelectOption key={code} value={code}>
@@ -119,8 +137,8 @@ export function CurrencyField() {
           </NativeSelectOption>
         ))}
       </NativeSelect>
-      <p id="field-currency-hint" className="text-xs text-muted-foreground">
-        {t("currencyHint")}
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {hint ?? t("currencyHint")}
       </p>
     </div>
   );

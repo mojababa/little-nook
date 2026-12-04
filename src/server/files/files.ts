@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or, type SQL } from "drizzle-orm";
 
 import type { Executor } from "@/db/client";
 import { files } from "@/db/schema";
@@ -10,23 +10,26 @@ import {
   fileKinds,
   type FileKind,
 } from "@/lib/files";
+import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 
 import type { FileStore, UploadTarget } from "./store";
 
-// Uploads, for whatever they are attached to (pattern PDFs and images, later
-// avatars and photos). An upload takes three steps:
+// Uploads, for whatever they are attached to (pattern PDFs and images,
+// avatars, later photos). Each file has an owner: a workspace, or a single
+// user for what is theirs alone (their avatar). An upload takes three steps:
 //
 // 1. `prepareUpload` checks the file's type and size, and hands out a URL
-//    the browser PUTs it to, at a key under the workspace's own folder.
+//    the browser PUTs it to, at a key under the owner's own folder.
 // 2. The browser uploads it straight to storage.
 // 3. `recordUpload` checks what arrived and records it, in the transaction
 //    of whoever attaches it.
 //
 // Files are then downloaded through `fileDownloadUrl`, which only hands out
-// URLs for the workspace's own files, and removed with `deleteFiles`.
+// URLs for the files of the workspace and user asking, and removed with
+// `deleteFiles`.
 //
 // Uploads prepared but never recorded leave their bytes in storage: nothing
 // clears them up yet.
@@ -34,8 +37,42 @@ import type { FileStore, UploadTarget } from "./store";
 /** A workspace context with object storage, for services that keep files. */
 export type StorageContext = WorkspaceContext & { files: FileStore };
 
-/** A storage context whose queries may run in a transaction in progress. */
-type StorageExecutor = Omit<StorageContext, "db"> & { db: Executor };
+/**
+ * The database and object storage, for what reads or changes both. Its
+ * queries may run in a transaction in progress.
+ */
+type FileAccess = { db: Executor; files: FileStore };
+
+/**
+ * Who a file belongs to, and so who may download it: from
+ * `workspaceFiles` or `userFiles`.
+ */
+export type FileOwner = {
+  /** Every key of the owner's files starts with this. */
+  folder: string;
+  /** The owner's column in `files`. */
+  column: { workspaceId: string } | { userId: string };
+  /** Matches the owner's files. */
+  owns: SQL;
+};
+
+/** The workspace's files, e.g. those attached to its patterns. */
+export const workspaceFiles = ({
+  workspaceId,
+}: {
+  workspaceId: string;
+}): FileOwner => ({
+  folder: `workspaces/${workspaceId}/`,
+  column: { workspaceId },
+  owns: eq(files.workspaceId, workspaceId),
+});
+
+/** The files that are only the user's, e.g. their avatar. */
+export const userFiles = ({ userId }: { userId: string }): FileOwner => ({
+  folder: `users/${userId}/`,
+  column: { userId },
+  owns: eq(files.userId, userId),
+});
 
 export type UploadError =
   | "unsupported-file-type"
@@ -88,22 +125,19 @@ function checkFile(
   return ok({ kind, type: bareContentType(contentType) });
 }
 
-/** Every key of the workspace's files starts with this. */
-const workspaceFolder = (ctx: { workspaceId: string }) =>
-  `workspaces/${ctx.workspaceId}/`;
-
 /**
  * Where the browser uploads a file of the kinds in `accept`, or why it
- * can't. The upload is the workspace's once `recordUpload` records it.
+ * can't. The upload is `owner`'s once `recordUpload` records it.
  */
 export async function prepareUpload(
-  ctx: StorageContext,
+  ctx: { files: FileStore },
+  owner: FileOwner,
   request: UploadRequest,
   accept: readonly FileKind[],
 ): Promise<Result<PreparedUpload, UploadError>> {
   const checked = checkFile(request.contentType, request.size, accept);
   if (!checked.ok) return checked;
-  const key = `${workspaceFolder(ctx)}${randomUUID()}`;
+  const key = `${owner.folder}${randomUUID()}`;
   const target = await ctx.files.uploadUrl(key, {
     contentType: checked.value.type,
     size: request.size,
@@ -119,17 +153,18 @@ function cleanName(name: string): string {
 }
 
 /**
- * Records `upload` as the workspace's file. Pass the transaction that
- * attaches it as `ctx.db`, so the file and what it is attached to are saved
- * together. What arrived is checked against `accept` again, and removed
- * when it doesn't fit.
+ * Records `upload` as `owner`'s file: only an upload prepared for them.
+ * Pass the transaction that attaches it as `ctx.db`, so the file and what
+ * it is attached to are saved together. What arrived is checked against
+ * `accept` again, and removed when it doesn't fit.
  */
 export async function recordUpload(
-  ctx: StorageExecutor,
+  ctx: FileAccess,
+  owner: FileOwner,
   upload: Upload,
   accept: readonly FileKind[],
 ): Promise<Result<StoredFile, UploadError>> {
-  const folder = workspaceFolder(ctx);
+  const folder = owner.folder;
   if (
     !upload.key.startsWith(folder) ||
     !isId(upload.key.slice(folder.length))
@@ -155,7 +190,7 @@ export async function recordUpload(
   const [file] = await ctx.db
     .insert(files)
     .values({
-      workspaceId: ctx.workspaceId,
+      ...owner.column,
       key: upload.key,
       name,
       contentType: object.contentType,
@@ -173,14 +208,15 @@ export async function recordUpload(
 }
 
 /**
- * A short-lived URL for one of the workspace's files, shown in the browser
- * or, when `download`, saved. Undefined when the workspace has no such file.
+ * A short-lived URL for one of the workspace's files, or of the member's
+ * own (`ctx.userId`), shown in the browser or, when `download`, saved.
+ * Undefined when they have no such file.
  *
  * Anyone holding the URL can use it until it expires (up to two hours, see
  * `FileStore.downloadUrl`), even after leaving the workspace.
  */
 export async function fileDownloadUrl(
-  ctx: StorageContext,
+  ctx: StorageContext & Pick<MemberContext, "userId">,
   fileId: string,
   options: { download: boolean },
 ): Promise<string | undefined> {
@@ -188,7 +224,12 @@ export async function fileDownloadUrl(
   const [file] = await ctx.db
     .select({ key: files.key, name: files.name })
     .from(files)
-    .where(and(eq(files.id, fileId), eq(files.workspaceId, ctx.workspaceId)));
+    .where(
+      and(
+        eq(files.id, fileId),
+        or(workspaceFiles(ctx).owns, userFiles(ctx).owns),
+      ),
+    );
   if (!file) return undefined;
   return ctx.files.downloadUrl(file.key, {
     name: file.name,
@@ -197,26 +238,39 @@ export async function fileDownloadUrl(
 }
 
 /**
- * Deletes the workspace's files `fileIds` and what they are attached to,
- * in `ctx.db` (the caller's transaction). Their bytes stay in storage until
+ * Deletes `owner`'s files `fileIds` and what they are attached to, in
+ * `ctx.db` (the caller's transaction). Their bytes stay in storage until
  * the caller runs the returned clean-up, once the transaction has
  * committed: a rolled-back delete then never loses a file's bytes.
  */
 export async function deleteFiles(
-  ctx: StorageExecutor,
+  ctx: FileAccess,
+  owner: FileOwner,
   fileIds: readonly string[],
 ): Promise<() => Promise<void>> {
-  const deleted = fileIds.length
-    ? await ctx.db
-        .delete(files)
-        .where(
-          and(
-            inArray(files.id, [...fileIds]),
-            eq(files.workspaceId, ctx.workspaceId),
-          ),
-        )
-        .returning({ key: files.key })
-    : [];
+  if (!fileIds.length) return async () => {};
+  return deleteWhere(ctx, and(owner.owns, inArray(files.id, [...fileIds]))!);
+}
+
+/**
+ * Deletes every one of `owner`'s files, as `deleteFiles` does: for when
+ * the owner goes.
+ */
+export function deleteEveryFile(
+  ctx: FileAccess,
+  owner: FileOwner,
+): Promise<() => Promise<void>> {
+  return deleteWhere(ctx, owner.owns);
+}
+
+async function deleteWhere(
+  ctx: FileAccess,
+  condition: SQL,
+): Promise<() => Promise<void>> {
+  const deleted = await ctx.db
+    .delete(files)
+    .where(condition)
+    .returning({ key: files.key });
   return async () => {
     for (const { key } of deleted) {
       try {

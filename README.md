@@ -53,7 +53,7 @@ Vercel previews get a new URL per deployment, which Google won't accept as a red
 
 ### File storage
 
-Uploaded files (pattern PDFs and images) live in Cloudflare R2. Browsers upload and download them directly, through short-lived signed URLs the app hands out, so file bytes never pass through the app's functions. Pages link to `/api/files/<id>`, which checks the file belongs to the user's workspace and redirects to a signed URL. See `src/server/files/`.
+Uploaded files (pattern PDFs and images, avatars) live in Cloudflare R2. Each belongs to a workspace, or to one user for what is theirs alone (their avatar). Browsers upload and download them directly, through short-lived signed URLs the app hands out, so file bytes never pass through the app's functions. Pages link to `/api/files/<id>`, which checks the file belongs to the user's workspace or to the user and redirects to a signed URL. See `src/server/files/`.
 
 Without `R2_BUCKET` (locally, in tests and in CI) files are kept on disk instead, served through `/api/local-files/*` with the same kind of signed URLs. That route checks no session: like R2, it accepts only URLs the app signed, and the signature is the authorisation. Hosted deployments must use R2.
 
@@ -121,14 +121,16 @@ export async function renameWorkspace(
 
 - `WorkspaceContext` (`src/server/context.ts`) carries the database handle and the workspace id. Every query is scoped by `ctx.workspaceId`.
 - Expected refusals (validation, rule violations) return a `Result` (`src/server/result.ts`); unexpected failures throw.
-- Server actions and route handlers are thin adapters: derive the context from the session with `requireWorkspaceContext()` (`src/server/session.ts`), call the service, map the result to a response. No business logic in them.
+- What belongs to the user rather than their workspace (their name and avatar, deleting their account) takes a `ProfileContext` instead (`src/server/accounts/profile.ts`): the database handle, the user's id and file storage. Its queries are scoped by `ctx.userId`.
+- Server actions and route handlers are thin adapters: derive the context from the session with `requireWorkspaceContext()` (or `requireProfileContext()`) (`src/server/session.ts`), call the service, map the result to a response. No business logic in them.
 
 ### Auth and workspaces
 
 - Better Auth (`src/server/auth/auth.ts`) handles email + password, email verification, password reset and Google sign-in; its endpoints are served at `/api/auth/*` and called from the browser through `src/lib/auth-client.ts`. A session only exists for a verified user.
 - Signing up with email creates the user's personal workspace in the currency they picked, with them as `owner` (`workspace_members`). Signing up with Google creates the user without one: `requireWorkspaceContext()` (and so every app page) sends them to `/welcome` to choose the currency, which calls `setUpPersonalWorkspace()`.
 - Account linking: continuing with Google links to an existing account with the same email only when Google and the account have both verified it; otherwise it fails with `account_not_linked` and creates nothing. Logged-in users link and unlink Google in settings (the Google address may differ); the only remaining way to log in can't be unlinked. The rules are tested in `src/server/auth/google.int.test.ts`. Every user has exactly one workspace for now; `workspaceContextForUser()` resolves it. It and `createPersonalWorkspace()` take a `db` rather than a context, because they run before there is one.
-- `src/proxy.ts` redirects app routes to `/login` when there is no session cookie, but that is only an optimisation. **Every page, server action and route handler that reads or changes data calls `requireUser()` or `requireWorkspaceContext()` (or `requireStorageContext()`, which adds file storage) itself**, because layouts don't re-render on client-side navigation. Under Cache Components, those calls read the request, so the components making them sit inside `<Suspense>`.
+- `src/proxy.ts` redirects app routes to `/login` when there is no session cookie, but that is only an optimisation. **Every page, server action and route handler that reads or changes data calls `requireUser()` or `requireWorkspaceContext()` (or `requireStorageContext()`, which adds file storage, or `requireProfileContext()` for the user's own profile) itself**, because layouts don't re-render on client-side navigation. Under Cache Components, those calls read the request, so the components making them sit inside `<Suspense>`.
+- Settings: users change their name and avatar, their email (it changes once they open the link Better Auth sends to the new address), their password, log out of all devices, and delete their account. Deleting it (`deleteAccount()`, run by Better Auth's `beforeDelete`) removes the user, the workspaces only they belong to with all their data, and the stored files, in one transaction. The workspace currency can change only until its first ledger transaction (`changeWorkspaceCurrency()`).
 - The app's sections are listed in `src/lib/app-sections.ts`; the proxy treats their paths as logged-in only.
 
 ### Tests
