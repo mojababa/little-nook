@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useActionState, useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import {
   addPartAction,
@@ -25,26 +26,38 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { parseCrochetRow, type Terminology } from "@/lib/notation/crochet";
+import { insertNotation, type Insertion } from "@/lib/notation/insert";
 import type { PatternPart, PatternRow } from "@/server/patterns/instructions";
 
 import { PartHeading, RowText } from "./instructions-view";
 import { PatternFormError } from "./pattern-form-error";
+import { CountMismatch, countMismatch, RowPreview } from "./row-preview";
+import { StitchBar } from "./stitch-bar";
 
 const initialState: FormState = { error: null };
 
 type Arrange = (form: FormData) => void;
 
+/** The whole number typed in `input`, or null when it isn't one. */
+function typedCount(input: string): number | null {
+  return /^\d+$/.test(input.trim()) ? Number(input) : null;
+}
+
 /**
  * Edits a pattern's written instructions on the spot: parts with their
  * rows, each saved as it changes. A row's actions show once it is tapped,
- * so long parts stay readable on a phone.
+ * so long parts stay readable on a phone. Rows are read in the user's
+ * stitch `terminology`.
  */
 export function InstructionsEditor({
   patternId,
   parts,
+  terminology,
 }: {
   patternId: string;
   parts: PatternPart[];
+  terminology: Terminology;
 }) {
   const t = useTranslations("Patterns.instructions");
   // Moves, copies and deletions share one action: one runs at a time.
@@ -68,6 +81,7 @@ export function InstructionsEditor({
           last={index === parts.length - 1}
           arrange={arrange}
           arranging={arranging}
+          terminology={terminology}
         />
       ))}
       <section
@@ -89,6 +103,7 @@ function PartEditor({
   last,
   arrange,
   arranging,
+  terminology,
 }: {
   part: PatternPart;
   /** Among the pattern's parts, from 1. */
@@ -96,6 +111,7 @@ function PartEditor({
   last: boolean;
   arrange: Arrange;
   arranging: boolean;
+  terminology: Terminology;
 }) {
   const t = useTranslations("Patterns.instructions");
   const [editing, setEditing] = useState(false);
@@ -177,6 +193,7 @@ function PartEditor({
               <li key={row.id} className="py-2">
                 <RowForm
                   target={{ row }}
+                  terminology={terminology}
                   onDone={() => setEditingRow(undefined)}
                   onCancel={() => setEditingRow(undefined)}
                 />
@@ -193,6 +210,7 @@ function PartEditor({
                 onEdit={() => setEditingRow(row.id)}
                 arrange={arrange}
                 arranging={arranging}
+                terminology={terminology}
               />
             ),
           )}
@@ -206,6 +224,7 @@ function PartEditor({
           )}
           <RowForm
             target={{ partId: part.id }}
+            terminology={terminology}
             // Stays open for the next row, also once the part has its first.
             onDone={() => setAddingRows(true)}
             onCancel={part.rows.length ? () => setAddingRows(false) : undefined}
@@ -235,6 +254,7 @@ function RowItem({
   onEdit,
   arrange,
   arranging,
+  terminology,
 }: {
   row: PatternRow;
   last: boolean;
@@ -243,10 +263,15 @@ function RowItem({
   onEdit: () => void;
   arrange: Arrange;
   arranging: boolean;
+  terminology: Terminology;
 }) {
   const t = useTranslations("Patterns.instructions");
   const target = { of: "row", id: row.id } as const;
   const actionsId = useId();
+  const mismatch = countMismatch(
+    parseCrochetRow(row.instruction, terminology),
+    row.stitchCount,
+  );
 
   return (
     <li className="flex flex-col border-b last:border-b-0">
@@ -259,6 +284,7 @@ function RowItem({
       >
         <RowText row={row} />
       </button>
+      {mismatch && <CountMismatch mismatch={mismatch} className="pb-2 pl-9" />}
       {selected && (
         <div
           id={actionsId}
@@ -482,10 +508,12 @@ function PartForm({
  */
 function RowForm({
   target,
+  terminology,
   onDone,
   onCancel,
 }: {
   target: { partId: string } | { row: PatternRow };
+  terminology: Terminology;
   onDone?: () => void;
   onCancel?: () => void;
 }) {
@@ -522,6 +550,20 @@ function RowForm({
   const instructionId = useId();
   const stitchCountId = useId();
   const noteId = useId();
+  const mismatchId = useId();
+  const parsed = parseCrochetRow(draft.instruction, terminology);
+  const mismatch = countMismatch(parsed, typedCount(draft.stitchCount));
+
+  /** Puts what a stitch bar button types at the instruction's cursor. */
+  function insert(insertion: Insertion) {
+    const field = instructionRef.current;
+    if (!field) return;
+    const { value, cursor } = insertNotation(field, insertion);
+    // Rendered now, so the cursor goes where the new value has it.
+    flushSync(() => setDraft((draft) => ({ ...draft, instruction: value })));
+    field.focus();
+    field.setSelectionRange(cursor, cursor);
+  }
 
   return (
     <form action={action} className="flex flex-col gap-3">
@@ -561,6 +603,8 @@ function RowForm({
           }}
           className="min-h-10"
         />
+        <StitchBar terminology={terminology} onInsert={insert} />
+        <RowPreview row={parsed} terminology={terminology} />
       </div>
       <div className="grid grid-cols-[6rem_1fr] gap-3">
         <div className="flex flex-col gap-2">
@@ -569,7 +613,11 @@ function RowForm({
             id={stitchCountId}
             name="stitchCount"
             inputMode="numeric"
-            aria-describedby={`${stitchCountId}-hint`}
+            aria-describedby={
+              mismatch
+                ? `${stitchCountId}-hint ${mismatchId}`
+                : `${stitchCountId}-hint`
+            }
             value={draft.stitchCount}
             onChange={(event) =>
               setDraft({ ...draft, stitchCount: event.target.value })
@@ -596,6 +644,13 @@ function RowForm({
         >
           {t("stitchCountHint")}
         </p>
+        {mismatch && (
+          <CountMismatch
+            id={mismatchId}
+            mismatch={mismatch}
+            className="col-span-2"
+          />
+        )}
       </div>
       <PatternFormError code={state.error} />
       <FormButtons

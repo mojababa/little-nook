@@ -244,6 +244,17 @@
         "title": "Language",
         "hint": "Saved to your account, so it follows you to every device you log in on."
       },
+      "stitches": {
+        "title": "Stitch terminology",
+        "hint": "The stitch names you write rows in and read them back in. US and UK patterns name stitches differently: a US single crochet (sc) is a UK double crochet (dc).",
+        "us": "US terms",
+        "usExample": "sc, hdc, dc, tr",
+        "uk": "UK terms",
+        "ukExample": "dc, htr, tr, dtr",
+        "save": "Save terminology",
+        "saving": "Saving…",
+        "saved": "Saved."
+      },
       "profile": {
         "title": "Profile",
         "name": "Your name",
@@ -315,7 +326,8 @@
         "unsupported-file-type": "Choose a JPEG, PNG, WebP or GIF picture.",
         "file-too-large": "That picture is too big: it can be up to {imageMb} MB.",
         "upload-missing": "The upload didn't finish. Try again.",
-        "upload-failed": "The upload failed. Check your connection and try again."
+        "upload-failed": "The upload failed. Check your connection and try again.",
+        "unsupported-terminology": "Choose US or UK terms."
       }
     }
   },
@@ -618,7 +630,15 @@
       "delete": "Delete",
       "partActions": "{name}: actions",
       "rowActions": "Row {number}: actions",
-      "confirmDeletePart": "Delete the part {name} with its rows? This can't be undone."
+      "confirmDeletePart": "Delete the part {name} with its rows? This can't be undone.",
+      "stitchBar": "Stitch buttons",
+      "insert": "Insert {text}",
+      "group": "Group",
+      "repeat": "Repeat",
+      "preview": "Reads as",
+      "readsAs": "{count, plural, one {Reads as # stitch:} other {Reads as # stitches:}}",
+      "notRead": "Not read as stitches: it's saved as written.",
+      "mismatch": "The stitches add up to {parsed}, not {expected}."
     },
     "lifecycle": {
       "archive": "Archive",

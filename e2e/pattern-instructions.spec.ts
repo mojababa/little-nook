@@ -138,3 +138,69 @@ test("maker writes a pattern's instructions part by part, row by row", async ({
   await page.getByRole("button", { name: "Filter" }).click();
   await expect(page.getByRole("link", { name: /Sleepy bunny/ })).toBeVisible();
 });
+
+test("maker types rows with the stitch buttons, in their own terms", async ({
+  page,
+}) => {
+  const email = newEmailAddress();
+  await signUp(page, email);
+  await verifyEmail(page, email);
+
+  await page.goto("/patterns/new");
+  await page.getByLabel("Name").fill("Round cushion");
+  await page.getByRole("button", { name: "Add pattern" }).click();
+  await page.getByRole("link", { name: "Write instructions" }).click();
+  const addPart = page.getByRole("region", { name: "Add part" });
+  await addPart.getByLabel("Part name").fill("Top");
+  await addPart.getByRole("button", { name: "Add part" }).click();
+
+  // The buttons type at the cursor, joined the way rows are written.
+  const top = partSection(page, "Top");
+  const bar = top.getByRole("group", { name: "Stitch buttons" });
+  const instruction = top.getByLabel("Instruction");
+  await instruction.fill("6");
+  await bar.getByRole("button", { name: "Insert sc" }).click();
+  await expect(instruction).toHaveValue("6 sc");
+  await bar.getByRole("button", { name: "Insert Group" }).click();
+  await bar.getByRole("button", { name: "Insert sc" }).click();
+  await bar.getByRole("button", { name: "Insert inc" }).click();
+  await expect(instruction).toHaveValue("6 sc, (sc, inc)");
+  await expect(instruction).toBeFocused();
+  await page.keyboard.press("End");
+  await bar.getByRole("button", { name: "Insert Repeat" }).click();
+  await page.keyboard.type("6");
+  await expect(instruction).toHaveValue("6 sc, (sc, inc) x6");
+
+  // The row is read as stitches, repeats and all.
+  await expect(top.getByText("Reads as 24 stitches:")).toBeVisible();
+  await expect(
+    top.getByRole("list", { name: "Reads as" }).getByRole("listitem"),
+  ).toHaveCount(18);
+
+  // A count that doesn't add up is pointed out, before and after saving.
+  await top.getByLabel("Stitches").fill("20");
+  await expect(
+    top.getByText("The stitches add up to 24, not 20."),
+  ).toBeVisible();
+  await top.getByRole("button", { name: "Add row" }).click();
+  await expect(instruction).toHaveValue("");
+  await expect(
+    top.getByText("The stitches add up to 24, not 20."),
+  ).toBeVisible();
+
+  // Rows it can't read are saved as written.
+  await instruction.fill("sc in each st around");
+  await expect(top.getByText("Not read as stitches")).toBeVisible();
+
+  // In UK terms, the buttons and rows use UK names.
+  await page.goto("/settings");
+  await page.getByLabel("UK terms").check();
+  await page.getByRole("button", { name: "Save terminology" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.goBack();
+  await page.reload();
+  await top.getByRole("button", { name: "Add row" }).click();
+  await expect(bar.getByRole("button", { name: "Insert htr" })).toBeVisible();
+  await instruction.fill("dc 4, htr2tog");
+  await expect(top.getByText("Reads as 5 stitches:")).toBeVisible();
+});

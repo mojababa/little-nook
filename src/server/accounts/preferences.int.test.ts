@@ -1,6 +1,11 @@
 import { describe, expect } from "vitest";
 
-import { getUserLocale, setUserLocale } from "@/server/accounts/preferences";
+import {
+  getStitchTerminology,
+  getUserLocale,
+  setStitchTerminology,
+  setUserLocale,
+} from "@/server/accounts/preferences";
 import {
   createTestAuth,
   signUp,
@@ -54,5 +59,42 @@ describe("the user's language", () => {
       error: "unsupported-locale",
     });
     expect(await getUserLocale(testDb(), user.id)).toBe("en");
+  });
+});
+
+describe("the user's stitch terminology", () => {
+  test("is US for a new account by default", async () => {
+    const user = await newUser();
+
+    expect(await getStitchTerminology(testDb(), user.id)).toBe("us");
+  });
+
+  test("can be changed to UK and back, for that user only", async () => {
+    const ana = await newUser("Ana");
+    const mila = await newUser("Mila");
+
+    expect(
+      await setStitchTerminology(testDb(), {
+        userId: ana.id,
+        terminology: "uk",
+      }),
+    ).toEqual({ ok: true, value: undefined });
+    expect(await getStitchTerminology(testDb(), ana.id)).toBe("uk");
+    expect(await getStitchTerminology(testDb(), mila.id)).toBe("us");
+
+    await setStitchTerminology(testDb(), { userId: ana.id, terminology: "us" });
+    expect(await getStitchTerminology(testDb(), ana.id)).toBe("us");
+  });
+
+  test("refuses a terminology there is none of", async () => {
+    const user = await newUser();
+
+    expect(
+      await setStitchTerminology(testDb(), {
+        userId: user.id,
+        terminology: "au",
+      }),
+    ).toEqual({ ok: false, error: "unsupported-terminology" });
+    expect(await getStitchTerminology(testDb(), user.id)).toBe("us");
   });
 });
