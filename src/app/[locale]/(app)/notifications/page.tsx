@@ -92,7 +92,9 @@ function NotificationEntry({ notification }: { notification: Notification }) {
         </form>
         <span className="text-sm">
           {variant.threshold === null
-            ? t("Inventory.onHand", { quantity: quantity(variant.available) })
+            ? t("Inventory.available", {
+                quantity: quantity(variant.available),
+              })
             : t("Notifications.left", {
                 quantity: quantity(variant.available),
                 threshold: quantity(variant.threshold),

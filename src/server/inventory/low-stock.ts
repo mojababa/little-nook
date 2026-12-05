@@ -4,7 +4,8 @@ import { maxQuantity, parseQuantity } from "@/server/typed-numbers";
 
 // A variant runs low when its Available quantity drops to or below its
 // threshold: its own, or else its category's default. Without either it
-// never does. (Available equals On hand until reservations exist.)
+// never does. Available is On hand less what projects In progress or
+// Paused reserve, so reserving runs a variant low as using it up does.
 
 export type LowStock = {
   /** The variant's own threshold; null to use its category's default. */

@@ -23,6 +23,7 @@ import {
   canMove,
   isProjectStatus,
   projectStatuses,
+  reserves,
   type ProjectStatus,
 } from "@/lib/projects";
 import { getWorkspace } from "@/server/accounts/workspaces";
@@ -33,9 +34,16 @@ import {
   type StorageContext,
 } from "@/server/files/files";
 import { isId } from "@/server/inventory/values";
+import { refreshLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
 import { parseMoney } from "@/server/typed-numbers";
 
+import {
+  projectMaterialCopies,
+  projectShortfalls,
+  usedVariants,
+  type Shortfall,
+} from "./materials";
 import { partProgress } from "./progress";
 
 import {
@@ -246,31 +254,48 @@ const projectWith = (ctx: { workspaceId: string }, id: string) =>
 /**
  * Moves the project to the board column `to`, as the project state
  * machine (`canMove`) allows. Moving to its own column changes nothing.
+ * Starting work reserves its materials and moving back to Wishlist or
+ * Planned releases them (`reserves`); a move that starts reserving warns
+ * of what the project is short of.
  */
 export async function moveProject(
   ctx: WorkspaceContext,
   input: { id: string; to: string },
 ): Promise<
-  Result<undefined, "not-found" | "invalid-status" | "move-not-allowed">
+  Result<
+    { shortfalls: Shortfall[] },
+    "not-found" | "invalid-status" | "move-not-allowed"
+  >
 > {
   const { id, to } = input;
   if (!isProjectStatus(to)) return err("invalid-status");
   if (!isId(id)) return err("not-found");
-  return ctx.db.transaction(async (tx) => {
+  const result = await ctx.db.transaction(async (tx) => {
+    const scope = { db: tx, workspaceId: ctx.workspaceId };
     const [project] = await tx
       .select({ status: projects.status })
       .from(projects)
       .where(projectWith(ctx, id))
       .for("update");
     if (!project) return err("not-found");
-    if (project.status === to) return ok();
+    if (project.status === to) return ok({ reserving: false, shortfalls: [] });
     if (!canMove(project.status, to)) return err("move-not-allowed");
     await tx
       .update(projects)
       .set({ status: to, movedAt: new Date() })
       .where(eq(projects.id, id));
-    return ok();
+    const reserving = reserves(project.status) !== reserves(to);
+    return ok({
+      reserving,
+      // Only a move that reserves anew can leave the project short.
+      shortfalls:
+        reserving && reserves(to) ? await projectShortfalls(scope, id) : [],
+    });
   });
+  if (!result.ok) return result;
+  const { reserving, shortfalls } = result.value;
+  if (reserving) await refreshLowStock(ctx, await usedVariants(ctx, id));
+  return ok({ shortfalls });
 }
 
 /** Changes a project's name, client details and notes. */
@@ -306,7 +331,10 @@ export async function duplicateProject(
       .where(projectWith(ctx, id))
       .for("share");
     if (!original) return err("not-found");
-    const snapshot = projectSnapshot((await getProject(tx, id))!);
+    const snapshot = projectSnapshot(
+      (await getProject(tx, id))!,
+      await projectMaterialCopies(tx, id),
+    );
     const [project] = await tx.db
       .insert(projects)
       .values({
@@ -326,12 +354,16 @@ export async function duplicateProject(
   });
 }
 
-/** Deletes the project with its snapshot and the files it holds. */
+/**
+ * Deletes the project with its snapshot and the files it holds, releasing
+ * what it reserved.
+ */
 export async function deleteProject(
   ctx: StorageContext,
   id: string,
 ): Promise<Result<undefined, "not-found">> {
   if (!isId(id)) return err("not-found");
+  let released: string[] = [];
   const deleteStored = await ctx.db.transaction(async (tx) => {
     const [project] = await tx
       .select({ id: projects.id })
@@ -339,6 +371,7 @@ export async function deleteProject(
       .where(projectWith(ctx, id))
       .for("update");
     if (!project) return undefined;
+    released = await usedVariants({ ...ctx, db: tx }, id);
     const attached = await tx
       .select({ fileId: projectAttachments.fileId })
       .from(projectAttachments)
@@ -355,7 +388,9 @@ export async function deleteProject(
     );
   });
   if (!deleteStored) return err("not-found");
-  // Only once the database has let the project go.
+  // What it reserved is released as the database lets it go.
+  await refreshLowStock(ctx, released);
+  // Its files only once the database has let the project go.
   await deleteStored();
   return ok();
 }

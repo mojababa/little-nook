@@ -11,6 +11,7 @@ import { getWorkspace } from "@/server/accounts/workspaces";
 import { takesNewStock } from "@/server/inventory/items";
 import { getVariant } from "@/server/inventory/variants";
 import { listVariantTransactions } from "@/server/ledger/transactions";
+import { getReservations } from "@/server/projects/materials";
 import { requireWorkspaceContext } from "@/server/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,17 +38,18 @@ export default function VariantPage({
   );
 }
 
-/** A variant's details, stock and transaction history. */
+/** A variant's details, stock, transaction history and reservations. */
 async function VariantDetails({ params }: { params: Promise<{ id: string }> }) {
   const [t, ctx, { id }] = await Promise.all([
     getTranslations("Inventory"),
     requireWorkspaceContext(),
     params,
   ]);
-  const [found, history, workspace] = await Promise.all([
+  const [found, history, workspace, reservations] = await Promise.all([
     getVariant(ctx, id),
     listVariantTransactions(ctx, id),
     getWorkspace(ctx),
+    getReservations(ctx, id),
   ]);
   if (!found) notFound();
   const { item, variant } = found;
@@ -86,6 +88,7 @@ async function VariantDetails({ params }: { params: Promise<{ id: string }> }) {
         currency={workspace.currency}
         categoryDefault={item.category.defaultLowStockThreshold}
         active={active}
+        reservations={reservations}
         history={history}
       />
     </>

@@ -367,6 +367,8 @@
     "archived": "Arhivirano",
     "unnamed": "Bez naziva",
     "onHand": "Na stanju: {quantity}",
+    "reserved": "Rezervisano: {quantity}",
+    "available": "Dostupno: {quantity}",
     "units": {
       "piece": "{count, plural, one {# komad} few {# komada} other {# komada}}",
       "skein": "{count, plural, one {# klupko} few {# klupka} other {# klupaka}}",
@@ -534,6 +536,12 @@
       "hintNoDefault": "Ostavi prazno za bez upozorenja: kategorija nema podrazumevanu vrednost.",
       "current": "Upozorenje stiže na {quantity} ili manje.",
       "none": "Upozorenje o niskom stanju nije podešeno."
+    },
+    "reservations": {
+      "title": "Rezervisano za",
+      "hint": "Projekti u izradi ili na pauzi zadržavaju ono što planiraju da iskoriste, pa to nije dostupno za drugo.",
+      "none": "Nijedan projekat ga ne rezerviše.",
+      "entry": "{status} · {quantity}"
     }
   },
   "Patterns": {
@@ -821,7 +829,11 @@
       "unsupported-file-type": "Kao fotografiju možeš dodati samo sliku u formatu JPEG, PNG, WebP ili GIF.",
       "file-too-large": "Fotografija je prevelika: može imati do {imageMb} MB.",
       "upload-missing": "Otpremanje nije završeno. Pokušaj ponovo.",
-      "upload-failed": "Otpremanje nije uspelo. Proveri vezu i pokušaj ponovo."
+      "upload-failed": "Otpremanje nije uspelo. Proveri vezu i pokušaj ponovo.",
+      "variant-not-found": "Taj materijal je arhiviran, više ne postoji ili nije vrste koja je ovde potrebna. Osveži stranicu i izaberi ponovo.",
+      "invalid-quantity": "Unesi količinu veću od 0, sa najviše 3 decimale i bez tačke za hiljade.",
+      "variant-required": "Dodatni materijal mora imati izabranu stavku iz inventara. Umesto toga ga ukloni.",
+      "from-pattern": "Ovaj materijal potiče iz šeme, pa ostaje: umesto toga poništi izbor."
     },
     "dnd": {
       "instructions": "Da pomeriš projekat u drugu kolonu, pritisni razmak ili Enter na njegovoj ručici. Strelicama levo i desno izaberi kolonu, pa pritisni razmak ili Enter da ga spustiš tamo, ili Escape da odustaneš.",
@@ -901,6 +913,44 @@
       "useAsCover": "Postavi kao naslovnu",
       "delete": "Obriši fotografiju",
       "confirmDelete": "Obrisati ovu fotografiju? Trajno se briše."
+    },
+    "materials": {
+      "title": "Materijal",
+      "reservingHint": "Rezervisan iz tvog inventara dok je projekat u izradi ili na pauzi.",
+      "plannedHint": "Rezerviše se iz tvog inventara kada projekat pređe u izradu.",
+      "none": "Još nema materijala. Dodaj ono što ovaj komad koristi, da ga rezervišeš iz inventara.",
+      "patternAmount": "Šema: {quantity}",
+      "extra": "Dodatno",
+      "notChosen": "Još nije izabrano",
+      "planned": "Planirano: {quantity}",
+      "available": "Dostupno: {quantity}",
+      "archived": "arhivirano",
+      "short": "Nedostaje {quantity}",
+      "choose": "Izaberi",
+      "change": "Promeni",
+      "chooseTitle": "{label}: šta koristiš",
+      "chooseIntro": "Izaberi šta ovaj put koristiš iz inventara i koliko.",
+      "add": "Dodaj materijal",
+      "addTitle": "Dodaj materijal",
+      "addIntro": "Nešto što šema ne navodi, npr. dodatnu boju ili dugme.",
+      "supply": "Iz inventara",
+      "pickSupply": "Izaberi…",
+      "noSupply": "Još ništa",
+      "noSupplies": "U inventaru još nemaš ništa ove vrste.",
+      "quantity": "Količina",
+      "quantityIn": "Količina ({unit})",
+      "quantityHint": "Koliko planiraš da iskoristiš.",
+      "availableNow": "Trenutno dostupno: {quantity}",
+      "save": "Sačuvaj",
+      "saving": "Čuva se…",
+      "cancel": "Otkaži",
+      "remove": "Ukloni",
+      "confirmRemove": "Ukloniti ovaj materijal iz projekta? Ono što rezerviše biće oslobođeno."
+    },
+    "shortfall": {
+      "title": "Nema dovoljno na stanju",
+      "hint": "Svejedno je rezervisano. Dokupi pre nego što ti zatreba.",
+      "entry": "{name}: nedostaje {quantity}"
     }
   },
   "Workspace": {

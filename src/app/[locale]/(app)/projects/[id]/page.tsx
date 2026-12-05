@@ -15,6 +15,7 @@ import {
   ProgressTracker,
   RowCounter,
 } from "@/components/projects/progress-tracker";
+import { ProjectMaterials } from "@/components/projects/project-materials";
 import { ProjectPhotos } from "@/components/projects/project-photos";
 import {
   ProjectFiles,
@@ -25,8 +26,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { startOfDay } from "@/lib/dates";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
 import { fromMinorUnits, moneyFormat } from "@/lib/money";
+import { reserves } from "@/lib/projects";
 import { getStitchTerminology } from "@/server/accounts/preferences";
 import { getWorkspace } from "@/server/accounts/workspaces";
+import {
+  getProjectMaterials,
+  getVariantChoices,
+} from "@/server/projects/materials";
 import { getProject } from "@/server/projects/projects";
 import { getWorkTime, runningTimer } from "@/server/projects/work-sessions";
 import { requireWorkspaceContext } from "@/server/session";
@@ -63,14 +69,23 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
     requireWorkspaceContext(),
     params,
   ]);
-  const [project, workspace, terminology, workTime, running] =
-    await Promise.all([
-      getProject(ctx, id),
-      getWorkspace(ctx),
-      getStitchTerminology(ctx),
-      getWorkTime(ctx, id),
-      runningTimer(ctx),
-    ]);
+  const [
+    project,
+    workspace,
+    terminology,
+    workTime,
+    running,
+    materials,
+    choices,
+  ] = await Promise.all([
+    getProject(ctx, id),
+    getWorkspace(ctx),
+    getStitchTerminology(ctx),
+    getWorkTime(ctx, id),
+    runningTimer(ctx),
+    getProjectMaterials(ctx, id),
+    getVariantChoices(ctx),
+  ]);
   if (!project || !workTime) notFound();
   // The maker's own cover photo, else the pattern's cover.
   const cover =
@@ -165,6 +180,12 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </dl>
       )}
+      <ProjectMaterials
+        projectId={project.id}
+        materials={materials}
+        choices={choices}
+        reserving={reserves(project.status)}
+      />
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold tracking-tight">
           {t("project.notes")}

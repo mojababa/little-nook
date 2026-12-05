@@ -17,6 +17,7 @@ import {
 import { canMove, projectStatuses, type ProjectStatus } from "@/lib/projects";
 
 import { ProjectFormError } from "./project-form-error";
+import { ShortfallWarning } from "./shortfall-warning";
 
 const initialState: FormState = { error: null };
 
@@ -74,6 +75,7 @@ export function ProjectMove({
         </Button>
       </div>
       <ProjectFormError code={state.error} />
+      <ShortfallWarning shortfalls={state.shortfalls} />
     </form>
   );
 }

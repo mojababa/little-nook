@@ -14,6 +14,12 @@ import {
   preparePhotoUpload,
   setCoverPhoto,
 } from "@/server/projects/photos";
+import {
+  addExtraMaterial,
+  removeMaterial,
+  setMaterialVariant,
+  type Shortfall,
+} from "@/server/projects/materials";
 import { countRow, setBookmark, setRowDone } from "@/server/projects/progress";
 import {
   createProject,
@@ -43,7 +49,14 @@ import type { ProjectError } from "./errors";
 // (messages in `Projects.errors`). Every action is reachable by a direct
 // POST, so nothing here trusts the form beyond what the module checks.
 
-export type FormState = { error: ProjectError | null };
+export type FormState = {
+  error: ProjectError | null;
+  /**
+   * What the change left the project short of, as a warning: it went
+   * through all the same. Only from changes that reserve materials.
+   */
+  shortfalls?: Shortfall[];
+};
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
@@ -107,7 +120,7 @@ export async function moveProjectAction(
   });
   if (!result.ok) return { error: result.error };
   refresh();
-  return { error: null };
+  return { error: null, shortfalls: result.value.shortfalls };
 }
 
 /** Duplicates or deletes (`intent`) the project `id`. */
@@ -131,6 +144,52 @@ export async function projectAction(
     default:
       return { error: null };
   }
+}
+
+// ── Materials ─────────────────────────────────────────────────────────────────
+
+/** The form's state once a change to materials is in, with its shortfalls. */
+function withShortfalls(
+  result: Result<{ shortfalls: Shortfall[] }, ProjectError>,
+): FormState {
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null, shortfalls: result.value.shortfalls };
+}
+
+/**
+ * Sets the variant and planned quantity of the material `id`, or adds an
+ * extra one to the project `projectId` when there is no `id`.
+ */
+export async function saveMaterialAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
+  const input = {
+    variantId: text(form, "variantId"),
+    quantity: text(form, "quantity"),
+    typedIn: locale,
+  };
+  const id = text(form, "id");
+  return withShortfalls(
+    id
+      ? await setMaterialVariant(ctx, { id, ...input })
+      : await addExtraMaterial(ctx, {
+          projectId: text(form, "projectId"),
+          ...input,
+        }),
+  );
+}
+
+/** Removes the extra material `id` from its project. */
+export async function removeMaterialAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  return withShortfalls(await removeMaterial(ctx, text(form, "id")));
 }
 
 // ── Photos ────────────────────────────────────────────────────────────────────
