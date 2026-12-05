@@ -366,12 +366,14 @@ export async function deleteProject(
   let released: string[] = [];
   const deleteStored = await ctx.db.transaction(async (tx) => {
     const [project] = await tx
-      .select({ id: projects.id })
+      .select({ status: projects.status })
       .from(projects)
       .where(projectWith(ctx, id))
       .for("update");
     if (!project) return undefined;
-    released = await usedVariants({ ...ctx, db: tx }, id);
+    if (reserves(project.status)) {
+      released = await usedVariants({ ...ctx, db: tx }, id);
+    }
     const attached = await tx
       .select({ fileId: projectAttachments.fileId })
       .from(projectAttachments)

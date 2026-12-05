@@ -31,9 +31,9 @@ export function ShortfallWarning({
         <p className="font-medium">{t("Projects.shortfall.title")}</p>
         <ul>
           {shortfalls.map((shortfall) => (
-            <li key={shortfall.variantId}>
+            <li key={shortfall.id}>
               {t("Projects.shortfall.entry", {
-                name: supplyName(shortfall.itemName, shortfall.name),
+                name: supplyName(shortfall),
                 quantity: t(`Inventory.units.${shortfall.unit}`, {
                   count: shortfall.short,
                 }),

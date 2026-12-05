@@ -1,4 +1,4 @@
-import type { Db } from "@/db/client";
+import type { Db, Executor } from "@/db/client";
 
 /**
  * Passed as the first argument to every domain service function.
@@ -9,3 +9,6 @@ export type WorkspaceContext = {
   db: Db;
   workspaceId: string;
 };
+
+/** A workspace context whose queries may run in a transaction in progress. */
+export type WorkspaceScope = { db: Executor; workspaceId: string };

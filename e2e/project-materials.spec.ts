@@ -42,8 +42,9 @@ test("maker maps a project's materials and reserves them", async ({ page }) => {
   await page.goto("/projects/new");
   await page.getByLabel("Pattern").selectOption({ label: "Sleepy bunny" });
   await page.getByRole("button", { name: "Start project" }).click();
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-  const project = page.url();
+  // Setting it up goes on at its materials: Color A has no supply yet.
+  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}#materials$/);
+  const project = page.url().replace(/#.*/, "");
   const materials = page.getByRole("region", { name: "Materials" });
   const colorA = materials.getByRole("listitem").filter({ hasText: "Color A" });
   await expect(colorA).toContainText("Not chosen yet");

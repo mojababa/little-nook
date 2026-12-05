@@ -1,16 +1,17 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { projectMaterials, projects, transactions } from "@/db/schema";
-import type { Executor } from "@/db/client";
+
 import { reservingStatuses } from "@/lib/projects";
 import { quantityDigits } from "@/lib/units";
+import type { WorkspaceScope } from "@/server/context";
 
 export type Stock = {
   /** The sum of the variant's stock changes, in its item's unit. */
   onHand: number;
   /**
-   * What projects In progress or Paused have reserved of it: the sum of
-   * their materials' planned quantities.
+   * What projects in a reserving status (`reservingStatuses`) have
+   * reserved of it: the sum of their materials' planned quantities.
    */
   reserved: number;
   /** On hand less Reserved: free to use. Below 0 when over-reserved. */
@@ -38,7 +39,7 @@ const isPurchase = sql`${transactions.type} = 'purchase'`;
  * returns for each of them.
  */
 export async function stockOf(
-  ctx: { db: Executor; workspaceId: string },
+  ctx: WorkspaceScope,
   variantIds: string[],
 ): Promise<(variantId: string) => Stock> {
   if (!variantIds.length) return () => noStock;
@@ -91,7 +92,7 @@ export function isReserving() {
 
 /** What the workspace's projects reserve of `variantIds`, by variant. */
 async function reservedOf(
-  ctx: { db: Executor; workspaceId: string },
+  ctx: WorkspaceScope,
   variantIds: string[],
 ): Promise<Map<string, number>> {
   const rows = await ctx.db

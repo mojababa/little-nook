@@ -16,6 +16,7 @@ import {
 } from "@/server/projects/photos";
 import {
   addExtraMaterial,
+  getProjectMaterials,
   removeMaterial,
   setMaterialVariant,
   type Shortfall,
@@ -80,7 +81,11 @@ async function detailsInput(form: FormData) {
   };
 }
 
-/** Starts a project, freeform or from the pattern `patternId`. */
+/**
+ * Starts a project, freeform or from the pattern `patternId`. Setting it
+ * up goes on at its materials while any of its pattern's slots still need
+ * a supply chosen.
+ */
 export async function createProjectAction(
   _previous: FormState,
   form: FormData,
@@ -91,7 +96,11 @@ export async function createProjectAction(
     ...(await detailsInput(form)),
   });
   if (!result.ok) return { error: result.error };
-  redirect(`/projects/${result.value.id}`);
+  const { id } = result.value;
+  const unmapped = (await getProjectMaterials(ctx, id)).some(
+    (material) => !material.variant,
+  );
+  redirect(`/projects/${id}${unmapped ? "#materials" : ""}`);
 }
 
 export async function updateProjectAction(
@@ -189,7 +198,7 @@ export async function removeMaterialAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
-  return withShortfalls(await removeMaterial(ctx, text(form, "id")));
+  return settled(await removeMaterial(ctx, text(form, "id")));
 }
 
 // ── Photos ────────────────────────────────────────────────────────────────────

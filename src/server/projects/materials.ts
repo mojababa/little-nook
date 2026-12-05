@@ -11,7 +11,6 @@ import {
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import type { Executor } from "@/db/client";
 import {
   categories,
   items,
@@ -24,7 +23,7 @@ import type { Locale } from "@/i18n/config";
 import { plannedQuantity } from "@/lib/materials";
 import { reserves, type ProjectStatus } from "@/lib/projects";
 import type { ItemUnit } from "@/lib/units";
-import type { WorkspaceContext } from "@/server/context";
+import type { WorkspaceContext, WorkspaceScope } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { isReserving, stockOf, type Stock } from "@/server/ledger/stock";
 import { refreshLowStock } from "@/server/notifications/notifications";
@@ -37,11 +36,21 @@ import {
 
 // A project's materials: its pattern's material slots, each mapped to the
 // variant used this time with a planned quantity, and extras the pattern
-// doesn't list. While the project is In progress or Paused, its materials
-// reserve those quantities: see `stockOf` for Reserved and Available.
+// doesn't list. While the project is in a reserving status
+// (`reservingStatuses`), its materials reserve those quantities: see
+// `stockOf` for Reserved and Available.
 
-/** A workspace context whose queries may run in a transaction in progress. */
-type Scope = { db: Executor; workspaceId: string };
+/**
+ * A variant as a project's materials name it: "Cotton DK – Green" (see
+ * `supplyName`), counted in its item's unit.
+ */
+export type Supply = {
+  id: string;
+  /** Empty for the default variant of an item without variations. */
+  name: string;
+  itemName: string;
+  unit: ItemUnit;
+};
 
 export type ProjectMaterial = {
   id: string;
@@ -57,21 +66,18 @@ export type ProjectMaterial = {
     unit: ItemUnit;
   } | null;
   /** The variant used, with its stock; null for a slot not mapped yet. */
-  variant: {
-    id: string;
-    /** Empty for the default variant of an item without variations. */
-    name: string;
-    itemId: string;
-    itemName: string;
-    unit: ItemUnit;
-    gramsPerSkein: number | null;
-    metersPerSkein: number | null;
-    /** Whether it, its item or its category is archived. */
-    archived: boolean;
-    onHand: number;
-    reserved: number;
-    available: number;
-  } | null;
+  variant:
+    | (Supply & {
+        itemId: string;
+        gramsPerSkein: number | null;
+        metersPerSkein: number | null;
+        /** Whether it, its item or its category is archived. */
+        archived: boolean;
+        onHand: number;
+        reserved: number;
+        available: number;
+      })
+    | null;
   /** Planned, in the variant's item's unit; null without a variant. */
   quantity: number | null;
 };
@@ -89,7 +95,7 @@ export type MaterialCopy = Omit<
  * use and the slot's amount relates to how the item is counted.
  */
 export async function patternMaterials(
-  ctx: Scope,
+  ctx: WorkspaceScope,
   patternId: string,
 ): Promise<MaterialCopy[]> {
   const slots = await ctx.db
@@ -175,7 +181,7 @@ export async function patternMaterials(
 
 /** The materials of the project `projectId`, to copy into another. */
 export async function projectMaterialCopies(
-  ctx: Scope,
+  ctx: WorkspaceScope,
   projectId: string,
 ): Promise<MaterialCopy[]> {
   return ctx.db
@@ -195,7 +201,7 @@ export async function projectMaterialCopies(
 
 /** Gives the new project `projectId` the materials `copies`, in order. */
 export async function writeMaterials(
-  ctx: Scope,
+  ctx: WorkspaceScope,
   projectId: string,
   copies: MaterialCopy[],
 ): Promise<void> {
@@ -211,12 +217,12 @@ export async function writeMaterials(
 }
 
 /** The condition picking the workspace's project `id`. */
-function projectWith(ctx: Scope, id: string) {
+function projectWith(ctx: WorkspaceScope, id: string) {
   return and(eq(projects.id, id), eq(projects.workspaceId, ctx.workspaceId))!;
 }
 
 /** The condition picking the workspace's materials of `projectId`. */
-function materialsOf(ctx: Scope, projectId: string) {
+function materialsOf(ctx: WorkspaceScope, projectId: string) {
   return and(
     eq(projectMaterials.projectId, projectId),
     eq(projectMaterials.workspaceId, ctx.workspaceId),
@@ -228,7 +234,7 @@ function materialsOf(ctx: Scope, projectId: string) {
  * their variants' stock. Empty for a project without any, or no project.
  */
 export async function getProjectMaterials(
-  ctx: Scope,
+  ctx: WorkspaceScope,
   projectId: string,
 ): Promise<ProjectMaterial[]> {
   const rows = await ctx.db
@@ -306,53 +312,62 @@ function withoutCost({ onHand, reserved, available }: Stock) {
 }
 
 /**
- * A variant a project reserves more of than is free: what reserving it
- * left Available at, as a quantity to buy. A warning, not a refusal.
+ * A variant a project reserves more of than is free: how much of what the
+ * project reserves isn't there, as a quantity to buy. A warning, not a
+ * refusal.
  */
-export type Shortfall = {
-  variantId: string;
-  /** Empty for the default variant of an item without variations. */
-  name: string;
-  itemName: string;
-  unit: ItemUnit;
-  /** Above 0, in `unit`: how far Available is below 0. */
+export type Shortfall = Supply & {
+  /**
+   * Above 0, in `unit`: how far Available is below 0, but no more than
+   * the project reserves of it, so another project's deficit isn't
+   * reported as this one's.
+   */
   short: number;
 };
 
 /**
- * The shortfalls of the variants the project `projectId` reserves, by
- * item and variant name. None while it doesn't reserve its materials.
+ * The shortfalls of the variants the project `projectId` reserves (only
+ * those among `variantIds`, when given), by item and variant name. None
+ * while it doesn't reserve its materials.
  */
 export async function projectShortfalls(
-  ctx: Scope,
+  ctx: WorkspaceScope,
   projectId: string,
+  variantIds?: string[],
 ): Promise<Shortfall[]> {
+  if (variantIds?.length === 0) return [];
   const [project] = await ctx.db
     .select({ status: projects.status })
     .from(projects)
     .where(projectWith(ctx, projectId));
   if (!project || !reserves(project.status)) return [];
   const used = await ctx.db
-    .selectDistinct({
+    .select({
       id: variants.id,
       name: variants.name,
       itemName: items.name,
       unit: items.unit,
+      reserved: sql<string>`sum(${projectMaterials.quantity})`,
     })
     .from(projectMaterials)
     .innerJoin(variants, eq(variants.id, projectMaterials.variantId))
     .innerJoin(items, eq(items.id, variants.itemId))
-    .where(materialsOf(ctx, projectId))
+    .where(
+      and(
+        materialsOf(ctx, projectId),
+        variantIds && inArray(variants.id, variantIds),
+      ),
+    )
+    .groupBy(variants.id, items.id)
     .orderBy(asc(items.name), asc(variants.name));
   const stock = await stockOf(
     ctx,
     used.map((variant) => variant.id),
   );
-  return used.flatMap(({ id, ...variant }) => {
-    const { available } = stock(id);
-    return available < 0
-      ? [{ variantId: id, ...variant, short: -available }]
-      : [];
+  return used.flatMap(({ reserved, ...supply }) => {
+    const { available } = stock(supply.id);
+    if (available >= 0) return [];
+    return [{ ...supply, short: Math.min(-available, Number(reserved)) }];
   });
 }
 
@@ -384,7 +399,7 @@ function validQuantity(input: VariantInput) {
  * already (`kept`), and of the slot's category when given.
  */
 async function usableVariant(
-  ctx: Scope,
+  ctx: WorkspaceScope,
   variantId: string,
   { kept, categoryId }: { kept: string | null; categoryId: string | null },
 ): Promise<boolean> {
@@ -420,7 +435,7 @@ async function usableVariant(
  * materials change one at a time and not while it moves. Its status, or
  * undefined when the workspace has no such project.
  */
-async function lockProject(ctx: Scope, projectId: string) {
+async function lockProject(ctx: WorkspaceScope, projectId: string) {
   const [project] = await ctx.db
     .select({ status: projects.status })
     .from(projects)
@@ -433,7 +448,7 @@ async function lockProject(ctx: Scope, projectId: string) {
  * The workspace's material `id`, with its project locked. Undefined when
  * there is no such material.
  */
-async function lockMaterial(ctx: Scope, id: string) {
+async function lockMaterial(ctx: WorkspaceScope, id: string) {
   if (!isId(id)) return undefined;
   const [found] = await ctx.db
     .select({ projectId: projectMaterials.projectId })
@@ -455,7 +470,7 @@ async function lockMaterial(ctx: Scope, id: string) {
 }
 
 /** The condition picking the workspace's material `id`. */
-function materialWith(ctx: Scope, id: string) {
+function materialWith(ctx: WorkspaceScope, id: string) {
   return and(
     eq(projectMaterials.id, id),
     eq(projectMaterials.workspaceId, ctx.workspaceId),
@@ -503,7 +518,11 @@ export async function setMaterialVariant(
       .where(materialWith(scope, material.id));
     return ok({
       changed: [material.variantId, variantId],
-      shortfalls: await projectShortfalls(scope, material.projectId),
+      shortfalls: await projectShortfalls(
+        scope,
+        material.projectId,
+        distinctIds([variantId]),
+      ),
     });
   });
   if (!result.ok) return result;
@@ -555,7 +574,7 @@ export async function addExtraMaterial(
       .returning({ id: projectMaterials.id });
     return ok({
       id: material.id,
-      shortfalls: await projectShortfalls(scope, input.projectId),
+      shortfalls: await projectShortfalls(scope, input.projectId, [variantId]),
     });
   });
   if (result.ok) await refreshLowStock(ctx, [variantId]);
@@ -569,7 +588,7 @@ export async function addExtraMaterial(
 export async function removeMaterial(
   ctx: WorkspaceContext,
   id: string,
-): Promise<Result<WithShortfalls, "not-found" | "from-pattern">> {
+): Promise<Result<undefined, "not-found" | "from-pattern">> {
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const material = await lockMaterial(scope, id);
@@ -585,19 +604,16 @@ export async function removeMaterial(
           gt(projectMaterials.position, material.position),
         ),
       );
-    return ok({
-      variantId: material.variantId,
-      shortfalls: await projectShortfalls(scope, material.projectId),
-    });
+    return ok({ variantId: material.variantId });
   });
   if (!result.ok) return result;
   await refreshLowStock(ctx, distinctIds([result.value.variantId]));
-  return ok({ shortfalls: result.value.shortfalls });
+  return ok();
 }
 
 /** The variants the project `projectId`'s materials use. */
 export async function usedVariants(
-  ctx: Scope,
+  ctx: WorkspaceScope,
   projectId: string,
 ): Promise<string[]> {
   const rows = await ctx.db
@@ -617,11 +633,11 @@ export type Reservation = {
 };
 
 /**
- * The workspace's projects reserving its variant `variantId`: those In
- * progress or Paused whose materials use it, the latest moved first.
+ * The workspace's projects reserving its variant `variantId`: those in a
+ * reserving status whose materials use it, the latest moved first.
  */
 export async function getReservations(
-  ctx: Scope,
+  ctx: WorkspaceScope,
   variantId: string,
 ): Promise<Reservation[]> {
   if (!isId(variantId)) return [];
@@ -647,13 +663,8 @@ export async function getReservations(
 }
 
 /** A variant a material can use, as its form offers it. */
-export type VariantChoice = {
-  id: string;
-  /** Empty for the default variant of an item without variations. */
-  name: string;
+export type VariantChoice = Supply & {
   itemId: string;
-  itemName: string;
-  unit: ItemUnit;
   gramsPerSkein: number | null;
   metersPerSkein: number | null;
   categoryId: string;

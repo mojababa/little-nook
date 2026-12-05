@@ -127,7 +127,7 @@ export function StockSummary({
   const format = useFormatter();
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <StockLevels stock={variant} unit={unit} always className="font-medium" />
+      <StockLevels stock={variant} unit={unit} className="font-medium" />
       {variant.lowStock && <LowStockBadge />}
       <span className="text-muted-foreground">
         {variant.averageUnitCost === null

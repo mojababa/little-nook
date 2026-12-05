@@ -358,10 +358,7 @@ describe("extra materials", () => {
     );
     const colorA = await material(ctx, projectId, "Color A");
 
-    expect(await removeMaterial(ctx, extra.id)).toEqual({
-      ok: true,
-      value: { shortfalls: [] },
-    });
+    expect(await removeMaterial(ctx, extra.id)).toEqual({ ok: true });
     expect(await removeMaterial(ctx, colorA.id)).toEqual({
       ok: false,
       error: "from-pattern",
@@ -587,7 +584,7 @@ describe("a shortfall", () => {
     expect(await move(ctx, projectId, "in_progress")).toEqual({
       shortfalls: [
         {
-          variantId: creamId,
+          id: creamId,
           name: "Cream",
           itemName: "Cotton DK",
           unit: "skein",
@@ -634,7 +631,25 @@ describe("a shortfall", () => {
 
     const { shortfalls } = await move(ctx, projectId, "in_progress");
 
-    expect(shortfalls).toMatchObject([{ variantId: creamId, short: 1 }]);
+    expect(shortfalls).toMatchObject([{ id: creamId, short: 1 }]);
+  });
+
+  test("is no more than the project's own share", async ({ ctx }) => {
+    const { projectId, creamId } = await bunnyProject(ctx);
+    const other = value(await duplicateProject(ctx, projectId)).id;
+    // The other project alone takes 6 of the 5 on hand: 1 short already.
+    await setMaterialVariant(ctx, {
+      id: (await material(ctx, other, "Color A")).id,
+      variantId: creamId,
+      quantity: "6",
+    });
+    await move(ctx, other, "in_progress");
+
+    const { shortfalls } = await move(ctx, projectId, "in_progress");
+
+    // Available is now -3, but this project only reserves 2 of it.
+    expect((await stock(ctx, creamId)).available).toBe(-3);
+    expect(shortfalls).toMatchObject([{ id: creamId, short: 2 }]);
   });
 
   test("warns when a material changes while the project reserves", async ({
@@ -654,9 +669,39 @@ describe("a shortfall", () => {
     expect(added).toMatchObject({
       ok: true,
       value: {
-        shortfalls: [{ variantId: greenId, name: "Green", short: 0.5 }],
+        shortfalls: [{ id: greenId, name: "Green", short: 0.5 }],
       },
     });
+  });
+
+  test("of a material change is only of the variant it changes", async ({
+    ctx,
+  }) => {
+    const { projectId, creamId, greenId } = await bunnyProject(ctx);
+    await setMaterialVariant(ctx, {
+      id: (await material(ctx, projectId, "Color A")).id,
+      variantId: creamId,
+      quantity: "6",
+    });
+    await move(ctx, projectId, "in_progress");
+
+    const added = value(
+      await addExtraMaterial(ctx, {
+        projectId,
+        variantId: greenId,
+        quantity: "0.5",
+      }),
+    );
+    const eyes = value(
+      await setMaterialVariant(ctx, {
+        id: (await material(ctx, projectId, "Eyes")).id,
+        variantId: (await material(ctx, projectId, "Eyes")).variant!.id,
+        quantity: "3",
+      }),
+    );
+
+    expect(added.shortfalls.map(({ name }) => name)).toEqual(["Green"]);
+    expect(eyes.shortfalls).toEqual([]);
   });
 
   test("isn't reported while the project doesn't reserve", async ({ ctx }) => {

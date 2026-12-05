@@ -708,7 +708,7 @@ export const projectRows = pgTable(
  * doesn't list, which have a variant from the start.
  *
  * A material with a variant reserves that quantity of it while its project
- * is In progress or Paused (`reservingStatuses`): Reserved and Available
+ * is in a reserving status (`reservingStatuses`): Reserved and Available
  * are derived from these rows and the projects' statuses, so moving or
  * deleting a project reserves and releases with nothing else to keep in
  * step (docs/adr/0002). History to the inventory: it refers to its category

@@ -41,6 +41,21 @@ import { supplyName } from "./supply-name";
 const initialState: FormState = { error: null };
 
 /**
+ * `action` as a form's action state, calling `onSettled` with what it
+ * returned once it goes through (not when it's refused).
+ */
+function useSettledAction(
+  action: (previous: FormState, form: FormData) => Promise<FormState>,
+  onSettled: (state: FormState) => void,
+) {
+  return useActionState(async (previous: FormState, form: FormData) => {
+    const next = await action(previous, form);
+    if (!next.error) onSettled(next);
+    return next;
+  }, initialState);
+}
+
+/**
  * A project's materials: its pattern's slots, each with the supply chosen
  * for it, and extras. Each can be changed on the spot; while the project
  * reserves its materials (`reserving`), a change warns of what it's short
@@ -62,7 +77,12 @@ export function ProjectMaterials({
   const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section
+      // Where setting up a project from a pattern continues.
+      id="materials"
+      aria-labelledby={headingId}
+      className="flex scroll-mt-4 flex-col gap-3"
+    >
       <div className="flex flex-col gap-1">
         <h2 id={headingId} className="text-lg font-semibold tracking-tight">
           {t("title")}
@@ -112,13 +132,9 @@ function MaterialItem({
   const t = useTranslations("Projects.materials");
   const tUnits = useTranslations("Inventory.units");
   const { slot, variant } = material;
-  const [state, remove, removing] = useActionState(
-    async (previous: FormState, form: FormData) => {
-      const next = await removeMaterialAction(previous, form);
-      if (!next.error) onSaved(next.shortfalls);
-      return next;
-    },
-    initialState,
+  // Removing only releases: it clears an earlier change's warning.
+  const [state, remove, removing] = useSettledAction(removeMaterialAction, () =>
+    onSaved(undefined),
   );
 
   return (
@@ -143,7 +159,7 @@ function MaterialItem({
         {variant && material.quantity !== null ? (
           <>
             <span className="text-sm">
-              {supplyName(variant.itemName, variant.name)}
+              {supplyName(variant)}
               {variant.archived && ` (${t("archived")})`}
               {" · "}
               {t("planned", {
@@ -334,13 +350,9 @@ function MaterialForm({
   const [quantity, setQuantity] = useState(
     material?.quantity != null ? editable(material.quantity) : "",
   );
-  const [state, action, pending] = useActionState(
-    async (previous: FormState, form: FormData) => {
-      const next = await saveMaterialAction(previous, form);
-      if (!next.error) onDone(next.shortfalls);
-      return next;
-    },
-    initialState,
+  const [state, action, pending] = useSettledAction(
+    saveMaterialAction,
+    (saved) => onDone(saved.shortfalls),
   );
   const ids = { variant: useId(), quantity: useId() };
   const chosen = choices.find((choice) => choice.id === variantId);
@@ -400,10 +412,10 @@ function MaterialForm({
                 <NativeSelectOptGroup key={group.itemId} label={group.itemName}>
                   {group.choices.map((choice) => (
                     <NativeSelectOption key={choice.id} value={choice.id}>
-                      {supplyName(
-                        choice.itemName,
-                        choice.name || tInventory("unnamed"),
-                      )}
+                      {supplyName({
+                        itemName: choice.itemName,
+                        name: choice.name || tInventory("unnamed"),
+                      })}
                     </NativeSelectOption>
                   ))}
                 </NativeSelectOptGroup>
