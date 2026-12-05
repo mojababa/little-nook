@@ -267,7 +267,65 @@ describe("material slots", () => {
     expect(
       await refusal({ categoryId: s.yarnId, suggestedVariantId: s.roseId }),
     ).toBe("invalid-suggestion");
+    // An item without variations has only its unnamed default variant,
+    // which is the item itself, not a variation to suggest.
+    const black = await createItem(ctx, {
+      categoryId: s.eyesId,
+      name: "Black 10 mm",
+      unit: "piece",
+    });
+    if (!black.ok) throw new Error(black.error);
+    expect(
+      await refusal({
+        suggestedItemId: black.value.id,
+        suggestedVariantId: black.value.variantId,
+      }),
+    ).toBe("invalid-suggestion");
     expect(await getMaterials(ctx, patternId)).toEqual([]);
+  });
+
+  test("takes archived inventory only where the slot already had it", async ({
+    ctx,
+  }) => {
+    const patternId = await newPattern(ctx);
+    const s = await supplies(ctx);
+    const yarn = {
+      label: "Color A",
+      categoryId: s.yarnId,
+      quantity: "100",
+      unit: "gram",
+      suggestedItemId: s.cottonId,
+      suggestedVariantId: s.roseId,
+    };
+    const added = await addMaterial(ctx, slot(patternId, yarn));
+    if (!added.ok) throw new Error(added.error);
+    await archiveVariant(ctx, s.roseId);
+    await archiveCategory(ctx, s.eyesId);
+
+    // Kept on edit...
+    expect(
+      await updateMaterial(ctx, {
+        ...slot(patternId, { ...yarn, label: "Color A – main" }),
+        id: added.value.id,
+      }),
+    ).toEqual({ ok: true });
+    // ...but not newly picked.
+    expect(await addMaterial(ctx, slot(patternId, yarn))).toEqual({
+      ok: false,
+      error: "invalid-suggestion",
+    });
+    expect(
+      await updateMaterial(ctx, {
+        ...slot(patternId, {
+          ...yarn,
+          categoryId: s.eyesId,
+          suggestedItemId: "",
+          suggestedVariantId: "",
+        }),
+        id: added.value.id,
+      }),
+    ).toEqual({ ok: false, error: "category-not-found" });
+    expect(await labels(ctx, patternId)).toEqual(["Color A – main"]);
   });
 
   test("changes a slot's details, checked like a new one's", async ({

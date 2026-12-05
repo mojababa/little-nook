@@ -29,6 +29,7 @@ import { itemUnits, quantityDigits } from "@/lib/units";
 import type { MaterialChoice, MaterialSlot } from "@/server/patterns/materials";
 
 import { SlotText } from "./materials-list";
+import { IconButton } from "./icon-button";
 import { PatternFormError } from "./pattern-form-error";
 
 const initialState: FormState = { error: null };
@@ -169,25 +170,6 @@ function SlotItem({
         />
       </div>
     </li>
-  );
-}
-
-function IconButton({
-  icon: Icon,
-  label,
-  ...button
-}: { icon: LucideIcon; label: string } & React.ComponentProps<typeof Button>) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-lg"
-      aria-label={label}
-      title={label}
-      {...button}
-    >
-      <Icon aria-hidden />
-    </Button>
   );
 }
 

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { Tx } from "@/db/client";
 import { patternParts, patternRows, patterns } from "@/db/schema";
@@ -7,7 +7,12 @@ import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { parseCount } from "@/server/typed-numbers";
 
-import { clampedPosition, moveWithin, shiftAfter } from "./ordering";
+import {
+  clampedPosition,
+  countAmong,
+  moveWithin,
+  shiftAfter,
+} from "./ordering";
 
 // A pattern's written instructions: ordered parts (Head, Body, Arm ×2), each
 // with ordered rows or rounds. A row's number is its place in its part (see
@@ -106,17 +111,9 @@ async function lockPattern(
 
 /** The number of parts of the pattern, or rows of the part, in `tx`. */
 async function countOf(tx: Tx, of: { patternId: string } | { partId: string }) {
-  const [{ count }] =
-    "patternId" in of
-      ? await tx
-          .select({ count: sql<number>`count(*)::int` })
-          .from(patternParts)
-          .where(eq(patternParts.patternId, of.patternId))
-      : await tx
-          .select({ count: sql<number>`count(*)::int` })
-          .from(patternRows)
-          .where(eq(patternRows.partId, of.partId));
-  return count;
+  return "patternId" in of
+    ? countAmong(tx, patternParts, eq(patternParts.patternId, of.patternId))
+    : countAmong(tx, patternRows, eq(patternRows.partId, of.partId));
 }
 
 /**

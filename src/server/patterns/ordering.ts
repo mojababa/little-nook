@@ -47,6 +47,15 @@ export async function shiftAfter(
     .where(and(among, gt(table.position, position)));
 }
 
+/** How many records of `table` match `among`, in `tx`. */
+export async function countAmong(tx: Tx, table: OrderedTable, among: SQL) {
+  const [{ count }] = await tx
+    .select({ count: sql<number>`count(*)::int` })
+    .from(table)
+    .where(among);
+  return count;
+}
+
 /** Where place `to` (counted from 1) lands among `count` records, from 0. */
 export const clampedPosition = (to: number, count: number) =>
   Math.min(Math.max(Math.trunc(to) - 1, 0), count - 1);

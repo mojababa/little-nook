@@ -32,6 +32,7 @@ import type { Terminology } from "@/lib/notation/terminology";
 import type { PatternPart, PatternRow } from "@/server/patterns/instructions";
 
 import { PartHeading, RowText } from "./instructions-view";
+import { IconButton } from "./icon-button";
 import { PatternFormError } from "./pattern-form-error";
 import { countMismatch, CountMismatchWarning, RowPreview } from "./row-preview";
 import { StitchBar } from "./stitch-bar";
@@ -338,25 +339,6 @@ function RowItem({
         </div>
       )}
     </li>
-  );
-}
-
-function IconButton({
-  icon: Icon,
-  label,
-  ...button
-}: { icon: LucideIcon; label: string } & React.ComponentProps<typeof Button>) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-lg"
-      aria-label={label}
-      title={label}
-      {...button}
-    >
-      <Icon aria-hidden />
-    </Button>
   );
 }
 

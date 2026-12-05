@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, type SQL } from "drizzle-orm";
 
 import type { Tx } from "@/db/client";
 import { categories, items, patternMaterialSlots, variants } from "@/db/schema";
@@ -10,7 +10,12 @@ import { err, ok, type Result } from "@/server/result";
 import { fromDecimal, parseQuantity } from "@/server/typed-numbers";
 
 import { lockPattern } from "./attachments";
-import { clampedPosition, moveWithin, shiftAfter } from "./ordering";
+import {
+  clampedPosition,
+  countAmong,
+  moveWithin,
+  shiftAfter,
+} from "./ordering";
 
 // A pattern's material slots: what one piece takes, e.g. Color A – main,
 // DK cotton, 100 g. A slot names a kind of supply (an inventory category)
@@ -18,21 +23,25 @@ import { clampedPosition, moveWithin, shiftAfter } from "./ordering";
 // the variant they actually use.
 
 /** An inventory record a slot refers to, archived or not. */
-type Ref = { id: string; name: string; archived: boolean };
+type InventoryRef = { id: string; name: string; archived: boolean };
 
 export type MaterialSlot = {
   id: string;
   /** e.g. Color A – main. */
   label: string;
-  category: Ref;
+  category: InventoryRef;
   /** e.g. DK cotton. */
   description: string;
   /** Above 0, in `unit`. */
   quantity: number;
+  /**
+   * As the pattern states it, which may differ from how the suggested item
+   * is counted, e.g. 100 grams of a yarn counted in skeins.
+   */
   unit: ItemUnit;
-  suggestedItem: Ref | null;
-  /** Only with `suggestedItem`: one of its variants. */
-  suggestedVariant: Ref | null;
+  suggestedItem: InventoryRef | null;
+  /** Only with `suggestedItem`: one of its variations. */
+  suggestedVariant: InventoryRef | null;
 };
 
 /** A slot's details as typed in its form. */
@@ -92,67 +101,68 @@ function validateSlot(input: SlotInput): Result<ValidSlot, SlotError> {
   });
 }
 
+/** What a slot refers to in the inventory. */
+type SlotReferences = Pick<
+  ValidSlot,
+  "categoryId" | "suggestedItemId" | "suggestedVariantId"
+>;
+
 /**
  * Whether the slot's category is the workspace's, its suggested item one
- * of that category's and its suggested variant one of that item's. Archived
- * ones are allowed: a slot keeps them once they're archived, and the forms
- * offer only those that aren't.
+ * of that category's and its suggested variant a variation of that item.
+ * Archived ones take no new slots, as the forms offer only those in use,
+ * but a slot keeps those it refers to already (`current`).
  */
 async function checkReferences(
   tx: Tx,
   ctx: WorkspaceContext,
-  slot: ValidSlot,
+  slot: SlotReferences,
+  current?: SlotReferences,
 ): Promise<Result<undefined, "category-not-found" | "invalid-suggestion">> {
-  const exists = async (query: Promise<unknown[]>) => (await query).length > 0;
-  const categoryFound =
-    isId(slot.categoryId) &&
-    (await exists(
-      tx
-        .select({ id: categories.id })
-        .from(categories)
-        .where(
-          and(
-            eq(categories.id, slot.categoryId),
-            eq(categories.workspaceId, ctx.workspaceId),
-          ),
+  /** Whether `table` has the workspace's `id`, usable and meeting `fits`. */
+  async function usable(
+    table: typeof categories | typeof items | typeof variants,
+    id: string,
+    kept: string | null | undefined,
+    fits?: SQL,
+  ) {
+    if (!isId(id)) return false;
+    const found = await tx
+      .select({ id: table.id })
+      .from(table)
+      .where(
+        and(
+          eq(table.id, id),
+          eq(table.workspaceId, ctx.workspaceId),
+          id === kept ? undefined : isNull(table.archivedAt),
+          fits,
         ),
+      );
+    return found.length > 0;
+  }
+
+  if (!(await usable(categories, slot.categoryId, current?.categoryId))) {
+    return err("category-not-found");
+  }
+  const itemFits =
+    !slot.suggestedItemId ||
+    (await usable(
+      items,
+      slot.suggestedItemId,
+      current?.suggestedItemId,
+      eq(items.categoryId, slot.categoryId),
     ));
-  if (!categoryFound) return err("category-not-found");
-  if (slot.suggestedItemId) {
-    const itemFits =
-      isId(slot.suggestedItemId) &&
-      (await exists(
-        tx
-          .select({ id: items.id })
-          .from(items)
-          .where(
-            and(
-              eq(items.id, slot.suggestedItemId),
-              eq(items.workspaceId, ctx.workspaceId),
-              eq(items.categoryId, slot.categoryId),
-            ),
-          ),
-      ));
-    if (!itemFits) return err("invalid-suggestion");
-  }
-  if (slot.suggestedItemId && slot.suggestedVariantId) {
-    const variantFits =
-      isId(slot.suggestedVariantId) &&
-      (await exists(
-        tx
-          .select({ id: variants.id })
-          .from(variants)
-          .where(
-            and(
-              eq(variants.id, slot.suggestedVariantId),
-              eq(variants.workspaceId, ctx.workspaceId),
-              eq(variants.itemId, slot.suggestedItemId),
-            ),
-          ),
-      ));
-    if (!variantFits) return err("invalid-suggestion");
-  }
-  return ok();
+  const variantFits =
+    !slot.suggestedVariantId ||
+    (slot.suggestedItemId !== null &&
+      (await usable(
+        variants,
+        slot.suggestedVariantId,
+        current?.suggestedVariantId,
+        // An item's unnamed default variant is the item, not a variation.
+        and(eq(variants.itemId, slot.suggestedItemId), ne(variants.name, "")),
+      )));
+  return itemFits && variantFits ? ok() : err("invalid-suggestion");
 }
 
 /** Adds a slot at the end of the pattern's materials. */
@@ -170,10 +180,11 @@ export async function addMaterial(
     }
     const references = await checkReferences(tx, ctx, valid.value);
     if (!references.ok) return references;
-    const [{ count }] = await tx
-      .select({ count: sql<number>`count(*)::int` })
-      .from(patternMaterialSlots)
-      .where(eq(patternMaterialSlots.patternId, input.patternId));
+    const count = await countAmong(
+      tx,
+      patternMaterialSlots,
+      eq(patternMaterialSlots.patternId, input.patternId),
+    );
     const [slot] = await tx
       .insert(patternMaterialSlots)
       .values({
@@ -279,6 +290,9 @@ async function lockSlot(tx: Tx, ctx: WorkspaceContext, id: string) {
       id: patternMaterialSlots.id,
       patternId: patternMaterialSlots.patternId,
       position: patternMaterialSlots.position,
+      categoryId: patternMaterialSlots.categoryId,
+      suggestedItemId: patternMaterialSlots.suggestedItemId,
+      suggestedVariantId: patternMaterialSlots.suggestedVariantId,
     })
     .from(patternMaterialSlots)
     .where(eq(patternMaterialSlots.id, id));
@@ -296,7 +310,7 @@ export async function updateMaterial(
   return ctx.db.transaction(async (tx) => {
     const slot = await lockSlot(tx, ctx, input.id);
     if (!slot) return err("not-found");
-    const references = await checkReferences(tx, ctx, valid.value);
+    const references = await checkReferences(tx, ctx, valid.value, slot);
     if (!references.ok) return references;
     await tx
       .update(patternMaterialSlots)
@@ -318,10 +332,7 @@ export async function moveMaterial(
     const slot = await lockSlot(tx, ctx, id);
     if (!slot) return err("not-found");
     const among = eq(patternMaterialSlots.patternId, slot.patternId);
-    const [{ count }] = await tx
-      .select({ count: sql<number>`count(*)::int` })
-      .from(patternMaterialSlots)
-      .where(among);
+    const count = await countAmong(tx, patternMaterialSlots, among);
     await moveWithin(tx, patternMaterialSlots, among, {
       id: slot.id,
       from: slot.position,

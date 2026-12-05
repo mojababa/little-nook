@@ -701,7 +701,7 @@
       "not-an-image": "Naslovna može biti samo slika.",
       "label-required": "Unesi naziv materijala.",
       "category-required": "Izaberi vrstu materijala.",
-      "category-not-found": "Ta vrsta materijala više ne postoji. Osveži stranicu.",
+      "category-not-found": "Ta vrsta materijala je arhivirana ili više ne postoji. Osveži stranicu.",
       "invalid-quantity": "Unesi količinu kao broj veći od 0, npr. 100 ili 1,5, sa najviše 3 decimale i bez razdvajača hiljada.",
       "invalid-unit": "Izaberi jedinicu.",
       "invalid-suggestion": "Predložen artikal mora biti izabrane vrste materijala, a varijanta jedna od njegovih. Osveži stranicu i izaberi ponovo."

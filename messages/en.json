@@ -701,7 +701,7 @@
       "not-an-image": "Only an image can be the cover.",
       "label-required": "Enter the material's name.",
       "category-required": "Choose what kind of supply it is.",
-      "category-not-found": "That kind of supply no longer exists. Reload the page.",
+      "category-not-found": "That kind of supply is archived or no longer exists. Reload the page.",
       "invalid-quantity": "Enter the quantity as a number above 0, like 100 or 1.5, with at most 3 decimals and no thousands separator.",
       "invalid-unit": "Choose a unit.",
       "invalid-suggestion": "The suggested item has to be of the chosen kind of supply, and the variant one of that item's. Reload the page and choose again."
