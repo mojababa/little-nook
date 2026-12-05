@@ -1,0 +1,413 @@
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+
+import type { Tx } from "@/db/client";
+import { categories, items, patternMaterialSlots, variants } from "@/db/schema";
+import type { Locale } from "@/i18n/config";
+import { isItemUnit, type ItemUnit } from "@/lib/units";
+import type { WorkspaceContext } from "@/server/context";
+import { isId } from "@/server/inventory/values";
+import { err, ok, type Result } from "@/server/result";
+import { fromDecimal, parseQuantity } from "@/server/typed-numbers";
+
+import { lockPattern } from "./attachments";
+import { clampedPosition, moveWithin, shiftAfter } from "./ordering";
+
+// A pattern's material slots: what one piece takes, e.g. Color A – main,
+// DK cotton, 100 g. A slot names a kind of supply (an inventory category)
+// and may suggest an item or variant that fits; projects map each slot to
+// the variant they actually use.
+
+/** An inventory record a slot refers to, archived or not. */
+type Ref = { id: string; name: string; archived: boolean };
+
+export type MaterialSlot = {
+  id: string;
+  /** e.g. Color A – main. */
+  label: string;
+  category: Ref;
+  /** e.g. DK cotton. */
+  description: string;
+  /** Above 0, in `unit`. */
+  quantity: number;
+  unit: ItemUnit;
+  suggestedItem: Ref | null;
+  /** Only with `suggestedItem`: one of its variants. */
+  suggestedVariant: Ref | null;
+};
+
+/** A slot's details as typed in its form. */
+type SlotInput = {
+  label: string;
+  categoryId: string;
+  description: string;
+  quantity: string;
+  unit: string;
+  /** Blank for none. */
+  suggestedItemId: string;
+  /** Blank for none; needs a suggested item. */
+  suggestedVariantId: string;
+  /** The language the quantity was typed in. */
+  typedIn?: Locale;
+};
+
+type SlotError =
+  | "label-required"
+  | "category-required"
+  | "invalid-quantity"
+  | "invalid-unit"
+  | "category-not-found"
+  | "invalid-suggestion";
+
+type ValidSlot = {
+  label: string;
+  categoryId: string;
+  description: string;
+  quantity: string;
+  unit: ItemUnit;
+  suggestedItemId: string | null;
+  suggestedVariantId: string | null;
+};
+
+function validateSlot(input: SlotInput): Result<ValidSlot, SlotError> {
+  const label = input.label.trim();
+  if (!label) return err("label-required");
+  const categoryId = input.categoryId.trim();
+  if (!categoryId) return err("category-required");
+  const quantity = parseQuantity(input.quantity, input.typedIn);
+  if (quantity === undefined || !(Number(quantity) > 0)) {
+    return err("invalid-quantity");
+  }
+  if (!isItemUnit(input.unit)) return err("invalid-unit");
+  const suggestedItemId = input.suggestedItemId.trim() || null;
+  const suggestedVariantId = input.suggestedVariantId.trim() || null;
+  if (suggestedVariantId && !suggestedItemId) return err("invalid-suggestion");
+  return ok({
+    label,
+    categoryId,
+    description: input.description.trim(),
+    quantity,
+    unit: input.unit,
+    suggestedItemId,
+    suggestedVariantId,
+  });
+}
+
+/**
+ * Whether the slot's category is the workspace's, its suggested item one
+ * of that category's and its suggested variant one of that item's. Archived
+ * ones are allowed: a slot keeps them once they're archived, and the forms
+ * offer only those that aren't.
+ */
+async function checkReferences(
+  tx: Tx,
+  ctx: WorkspaceContext,
+  slot: ValidSlot,
+): Promise<Result<undefined, "category-not-found" | "invalid-suggestion">> {
+  const exists = async (query: Promise<unknown[]>) => (await query).length > 0;
+  const categoryFound =
+    isId(slot.categoryId) &&
+    (await exists(
+      tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(
+          and(
+            eq(categories.id, slot.categoryId),
+            eq(categories.workspaceId, ctx.workspaceId),
+          ),
+        ),
+    ));
+  if (!categoryFound) return err("category-not-found");
+  if (slot.suggestedItemId) {
+    const itemFits =
+      isId(slot.suggestedItemId) &&
+      (await exists(
+        tx
+          .select({ id: items.id })
+          .from(items)
+          .where(
+            and(
+              eq(items.id, slot.suggestedItemId),
+              eq(items.workspaceId, ctx.workspaceId),
+              eq(items.categoryId, slot.categoryId),
+            ),
+          ),
+      ));
+    if (!itemFits) return err("invalid-suggestion");
+  }
+  if (slot.suggestedItemId && slot.suggestedVariantId) {
+    const variantFits =
+      isId(slot.suggestedVariantId) &&
+      (await exists(
+        tx
+          .select({ id: variants.id })
+          .from(variants)
+          .where(
+            and(
+              eq(variants.id, slot.suggestedVariantId),
+              eq(variants.workspaceId, ctx.workspaceId),
+              eq(variants.itemId, slot.suggestedItemId),
+            ),
+          ),
+      ));
+    if (!variantFits) return err("invalid-suggestion");
+  }
+  return ok();
+}
+
+/** Adds a slot at the end of the pattern's materials. */
+export async function addMaterial(
+  ctx: WorkspaceContext,
+  input: SlotInput & { patternId: string },
+): Promise<Result<{ id: string }, SlotError | "not-found">> {
+  const valid = validateSlot(input);
+  if (!valid.ok) return valid;
+  if (!isId(input.patternId)) return err("not-found");
+
+  return ctx.db.transaction(async (tx) => {
+    if (!(await lockPattern({ ...ctx, db: tx }, input.patternId))) {
+      return err("not-found");
+    }
+    const references = await checkReferences(tx, ctx, valid.value);
+    if (!references.ok) return references;
+    const [{ count }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(patternMaterialSlots)
+      .where(eq(patternMaterialSlots.patternId, input.patternId));
+    const [slot] = await tx
+      .insert(patternMaterialSlots)
+      .values({
+        workspaceId: ctx.workspaceId,
+        patternId: input.patternId,
+        ...valid.value,
+        position: count,
+      })
+      .returning({ id: patternMaterialSlots.id });
+    return ok({ id: slot.id });
+  });
+}
+
+/** A category a slot can take, with the items it can suggest. */
+export type MaterialChoice = {
+  id: string;
+  name: string;
+  /** By name. */
+  items: {
+    id: string;
+    name: string;
+    unit: ItemUnit;
+    /** By name; none for an item without variations. */
+    variants: { id: string; name: string }[];
+  }[];
+};
+
+/**
+ * What the slot forms offer: the workspace's categories by name, with their
+ * items and those items' variations. Archived ones are left out.
+ */
+export async function getMaterialChoices(
+  ctx: WorkspaceContext,
+): Promise<MaterialChoice[]> {
+  const rows = await ctx.db
+    .select({
+      category: { id: categories.id, name: categories.name },
+      item: { id: items.id, name: items.name, unit: items.unit },
+      // Only named variants are variations: an item without them has just
+      // its unnamed default one.
+      variant: { id: variants.id, name: variants.name },
+    })
+    .from(categories)
+    .leftJoin(
+      items,
+      and(eq(items.categoryId, categories.id), isNull(items.archivedAt)),
+    )
+    .leftJoin(
+      variants,
+      and(
+        eq(variants.itemId, items.id),
+        isNull(variants.archivedAt),
+        ne(variants.name, ""),
+      ),
+    )
+    .where(
+      and(
+        eq(categories.workspaceId, ctx.workspaceId),
+        isNull(categories.archivedAt),
+      ),
+    )
+    .orderBy(asc(categories.name), asc(items.name), asc(variants.name));
+
+  const choices: MaterialChoice[] = [];
+  for (const { category, item, variant } of rows) {
+    let choice = choices.at(-1);
+    if (choice?.id !== category.id) {
+      choice = { ...category, items: [] };
+      choices.push(choice);
+    }
+    if (!item) continue;
+    let itemChoice = choice.items.at(-1);
+    if (itemChoice?.id !== item.id) {
+      itemChoice = { ...item, variants: [] };
+      choice.items.push(itemChoice);
+    }
+    if (variant) itemChoice.variants.push(variant);
+  }
+  return choices;
+}
+
+/**
+ * The workspace's slot `id`, locking its pattern for the rest of `tx`.
+ * Undefined when there is no such slot.
+ */
+async function lockSlot(tx: Tx, ctx: WorkspaceContext, id: string) {
+  if (!isId(id)) return undefined;
+  const [slot] = await tx
+    .select({ patternId: patternMaterialSlots.patternId })
+    .from(patternMaterialSlots)
+    .where(
+      and(
+        eq(patternMaterialSlots.id, id),
+        eq(patternMaterialSlots.workspaceId, ctx.workspaceId),
+      ),
+    );
+  if (!slot || !(await lockPattern({ ...ctx, db: tx }, slot.patternId))) {
+    return undefined;
+  }
+  // Read again under the lock: it may have moved or gone meanwhile.
+  const [locked] = await tx
+    .select({
+      id: patternMaterialSlots.id,
+      patternId: patternMaterialSlots.patternId,
+      position: patternMaterialSlots.position,
+    })
+    .from(patternMaterialSlots)
+    .where(eq(patternMaterialSlots.id, id));
+  return locked;
+}
+
+/** Changes a slot's details; it keeps its place. */
+export async function updateMaterial(
+  ctx: WorkspaceContext,
+  input: SlotInput & { id: string },
+): Promise<Result<undefined, SlotError | "not-found">> {
+  const valid = validateSlot(input);
+  if (!valid.ok) return valid;
+
+  return ctx.db.transaction(async (tx) => {
+    const slot = await lockSlot(tx, ctx, input.id);
+    if (!slot) return err("not-found");
+    const references = await checkReferences(tx, ctx, valid.value);
+    if (!references.ok) return references;
+    await tx
+      .update(patternMaterialSlots)
+      .set(valid.value)
+      .where(eq(patternMaterialSlots.id, slot.id));
+    return ok();
+  });
+}
+
+/**
+ * Moves the slot to place `to` among its pattern's slots, counted from 1,
+ * or as far as it goes.
+ */
+export async function moveMaterial(
+  ctx: WorkspaceContext,
+  { id, to }: { id: string; to: number },
+): Promise<Result<undefined, "not-found">> {
+  return ctx.db.transaction(async (tx) => {
+    const slot = await lockSlot(tx, ctx, id);
+    if (!slot) return err("not-found");
+    const among = eq(patternMaterialSlots.patternId, slot.patternId);
+    const [{ count }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(patternMaterialSlots)
+      .where(among);
+    await moveWithin(tx, patternMaterialSlots, among, {
+      id: slot.id,
+      from: slot.position,
+      to: clampedPosition(to, count),
+    });
+    return ok();
+  });
+}
+
+/** Deletes the slot; the slots after it move up. */
+export async function deleteMaterial(
+  ctx: WorkspaceContext,
+  id: string,
+): Promise<Result<undefined, "not-found">> {
+  return ctx.db.transaction(async (tx) => {
+    const slot = await lockSlot(tx, ctx, id);
+    if (!slot) return err("not-found");
+    await tx
+      .delete(patternMaterialSlots)
+      .where(eq(patternMaterialSlots.id, slot.id));
+    const among = eq(patternMaterialSlots.patternId, slot.patternId);
+    await shiftAfter(tx, patternMaterialSlots, among, slot.position, -1);
+    return ok();
+  });
+}
+
+/**
+ * The material slots of the workspace's pattern `patternId`, in order.
+ * Empty when it has none, or there is no such pattern.
+ */
+export async function getMaterials(
+  ctx: WorkspaceContext,
+  patternId: string,
+): Promise<MaterialSlot[]> {
+  if (!isId(patternId)) return [];
+  const rows = await ctx.db
+    .select({
+      id: patternMaterialSlots.id,
+      label: patternMaterialSlots.label,
+      description: patternMaterialSlots.description,
+      quantity: patternMaterialSlots.quantity,
+      unit: patternMaterialSlots.unit,
+      category: {
+        id: categories.id,
+        name: categories.name,
+        archivedAt: categories.archivedAt,
+      },
+      item: { id: items.id, name: items.name, archivedAt: items.archivedAt },
+      variant: {
+        id: variants.id,
+        name: variants.name,
+        archivedAt: variants.archivedAt,
+      },
+    })
+    .from(patternMaterialSlots)
+    .innerJoin(categories, eq(categories.id, patternMaterialSlots.categoryId))
+    .leftJoin(items, eq(items.id, patternMaterialSlots.suggestedItemId))
+    .leftJoin(
+      variants,
+      eq(variants.id, patternMaterialSlots.suggestedVariantId),
+    )
+    .where(
+      and(
+        eq(patternMaterialSlots.patternId, patternId),
+        eq(patternMaterialSlots.workspaceId, ctx.workspaceId),
+      ),
+    )
+    .orderBy(asc(patternMaterialSlots.position));
+
+  const ref = (record: {
+    id: string;
+    name: string;
+    archivedAt: Date | null;
+  }) => ({
+    id: record.id,
+    name: record.name,
+    archived: record.archivedAt !== null,
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    label: row.label,
+    category: ref(row.category),
+    description: row.description,
+    quantity: fromDecimal(row.quantity)!,
+    unit: row.unit,
+    suggestedItem: row.item && ref(row.item),
+    suggestedVariant: row.variant && ref(row.variant),
+  }));
+}

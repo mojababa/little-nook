@@ -206,9 +206,9 @@ async function setPatternArchived(
 }
 
 /**
- * Deletes the pattern with its links, instructions and attached files.
- * Refused when history (a project or offer) refers to it: archive it
- * instead.
+ * Deletes the pattern with its links, material slots, instructions and
+ * attached files. Refused when history (a project or offer) refers to it:
+ * archive it instead.
  */
 export function deletePattern(ctx: StorageContext, id: string) {
   return deleteUnlessInHistory(

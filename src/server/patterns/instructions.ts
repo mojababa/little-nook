@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  eq,
-  gt,
-  gte,
-  inArray,
-  lte,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { Tx } from "@/db/client";
 import { patternParts, patternRows, patterns } from "@/db/schema";
@@ -17,9 +7,11 @@ import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { parseCount } from "@/server/typed-numbers";
 
+import { clampedPosition, moveWithin, shiftAfter } from "./ordering";
+
 // A pattern's written instructions: ordered parts (Head, Body, Arm ×2), each
-// with ordered rows or rounds. A row's number is its place in its part, so
-// positions are kept from 0 without gaps through every change.
+// with ordered rows or rounds. A row's number is its place in its part (see
+// ./ordering.ts).
 
 export type PatternRow = {
   id: string;
@@ -181,48 +173,6 @@ async function lockRow(tx: Tx, ctx: WorkspaceContext, rowId: string) {
     .where(eq(patternRows.id, rowId));
   return locked;
 }
-
-type OrderedTable = typeof patternParts | typeof patternRows;
-
-/**
- * Moves the record `id` at position `from` to `to` among those of `table`
- * matching `among`, shifting the ones it passes by one.
- */
-async function moveWithin(
-  tx: Tx,
-  table: OrderedTable,
-  among: SQL,
-  { id, from, to }: { id: string; from: number; to: number },
-) {
-  if (from === to) return;
-  const [low, high, step] = to < from ? [to, from - 1, 1] : [from + 1, to, -1];
-  await tx
-    .update(table)
-    .set({ position: sql`${table.position} + ${step}` })
-    .where(and(among, gte(table.position, low), lte(table.position, high)));
-  await tx.update(table).set({ position: to }).where(eq(table.id, id));
-}
-
-/**
- * Shifts the records of `table` matching `among` that come after
- * `position` by `step`: 1 to make room after it, -1 to close a gap there.
- */
-async function shiftAfter(
-  tx: Tx,
-  table: OrderedTable,
-  among: SQL,
-  position: number,
-  step: 1 | -1,
-) {
-  await tx
-    .update(table)
-    .set({ position: sql`${table.position} + ${step}` })
-    .where(and(among, gt(table.position, position)));
-}
-
-/** Where place `to` (counted from 1) lands among `count` records, from 0. */
-const clampedPosition = (to: number, count: number) =>
-  Math.min(Math.max(Math.trunc(to) - 1, 0), count - 1);
 
 /** Adds a part at the end of the pattern's instructions. */
 export async function addPart(

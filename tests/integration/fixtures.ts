@@ -77,10 +77,10 @@ export async function addMember(ctx: WorkspaceContext): Promise<MemberContext> {
 }
 
 /**
- * Records that history (a reservation, pattern material slot, project or
- * offer) refers to an inventory record or pattern, using the stand-in table
- * global-setup creates until those history tables exist. Transactions are
- * real: record a purchase instead.
+ * Records that history (a reservation, project or offer) refers to an
+ * inventory record or pattern, using the stand-in table global-setup
+ * creates until those history tables exist. Transactions and pattern
+ * material slots are real: record a purchase or add a slot instead.
  */
 export async function recordHistory(
   ctx: WorkspaceContext,
