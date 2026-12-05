@@ -10,8 +10,11 @@ import {
   useDroppable,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
   type DragStartEvent,
+  type KeyboardCoordinateGetter,
+  type UniqueIdentifier,
 } from "@dnd-kit/core";
 import { cn } from "cn";
 import { GripVertical } from "lucide-react";
@@ -29,7 +32,13 @@ import {
   moveProjectAction,
   type FormState,
 } from "@/app/[locale]/(app)/projects/actions";
-import { canMove, projectStatuses, type ProjectStatus } from "@/lib/projects";
+import { startOfDay } from "@/lib/dates";
+import {
+  canMove,
+  isProjectStatus,
+  projectStatuses,
+  type ProjectStatus,
+} from "@/lib/projects";
 import type { ProjectCard } from "@/server/projects/projects";
 
 import { ProjectFormError } from "./project-form-error";
@@ -39,11 +48,16 @@ const initialState: FormState = { error: null };
 type Board = Record<ProjectStatus, ProjectCard[]>;
 type Move = { id: string; to: ProjectStatus };
 
+/** The card `id` on `board`, if it is there. */
+function cardOn(board: Board, id: UniqueIdentifier) {
+  return Object.values(board)
+    .flat()
+    .find((card) => card.id === id);
+}
+
 /** `board` with the card `id` moved to the top of column `to`. */
 function moved(board: Board, { id, to }: Move): Board {
-  const card = Object.values(board)
-    .flat()
-    .find((candidate) => candidate.id === id);
+  const card = cardOn(board, id);
   if (!card) return board;
   const next = Object.fromEntries(
     projectStatuses.map((status) => [
@@ -56,6 +70,31 @@ function moved(board: Board, { id, to }: Move): Board {
 }
 
 /**
+ * Moves a card dragged by keyboard to the next column left or right that
+ * takes it, rather than a few pixels at a time.
+ */
+const nextColumn: KeyboardCoordinateGetter = (
+  event,
+  { currentCoordinates, context },
+) => {
+  const by =
+    event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
+  const { collisionRect, droppableRects, droppableContainers } = context;
+  if (!by || !collisionRect) return undefined;
+  const center = collisionRect.left + collisionRect.width / 2;
+  const target = droppableContainers
+    .getEnabled()
+    .flatMap((column) => {
+      const rect = droppableRects.get(column.id);
+      return rect ? [rect.left + rect.width / 2 - center] : [];
+    })
+    .filter((distance) => distance * by > 1)
+    .sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+  if (target === undefined) return undefined;
+  return { x: currentCoordinates.x + target, y: currentCoordinates.y };
+};
+
+/**
  * The project board: a fixed column per status, with each project's card
  * dragged to another column to move it (by mouse, by touch after a short
  * press, or by keyboard). Columns the project state machine doesn't allow
@@ -66,26 +105,44 @@ export function ProjectBoard({ board }: { board: Board }) {
   const [state, action] = useActionState(moveProjectAction, initialState);
   const [shown, moveShown] = useOptimistic(board, moved);
   const [dragged, setDragged] = useState<ProjectCard>();
+  const tDnd = useTranslations("Projects.dnd");
+  /** The names a screen reader announces for the card `id` and column. */
+  const named = (id: UniqueIdentifier, column?: UniqueIdentifier) => ({
+    name: cardOn(shown, id)?.name ?? "",
+    column: isProjectStatus(column) ? t(`statuses.${column}`) : "",
+  });
+  const announcements: Announcements = {
+    onDragStart: ({ active }) =>
+      tDnd("pickedUp", named(active.id, cardOn(shown, active.id)?.status)),
+    onDragOver: ({ active, over }) =>
+      over
+        ? tDnd("over", named(active.id, over.id))
+        : tDnd("overNothing", named(active.id)),
+    onDragEnd: ({ active, over }) =>
+      over
+        ? tDnd("dropped", named(active.id, over.id))
+        : tDnd("stayed", named(active.id, cardOn(shown, active.id)?.status)),
+    onDragCancel: ({ active }) =>
+      tDnd("cancelled", named(active.id, cardOn(shown, active.id)?.status)),
+  };
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // A short press first, so a swipe still scrolls the page.
     useSensor(TouchSensor, {
       activationConstraint: { delay: 200, tolerance: 8 },
     }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: nextColumn }),
   );
 
   function start(event: DragStartEvent) {
-    setDragged(event.active.data.current?.card as ProjectCard | undefined);
+    setDragged(cardOn(shown, event.active.id));
   }
 
   function end(event: DragEndEvent) {
     setDragged(undefined);
-    const card = event.active.data.current?.card as ProjectCard | undefined;
-    const to = event.over?.id as ProjectStatus | undefined;
-    if (!card || !to || to === card.status || !canMove(card.status, to)) {
-      return;
-    }
+    const card = cardOn(shown, event.active.id);
+    const to = event.over?.id;
+    if (!card || !isProjectStatus(to) || !canMove(card.status, to)) return;
     const form = new FormData();
     form.set("id", card.id);
     form.set("to", to);
@@ -99,6 +156,10 @@ export function ProjectBoard({ board }: { board: Board }) {
     <DndContext
       id={useId()}
       sensors={sensors}
+      accessibility={{
+        announcements,
+        screenReaderInstructions: { draggable: tDnd("instructions") },
+      }}
       onDragStart={start}
       onDragEnd={end}
       onDragCancel={() => setDragged(undefined)}
@@ -155,12 +216,12 @@ function Column({
         isOver && !refuses && "border-primary bg-primary/5",
       )}
     >
-      <h2
-        aria-hidden
-        className="flex items-baseline justify-between gap-2 px-1 text-sm font-semibold"
-      >
+      <h2 className="flex items-baseline justify-between gap-2 px-1 text-sm font-semibold">
         {t(`statuses.${status}`)}
-        <span className="font-normal text-muted-foreground tabular-nums">
+        <span
+          aria-hidden
+          className="font-normal text-muted-foreground tabular-nums"
+        >
           {cards.length}
         </span>
       </h2>
@@ -190,7 +251,6 @@ function DraggableCard({ card }: { card: ProjectCard }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } =
     useDraggable({
       id: card.id,
-      data: { card },
       // Done and Sold projects can't move anywhere yet.
       disabled: closedColumns.includes(card.status),
     });
@@ -245,7 +305,7 @@ function CardBody({ card, lifted }: { card: ProjectCard; lifted?: boolean }) {
       {card.dueDate && (
         <span className="text-muted-foreground">
           {t("cardDue", {
-            date: format.dateTime(new Date(`${card.dueDate}T00:00:00Z`), {
+            date: format.dateTime(startOfDay(card.dueDate), {
               dateStyle: "medium",
               timeZone: "UTC",
             }),

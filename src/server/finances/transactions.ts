@@ -2,6 +2,7 @@ import { and, desc, eq, gte, lte } from "drizzle-orm";
 
 import { categories, items, transactions, variants } from "@/db/schema";
 import { minorUnitDigits } from "@/lib/currencies";
+import { isCalendarDate } from "@/lib/dates";
 import {
   isTransactionType,
   moneyOutTypes,
@@ -11,7 +12,6 @@ import type { ItemUnit } from "@/lib/units";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
-import { isCalendarDate } from "@/server/ledger/transactions";
 
 /** A transaction as the workspace's transaction list shows it. */
 export type ListedTransaction = {

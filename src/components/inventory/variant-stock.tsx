@@ -1,5 +1,6 @@
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
+import { startOfDay } from "@/lib/dates";
 import { minorUnitDigits, type Currency } from "@/lib/currencies";
 import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
 import { quantityDigits, type ItemUnit } from "@/lib/units";
@@ -175,7 +176,7 @@ function HistoryEntry({
           )}
         </span>
         <span className="text-xs text-muted-foreground">
-          {format.dateTime(new Date(`${transaction.date}T00:00:00Z`), {
+          {format.dateTime(startOfDay(transaction.date), {
             dateStyle: "medium",
             timeZone: "UTC",
           })}

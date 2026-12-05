@@ -767,7 +767,7 @@
       "nameFromPattern": "Ostavi prazno da nosi naziv šeme.",
       "pattern": "Šema",
       "freeform": "Bez šeme",
-      "patternHint": "Projekat čuva kopiju pregleda, delova, redova, fajlova i linkova šeme: kasnije izmene šeme ga ne menjaju. Deo koji se izrađuje više puta postaje zasebni komadi, npr. Ruka #1 i Ruka #2.",
+      "patternHint": "Projekat čuva kopiju pregleda, delova, redova, fajlova i linkova šeme: kasnije izmene šeme ga ne menjaju. Deo koji se izrađuje više puta deli se na zasebne komade, npr. Ruka #1 i Ruka #2.",
       "noPatterns": "Još nemaš šema, pa će ovo biti rad bez šeme.",
       "commission": "Za klijenta",
       "commissionHint": "Nije obavezno: za rad koji je neko naručio.",
@@ -795,9 +795,10 @@
       "instance": "{name} #{number}",
       "files": "Fajlovi",
       "duplicate": "Dupliraj",
-      "duplicateHint": "Dupliranje započinje još jedan komad sa istom kopijom šeme, podacima i beleškama, u koloni Planirano.",
+      "duplicateHint": "Dupliranje započinje još jedan komad sa istom kopijom šeme, podacima i beleškama: u koloni Planirano, ili na Listi želja ako je ovaj tamo.",
       "delete": "Obriši",
-      "confirmDelete": "Obrisati ovaj projekat sa njegovom kopijom šeme i fajlovima? Ovo se ne može poništiti."
+      "confirmDelete": "Obrisati ovaj projekat sa njegovom kopijom šeme i fajlovima? Ovo se ne može poništiti.",
+      "backToProject": "Nazad na projekat"
     },
     "errors": {
       "name-required": "Unesi naziv.",
@@ -807,6 +808,15 @@
       "invalid-status": "Ta kolona ne postoji. Osveži stranicu.",
       "move-not-allowed": "Projekat ne može da pređe tamo iz svoje kolone.",
       "not-found": "Ovo više ne postoji. Osveži stranicu."
+    },
+    "dnd": {
+      "instructions": "Da pomeriš projekat u drugu kolonu, pritisni razmak ili Enter na njegovoj ručici. Strelicama levo i desno izaberi kolonu, pa pritisni razmak ili Enter da ga spustiš tamo, ili Escape da odustaneš.",
+      "pickedUp": "Podignut je projekat {name}, iz kolone {column}.",
+      "over": "Projekat {name} je iznad kolone {column}.",
+      "overNothing": "Projekat {name} nije iznad kolone u koju može da pređe.",
+      "dropped": "Projekat {name} je premešten u kolonu {column}.",
+      "stayed": "Projekat {name} ostaje u koloni {column}.",
+      "cancelled": "Pomeranje projekta {name} je otkazano. Ostaje u koloni {column}."
     }
   },
   "Workspace": {

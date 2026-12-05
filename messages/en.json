@@ -795,9 +795,10 @@
       "instance": "{name} #{number}",
       "files": "Files",
       "duplicate": "Duplicate",
-      "duplicateHint": "Duplicating starts another piece with the same pattern copy, details and notes, in Planned.",
+      "duplicateHint": "Duplicating starts another piece with the same pattern copy, details and notes: in Planned, or in Wishlist when this one is there.",
       "delete": "Delete",
-      "confirmDelete": "Delete this project with its copy of the pattern and its files? This can't be undone."
+      "confirmDelete": "Delete this project with its copy of the pattern and its files? This can't be undone.",
+      "backToProject": "Back to the project"
     },
     "errors": {
       "name-required": "Enter a name.",
@@ -807,6 +808,15 @@
       "invalid-status": "That column doesn't exist. Reload the page.",
       "move-not-allowed": "A project can't move there from its column.",
       "not-found": "It no longer exists. Reload the page."
+    },
+    "dnd": {
+      "instructions": "To move a project to another column, press space or enter on its grip. Use the left and right arrow keys to choose the column, then press space or enter to drop it there, or escape to cancel.",
+      "pickedUp": "Picked up {name}, in {column}.",
+      "over": "{name} is over {column}.",
+      "overNothing": "{name} is not over a column it can move to.",
+      "dropped": "{name} moved to {column}.",
+      "stayed": "{name} stays in {column}.",
+      "cancelled": "Moving {name} was cancelled. It stays in {column}."
     }
   },
   "Workspace": {

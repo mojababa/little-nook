@@ -16,6 +16,7 @@ import {
   ProjectInstructions,
 } from "@/components/projects/project-snapshot";
 import { buttonVariants } from "@/components/ui/button";
+import { startOfDay } from "@/lib/dates";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
 import { fromMinorUnits, moneyFormat } from "@/lib/money";
 import { getWorkspace } from "@/server/accounts/workspaces";
@@ -67,7 +68,7 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
     },
     project.dueDate && {
       term: t("project.due"),
-      value: format.dateTime(new Date(`${project.dueDate}T00:00:00Z`), {
+      value: format.dateTime(startOfDay(project.dueDate), {
         dateStyle: "long",
         timeZone: "UTC",
       }),
@@ -170,7 +171,10 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
         </section>
       )}
       {project.attachments.length > 0 && (
-        <ProjectFiles attachments={project.attachments} />
+        <ProjectFiles
+          projectId={project.id}
+          attachments={project.attachments}
+        />
       )}
       <ProjectLifecycleButtons id={project.id} />
     </PatternViewer>

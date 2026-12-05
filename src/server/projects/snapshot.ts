@@ -14,7 +14,6 @@ import {
   projectLinks,
   projectParts,
   projectRows,
-  projects,
 } from "@/db/schema";
 import {
   copyFiles,
@@ -23,6 +22,8 @@ import {
   type StorageContext,
 } from "@/server/files/files";
 import { lockPattern } from "@/server/patterns/pattern-lock";
+
+import type { Project } from "./projects";
 
 // What a project copies from its pattern when it starts, and from another
 // project when it is duplicated: its overview, part instances with their
@@ -129,62 +130,24 @@ export async function patternSnapshot(
   };
 }
 
-/** The content of the project `projectId`, which the caller has locked. */
-export async function projectSnapshot(
-  ctx: TxStorage,
-  projectId: string,
-): Promise<Snapshot> {
-  const [project] = await ctx.db
-    .select({ overview: projects.overview })
-    .from(projects)
-    .where(eq(projects.id, projectId));
-  const parts = await ctx.db
-    .select({
-      id: projectParts.id,
-      name: projectParts.name,
-      instance: projectParts.instance,
-    })
-    .from(projectParts)
-    .where(eq(projectParts.projectId, projectId))
-    .orderBy(asc(projectParts.position));
-  const rows = await rowsByPart(
-    ctx.db
-      .select({
-        partId: projectRows.partId,
-        instruction: projectRows.instruction,
-        stitchCount: projectRows.stitchCount,
-        note: projectRows.note,
-      })
-      .from(projectRows)
-      .where(
-        inArray(
-          projectRows.partId,
-          parts.map((part) => part.id),
-        ),
-      )
-      .orderBy(asc(projectRows.position)),
-  );
-  const links = await ctx.db
-    .select({ url: projectLinks.url, label: projectLinks.label })
-    .from(projectLinks)
-    .where(eq(projectLinks.projectId, projectId))
-    .orderBy(asc(projectLinks.position));
-  const attachments = await ctx.db
-    .select({
-      fileId: projectAttachments.fileId,
-      cover: projectAttachments.cover,
-    })
-    .from(projectAttachments)
-    .where(eq(projectAttachments.projectId, projectId))
-    .orderBy(asc(projectAttachments.position));
+/** The content of `project`, to copy into another. */
+export function projectSnapshot(project: Project): Snapshot {
   return {
     overview: project.overview,
-    parts: parts.map(({ id, ...part }) => ({
-      ...part,
-      rows: rows.get(id) ?? [],
+    parts: project.parts.map(({ name, instance, rows }) => ({
+      name,
+      instance,
+      rows: rows.map(({ instruction, stitchCount, note }) => ({
+        instruction,
+        stitchCount,
+        note,
+      })),
     })),
-    links,
-    attachments,
+    links: project.links.map(({ url, label }) => ({ url, label })),
+    attachments: project.attachments.map(({ id, cover }) => ({
+      fileId: id,
+      cover,
+    })),
   };
 }
 
@@ -202,14 +165,15 @@ export async function rowsByPart<Row extends { partId: string }>(
 /**
  * Gives the new project `projectId` the parts, rows, links and copies of
  * the attachments in `snapshot` (its overview is the caller's to save).
- * The copies' stored bytes are for the caller to discard should its
- * transaction not commit.
+ * Hands `discardOnRollback` how to delete the copies' stored bytes as soon
+ * as they exist, for the caller to run should its transaction not commit.
  */
 export async function writeSnapshot(
   ctx: TxStorage,
   projectId: string,
   snapshot: Snapshot,
-): Promise<CopiedFiles> {
+  discardOnRollback: (discard: CopiedFiles["discard"]) => void,
+): Promise<void> {
   const parts = snapshot.parts.map((part, position) => ({
     id: randomUUID(),
     projectId,
@@ -241,6 +205,7 @@ export async function writeSnapshot(
     workspaceFiles(ctx),
     snapshot.attachments.map(({ fileId }) => fileId),
   );
+  discardOnRollback(copied.discard);
   const attachments = snapshot.attachments.flatMap(
     ({ fileId, cover }, position) => {
       const copy = copied.copies.get(fileId);
@@ -250,5 +215,4 @@ export async function writeSnapshot(
   if (attachments.length) {
     await ctx.db.insert(projectAttachments).values(attachments);
   }
-  return copied;
 }

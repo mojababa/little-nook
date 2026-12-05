@@ -3,6 +3,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { StockDialog } from "@/components/inventory/stock-dialog";
 import { toEditable } from "@/components/inventory/variant-stock";
+import { startOfDay } from "@/lib/dates";
 import { minorUnitDigits, type Currency } from "@/lib/currencies";
 import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
 import type { ListedTransaction } from "@/server/finances/transactions";
@@ -41,7 +42,7 @@ function TransactionEntry({
   const t = useTranslations();
   const format = useFormatter();
   const { stock, quantity, amount, note } = transaction;
-  const date = format.dateTime(new Date(`${transaction.date}T00:00:00Z`), {
+  const date = format.dateTime(startOfDay(transaction.date), {
     dateStyle: "medium",
     timeZone: "UTC",
   });

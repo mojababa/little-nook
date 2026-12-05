@@ -19,11 +19,6 @@ export function PatternFiles({
   attachments: PatternAttachment[];
 }) {
   const t = useTranslations("Patterns.files");
-  const pdfs = attachments.filter((attachment) => attachment.kind === "pdf");
-  const images = attachments.filter(
-    (attachment) => attachment.kind === "image",
-  );
-
   return (
     <section aria-label={t("title")} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -38,12 +33,38 @@ export function PatternFiles({
       {!attachments.length && (
         <p className="text-muted-foreground">{t("none")}</p>
       )}
+      <AttachmentLists
+        attachments={attachments}
+        pdfHref={(id) => `/patterns/${patternId}/files/${id}`}
+      />
+    </section>
+  );
+}
+
+/**
+ * Attached PDFs, each opening at `pdfHref` (the app's viewer), and
+ * images, each opening on its own.
+ */
+export function AttachmentLists({
+  attachments,
+  pdfHref,
+}: {
+  attachments: Pick<PatternAttachment, "id" | "name" | "kind">[];
+  pdfHref: (fileId: string) => string;
+}) {
+  const t = useTranslations("Patterns.files");
+  const pdfs = attachments.filter((attachment) => attachment.kind === "pdf");
+  const images = attachments.filter(
+    (attachment) => attachment.kind === "image",
+  );
+  return (
+    <>
       {pdfs.length > 0 && (
         <ul className="flex flex-col gap-2">
           {pdfs.map((pdf) => (
             <li key={pdf.id}>
               <Link
-                href={`/patterns/${patternId}/files/${pdf.id}`}
+                href={pdfHref(pdf.id)}
                 className="flex items-center gap-3 rounded-lg border px-4 py-3 font-medium underline-offset-4 hover:underline"
               >
                 <FileText aria-hidden className="size-5 shrink-0" />
@@ -75,6 +96,6 @@ export function PatternFiles({
           ))}
         </ul>
       )}
-    </section>
+    </>
   );
 }

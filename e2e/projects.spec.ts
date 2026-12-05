@@ -10,6 +10,17 @@ const column = (page: Page, status: string) =>
     exact: true,
   });
 
+/** Resolves once the board has saved a move to the column `to`. */
+const moveSaved = (page: Page, to: string) =>
+  page.waitForResponse((response) => {
+    const request = response.request();
+    return (
+      request.method() === "POST" &&
+      // A form field holding just the column, however the action names it.
+      (request.postData() ?? "").includes(`\r\n\r\n${to}\r\n`)
+    );
+  });
+
 /** Drags `card` onto `target` with the mouse, as dnd-kit expects. */
 async function drag(page: Page, card: Locator, target: Locator) {
   const from = (await card.boundingBox())!;
@@ -50,9 +61,7 @@ test("maker starts a project from a pattern and moves it on the board", async ({
   await expect(card).toHaveText(/Sleepy bunny.*For Mila/);
   await drag(page, card, column(page, "Done"));
   await expect(column(page, "Wishlist").getByRole("listitem")).toHaveCount(1);
-  const saved = page.waitForResponse(
-    (response) => response.request().method() === "POST",
-  );
+  const saved = moveSaved(page, "planned");
   await drag(page, card, column(page, "Planned"));
   await expect(column(page, "Planned").getByRole("listitem")).toHaveText([
     /Sleepy bunny/,
@@ -90,4 +99,81 @@ test("maker starts a project from a pattern and moves it on the board", async ({
   await expect(column(page, "In progress").getByRole("listitem")).toHaveText([
     /Sleepy bunny/,
   ]);
+
+  // By keyboard: one arrow press reaches the next column that takes it.
+  const savedPaused = moveSaved(page, "paused");
+  await column(page, "In progress")
+    .getByRole("button", { name: "Move Sleepy bunny" })
+    .press("Space");
+  // What a screen reader hears, as the drag goes.
+  const announced = page.locator("[id^=DndLiveRegion]");
+  await expect(announced).toHaveText("Picked up Sleepy bunny, in In progress.");
+  await page.keyboard.press("ArrowRight");
+  await expect(announced).toHaveText("Sleepy bunny is over Paused.");
+  await page.keyboard.press("Space");
+  await savedPaused;
+  await expect(column(page, "Paused").getByRole("listitem")).toHaveText([
+    /Sleepy bunny/,
+  ]);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  /**
+   * Drags `card` onto `target` by touch: a press held past the board's
+   * short delay, then a slide, as a finger does.
+   */
+  async function touchDrag(page: Page, card: Locator, target: Locator) {
+    const from = (await card.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      x: number,
+      y: number,
+    ) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      });
+    const start = { x: from.x + from.width / 2, y: from.y + 10 };
+    const end = { x: to.x + to.width / 2, y: to.y + 40 };
+    await touch("touchStart", start.x, start.y);
+    await page.waitForTimeout(400);
+    for (let step = 1; step <= 12; step++) {
+      await touch(
+        "touchMove",
+        start.x + ((end.x - start.x) * step) / 12,
+        start.y + ((end.y - start.y) * step) / 12,
+      );
+    }
+    await touch("touchEnd", end.x, end.y);
+  }
+
+  test("maker drags a card to another column", async ({ page }) => {
+    const email = newEmailAddress();
+    await signUp(page, email);
+    await verifyEmail(page, email);
+
+    await page.goto("/projects/new");
+    await page.getByLabel("Name").fill("Granny square blanket");
+    await page.getByRole("button", { name: "Start project" }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Granny square blanket" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "All projects" }).click();
+
+    const card = column(page, "Wishlist").getByRole("listitem");
+    const saved = moveSaved(page, "planned");
+    await touchDrag(page, card, column(page, "Planned"));
+    await expect(column(page, "Planned").getByRole("listitem")).toHaveText([
+      /Granny square blanket/,
+    ]);
+    await saved;
+    await page.reload();
+    await expect(column(page, "Planned").getByRole("listitem")).toHaveText([
+      /Granny square blanket/,
+    ]);
+  });
 });

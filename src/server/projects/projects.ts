@@ -11,6 +11,7 @@ import {
 } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
+import { isCalendarDate } from "@/lib/dates";
 import { fileKindOf, type FileKind } from "@/lib/files";
 import {
   canMove,
@@ -26,7 +27,6 @@ import {
   type StorageContext,
 } from "@/server/files/files";
 import { isId } from "@/server/inventory/values";
-import { isCalendarDate } from "@/server/ledger/transactions";
 import { err, ok, type Result } from "@/server/result";
 import { parseMoney } from "@/server/typed-numbers";
 
@@ -151,20 +151,21 @@ async function validateDetails(
 
 /**
  * Runs `work` in a transaction that may copy stored files (through
- * `writeSnapshot`, which hands `keep` what it copied): should the
- * transaction not commit, the copies' bytes are deleted again.
+ * `writeSnapshot`, which hands `discardOnRollback` how to delete each
+ * batch of copies): should the transaction not commit, the copies' bytes
+ * are deleted again.
  */
 async function copyingFiles<T>(
   ctx: StorageContext,
   work: (
     tx: TxStorage,
-    keep: (copied: { discard: () => Promise<void> }) => void,
+    discardOnRollback: (discard: () => Promise<void>) => void,
   ) => Promise<T>,
 ): Promise<T> {
   const discards: (() => Promise<void>)[] = [];
   try {
     return await ctx.db.transaction((tx) =>
-      work({ ...ctx, db: tx }, (copied) => discards.push(copied.discard)),
+      work({ ...ctx, db: tx }, (discard) => discards.push(discard)),
     );
   } catch (error) {
     for (const discard of discards) await discard();
@@ -189,7 +190,7 @@ export async function createProject(
   if (!valid.ok) return valid;
   if (patternId !== null && !isId(patternId)) return err("pattern-not-found");
 
-  return copyingFiles(ctx, async (tx, keep) => {
+  return copyingFiles(ctx, async (tx, discardOnRollback) => {
     const snapshot = patternId ? await patternSnapshot(tx, patternId) : null;
     if (patternId && !snapshot) return err("pattern-not-found");
     const [project] = await tx.db
@@ -202,13 +203,15 @@ export async function createProject(
         overview: snapshot?.overview ?? "",
       })
       .returning({ id: projects.id });
-    if (snapshot) keep(await writeSnapshot(tx, project.id, snapshot));
+    if (snapshot) {
+      await writeSnapshot(tx, project.id, snapshot, discardOnRollback);
+    }
     return ok({ id: project.id });
   });
 }
 
 /** The workspace's project `id`, scoped for a query. */
-const projectWith = (ctx: WorkspaceContext, id: string) =>
+const projectWith = (ctx: { workspaceId: string }, id: string) =>
   and(eq(projects.id, id), eq(projects.workspaceId, ctx.workspaceId))!;
 
 /**
@@ -267,14 +270,14 @@ export async function duplicateProject(
   id: string,
 ): Promise<Result<{ id: string }, "not-found">> {
   if (!isId(id)) return err("not-found");
-  return copyingFiles(ctx, async (tx, keep) => {
+  return copyingFiles(ctx, async (tx, discardOnRollback) => {
     const [original] = await tx.db
       .select()
       .from(projects)
       .where(projectWith(ctx, id))
       .for("share");
     if (!original) return err("not-found");
-    const snapshot = await projectSnapshot(tx, id);
+    const snapshot = projectSnapshot((await getProject(tx, id))!);
     const [project] = await tx.db
       .insert(projects)
       .values({
@@ -289,7 +292,7 @@ export async function duplicateProject(
         agreedPrice: original.agreedPrice,
       })
       .returning({ id: projects.id });
-    keep(await writeSnapshot(tx, project.id, snapshot));
+    await writeSnapshot(tx, project.id, snapshot, discardOnRollback);
     return ok({ id: project.id });
   });
 }
@@ -324,9 +327,12 @@ export async function deleteProject(
   return ok();
 }
 
-/** One of the workspace's projects. */
+/**
+ * One of the workspace's projects. Its queries may run in a transaction in
+ * progress.
+ */
 export async function getProject(
-  ctx: WorkspaceContext,
+  ctx: Pick<TxStorage, "db" | "workspaceId">,
   id: string,
 ): Promise<Project | undefined> {
   if (!isId(id)) return undefined;
