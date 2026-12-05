@@ -615,6 +615,33 @@ export const projectAttachments = pgTable(
 );
 
 /**
+ * The maker's own photos of the piece: progress shots and the finished
+ * piece. One of them is the cover the board shows. Unlike its attachments,
+ * a duplicated project doesn't copy them. Deleting the project deletes
+ * these files too.
+ */
+export const projectPhotos = pgTable(
+  "project_photos",
+  {
+    fileId: uuid()
+      .primaryKey()
+      .references(() => files.id, { onDelete: "cascade" }),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** Whether this photo is the project's cover, shown on its card. */
+    cover: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.projectId),
+    uniqueIndex("project_photos_one_cover_index")
+      .on(table.projectId)
+      .where(sql`${table.cover}`),
+  ],
+);
+
+/**
  * Part instances: one per piece of each pattern part to make, so a part
  * made twice (Arm ×2) becomes Arm #1 and Arm #2, each tracked on its own.
  */

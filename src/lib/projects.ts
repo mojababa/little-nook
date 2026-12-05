@@ -1,3 +1,5 @@
+import type { FileKind } from "./files";
+
 /** The board's fixed columns, in order: where a project stands. */
 export const projectStatuses = [
   "wishlist",
@@ -32,3 +34,8 @@ const moves: Record<ProjectStatus, readonly ProjectStatus[]> = {
 export function canMove(from: ProjectStatus, to: ProjectStatus): boolean {
   return moves[from].includes(to);
 }
+
+/** The kinds of file a project's photos can be: only images. */
+export const projectPhotoKinds = [
+  "image",
+] as const satisfies readonly FileKind[];

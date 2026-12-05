@@ -15,6 +15,7 @@ import {
   ProgressTracker,
   RowCounter,
 } from "@/components/projects/progress-tracker";
+import { ProjectPhotos } from "@/components/projects/project-photos";
 import {
   ProjectFiles,
   trackedParts,
@@ -71,7 +72,10 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
       runningTimer(ctx),
     ]);
   if (!project || !workTime) notFound();
-  const cover = project.attachments.find((attachment) => attachment.cover);
+  // The maker's own cover photo, else the pattern's cover.
+  const cover =
+    project.photos.find((photo) => photo.cover) ??
+    project.attachments.find((attachment) => attachment.cover);
   const commission = [
     project.clientName && {
       term: t("project.client"),
@@ -194,6 +198,7 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
           />
         </section>
       )}
+      <ProjectPhotos projectId={project.id} photos={project.photos} />
       {project.attachments.length > 0 && (
         <ProjectFiles
           projectId={project.id}

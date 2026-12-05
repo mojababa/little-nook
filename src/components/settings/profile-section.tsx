@@ -12,10 +12,11 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/settings/actions";
 import type { SettingsError } from "@/app/[locale]/(app)/settings/errors";
+import { uploadFile } from "@/components/app/file-uploads";
 import { StoredImage } from "@/components/app/stored-image";
 import { Field } from "@/components/auth/form-parts";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { acceptedTypes, fileKindOf, fileKinds, fileLimits } from "@/lib/files";
+import { acceptedTypes, fileLimits } from "@/lib/files";
 
 import {
   SettingsFormError,
@@ -25,30 +26,12 @@ import {
 
 const initialState: FormState = { error: null };
 
-/**
- * Uploads `file` straight to storage and makes it the avatar. Returns why
- * it was refused, if it was; throws when a request fails on the way.
- */
-async function uploadAvatar(file: File): Promise<SettingsError | null> {
-  // Checked again on the server; this saves uploading what it will refuse.
-  if (fileKindOf(file.type) !== "image") return "unsupported-file-type";
-  if (file.size > fileKinds.image.maxBytes) return "file-too-large";
-
-  const prepared = await prepareAvatarUploadAction({
-    name: file.name,
-    contentType: file.type,
-    size: file.size,
+/** Uploads `file` straight to storage and makes it the avatar. */
+const uploadAvatar = (file: File) =>
+  uploadFile<SettingsError>(file, ["image"], {
+    prepare: prepareAvatarUploadAction,
+    record: setAvatarAction,
   });
-  if (!prepared.ok) return prepared.error;
-  const response = await fetch(prepared.value.url, {
-    method: "PUT",
-    headers: prepared.value.headers,
-    body: file,
-  });
-  if (!response.ok) return "upload-failed";
-  return (await setAvatarAction({ key: prepared.value.key, name: file.name }))
-    .error;
-}
 
 /** The user's picture and name. */
 export function ProfileSection({

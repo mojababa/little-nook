@@ -797,7 +797,7 @@
       "duplicate": "Dupliraj",
       "duplicateHint": "Dupliranje započinje još jedan komad sa istom kopijom šeme, podacima i beleškama: u koloni Planirano, ili na Listi želja ako je ovaj tamo.",
       "delete": "Obriši",
-      "confirmDelete": "Obrisati ovaj projekat sa njegovom kopijom šeme i fajlovima? Ovo se ne može poništiti.",
+      "confirmDelete": "Obrisati ovaj projekat sa njegovom kopijom šeme, fajlovima i fotografijama? Ovo se ne može poništiti.",
       "backToProject": "Nazad na projekat"
     },
     "errors": {
@@ -817,7 +817,11 @@
       "end-required": "Unesi kad je rad stao.",
       "ends-before-start": "Kraj mora biti posle početka.",
       "in-future": "Vreme ne može biti u budućnosti.",
-      "overlaps": "Preklapa se sa drugom tvojom sesijom: vreme se ne može računati dvaput."
+      "overlaps": "Preklapa se sa drugom tvojom sesijom: vreme se ne može računati dvaput.",
+      "unsupported-file-type": "Kao fotografiju možeš dodati samo sliku u formatu JPEG, PNG, WebP ili GIF.",
+      "file-too-large": "Fotografija je prevelika: može imati do {imageMb} MB.",
+      "upload-missing": "Otpremanje nije završeno. Pokušaj ponovo.",
+      "upload-failed": "Otpremanje nije uspelo. Proveri vezu i pokušaj ponovo."
     },
     "dnd": {
       "instructions": "Da pomeriš projekat u drugu kolonu, pritisni razmak ili Enter na njegovoj ručici. Strelicama levo i desno izaberi kolonu, pa pritisni razmak ili Enter da ga spustiš tamo, ili Escape da odustaneš.",
@@ -878,6 +882,25 @@
       "delete": "Obriši sesiju",
       "confirmDelete": "Obrisati ovu sesiju? Njeno vreme se više neće računati.",
       "runningOn": "Tajmer radi na projektu {name}"
+    },
+    "photos": {
+      "title": "Fotografije",
+      "hint": "Fotografije napretka i gotovog komada. Naslovna se prikazuje na kartici projekta na tabli.",
+      "none": "Još nema fotografija.",
+      "add": "Dodaj fotografije",
+      "takePhoto": "Fotografiši",
+      "limits": "JPEG, PNG, WebP ili GIF, do {imageMb} MB svaka.",
+      "uploading": "Otprema se {name}…",
+      "failed": "{name}: {reason}",
+      "cover": "Naslovna",
+      "open": "Otvori fotografiju {number}: {name}",
+      "position": "Fotografija {number} od {count}",
+      "previous": "Prethodna fotografija",
+      "next": "Sledeća fotografija",
+      "close": "Zatvori",
+      "useAsCover": "Postavi kao naslovnu",
+      "delete": "Obriši fotografiju",
+      "confirmDelete": "Obrisati ovu fotografiju? Trajno se briše."
     }
   },
   "Workspace": {

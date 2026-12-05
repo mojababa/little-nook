@@ -3,6 +3,17 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import type {
+  PreparedUpload,
+  Upload,
+  UploadRequest,
+} from "@/server/files/files";
+import {
+  addPhoto,
+  deletePhoto,
+  preparePhotoUpload,
+  setCoverPhoto,
+} from "@/server/projects/photos";
 import { countRow, setBookmark, setRowDone } from "@/server/projects/progress";
 import {
   createProject,
@@ -18,6 +29,7 @@ import {
   stopTimer,
   updateWorkSession,
 } from "@/server/projects/work-sessions";
+import type { Result } from "@/server/result";
 import {
   requireStorageContext,
   requireUser,
@@ -34,6 +46,13 @@ import type { ProjectError } from "./errors";
 export type FormState = { error: ProjectError | null };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
+
+/** The form's state once `result` is in: refreshed when it went through. */
+function settled(result: Result<unknown, ProjectError>): FormState {
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null };
+}
 
 /** The project form's details as the projects module takes them. */
 async function detailsInput(form: FormData) {
@@ -109,6 +128,55 @@ export async function projectAction(
       if (!result.ok) return { error: result.error };
       redirect("/projects");
     }
+    default:
+      return { error: null };
+  }
+}
+
+// ── Photos ────────────────────────────────────────────────────────────────────
+
+/**
+ * Where the browser uploads `file` to add to the project `projectId`'s
+ * photos, or why it can't. Once uploaded, `addPhotoAction` adds it.
+ */
+export async function preparePhotoUploadAction(
+  projectId: string,
+  file: UploadRequest,
+): Promise<Result<PreparedUpload, ProjectError>> {
+  const ctx = await requireStorageContext();
+  return preparePhotoUpload(ctx, String(projectId), {
+    name: String(file?.name ?? ""),
+    contentType: String(file?.contentType ?? ""),
+    size: Number(file?.size),
+  });
+}
+
+/** Adds the photo uploaded to `upload.key` to the project `projectId`. */
+export async function addPhotoAction(
+  projectId: string,
+  upload: Upload,
+): Promise<FormState> {
+  const ctx = await requireStorageContext();
+  return settled(
+    await addPhoto(ctx, String(projectId), {
+      key: String(upload?.key ?? ""),
+      name: String(upload?.name ?? ""),
+    }),
+  );
+}
+
+/** Makes the photo `id` its project's cover, or deletes it (`intent`). */
+export async function photoAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireStorageContext();
+  const id = text(form, "id");
+  switch (text(form, "intent")) {
+    case "cover":
+      return settled(await setCoverPhoto(ctx, id));
+    case "delete":
+      return settled(await deletePhoto(ctx, id));
     default:
       return { error: null };
   }
