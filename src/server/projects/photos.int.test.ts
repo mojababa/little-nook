@@ -245,6 +245,10 @@ describe("another workspace", () => {
       ok: false,
       error: "not-found",
     });
+    // Its board has only its own project, with no cover.
+    expect(
+      (await getBoard(stranger)).wishlist.map(({ coverId }) => coverId),
+    ).toEqual([null]);
     expect(await store.stat(head.key)).toBeDefined();
     expect(await gallery(ctx, projectId)).toEqual([
       "Head done.jpg cover",

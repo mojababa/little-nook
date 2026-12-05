@@ -53,7 +53,7 @@ Vercel previews get a new URL per deployment, which Google won't accept as a red
 
 ### File storage
 
-Uploaded files (pattern PDFs and images, avatars) live in Cloudflare R2. Each belongs to a workspace, or to one user for what is theirs alone (their avatar). Browsers upload and download them directly, through short-lived signed URLs the app hands out, so file bytes never pass through the app's functions. Pages link to `/api/files/<id>`, which checks the file belongs to the user's workspace or to the user and redirects to a signed URL. See `src/server/files/`.
+Uploaded files (pattern PDFs and images, project photos, avatars) live in Cloudflare R2. Each belongs to a workspace, or to one user for what is theirs alone (their avatar). Browsers upload and download them directly, through short-lived signed URLs the app hands out, so file bytes never pass through the app's functions. Pages link to `/api/files/<id>`, which checks the file belongs to the user's workspace or to the user and redirects to a signed URL. See `src/server/files/`.
 
 Without `R2_BUCKET` (locally, in tests and in CI) files are kept on disk instead, served through `/api/local-files/*` with the same kind of signed URLs. That route checks no session: like R2, it accepts only URLs the app signed, and the signature is the authorisation. Hosted deployments must use R2.
 

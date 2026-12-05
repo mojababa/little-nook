@@ -47,6 +47,13 @@ export type FormState = { error: ProjectError | null };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
+/** The form's state once `result` is in: refreshed when it went through. */
+function settled(result: Result<unknown, ProjectError>): FormState {
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null };
+}
+
 /** The project form's details as the projects module takes them. */
 async function detailsInput(form: FormData) {
   const { locale } = await requireUser();
@@ -150,13 +157,12 @@ export async function addPhotoAction(
   upload: Upload,
 ): Promise<FormState> {
   const ctx = await requireStorageContext();
-  const result = await addPhoto(ctx, String(projectId), {
-    key: String(upload?.key ?? ""),
-    name: String(upload?.name ?? ""),
-  });
-  if (!result.ok) return { error: result.error };
-  refresh();
-  return { error: null };
+  return settled(
+    await addPhoto(ctx, String(projectId), {
+      key: String(upload?.key ?? ""),
+      name: String(upload?.name ?? ""),
+    }),
+  );
 }
 
 /** Makes the photo `id` its project's cover, or deletes it (`intent`). */
@@ -166,15 +172,14 @@ export async function photoAction(
 ): Promise<FormState> {
   const ctx = await requireStorageContext();
   const id = text(form, "id");
-  const intent = text(form, "intent");
-  if (intent !== "cover" && intent !== "delete") return { error: null };
-  const result =
-    intent === "cover"
-      ? await setCoverPhoto(ctx, id)
-      : await deletePhoto(ctx, id);
-  if (!result.ok) return { error: result.error };
-  refresh();
-  return { error: null };
+  switch (text(form, "intent")) {
+    case "cover":
+      return settled(await setCoverPhoto(ctx, id));
+    case "delete":
+      return settled(await deletePhoto(ctx, id));
+    default:
+      return { error: null };
+  }
 }
 
 // Progress, which the project page sends as the user taps, without a form:

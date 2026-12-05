@@ -63,7 +63,8 @@ export function ProjectPhotos({
     "upload-failed",
   );
   const [openId, setOpenId] = useState<string>();
-  const open = photos.findIndex((photo) => photo.id === openId);
+  /** The photo shown full size; -1 when none is. */
+  const openIndex = photos.findIndex((photo) => photo.id === openId);
 
   const picker = (camera: boolean) => (
     <label
@@ -146,15 +147,15 @@ export function ProjectPhotos({
         </ul>
       )}
       <Dialog
-        open={open >= 0}
+        open={openIndex >= 0}
         onOpenChange={(next) => {
           if (!next) setOpenId(undefined);
         }}
       >
-        {open >= 0 && (
+        {openIndex >= 0 && (
           <PhotoViewer
             photos={photos}
-            index={open}
+            index={openIndex}
             onShow={(index) => setOpenId(photos[index].id)}
           />
         )}
@@ -174,7 +175,6 @@ function PhotoViewer({
   onShow: (index: number) => void;
 }) {
   const t = useTranslations("Projects.photos");
-  const [state, act, acting] = useActionState(photoAction, initialState);
   const photo = photos[index];
   const count = photos.length;
 
@@ -210,41 +210,7 @@ function PhotoViewer({
         >
           <ChevronLeft aria-hidden />
         </Button>
-        <form action={act} className="flex flex-wrap justify-center gap-2">
-          <input type="hidden" name="id" value={photo.id} />
-          {photo.cover ? (
-            <span className="flex items-center gap-1 px-2 text-muted-foreground">
-              <Star aria-hidden className="size-4" />
-              {t("cover")}
-            </span>
-          ) : (
-            <Button
-              type="submit"
-              name="intent"
-              value="cover"
-              variant="outline"
-              size="sm"
-              disabled={acting}
-            >
-              <Star aria-hidden />
-              {t("useAsCover")}
-            </Button>
-          )}
-          <Button
-            type="submit"
-            name="intent"
-            value="delete"
-            variant="destructive"
-            size="sm"
-            disabled={acting}
-            onClick={(event) => {
-              if (!window.confirm(t("confirmDelete"))) event.preventDefault();
-            }}
-          >
-            <Trash2 aria-hidden />
-            {t("delete")}
-          </Button>
-        </form>
+        <PhotoActions key={photo.id} photo={photo} />
         <Button
           type="button"
           variant="outline"
@@ -256,10 +222,58 @@ function PhotoViewer({
           <ChevronRight aria-hidden />
         </Button>
       </div>
-      <ProjectFormError code={state.error} />
       <DialogClose render={<Button type="button" variant="outline" />}>
         {t("close")}
       </DialogClose>
     </DialogContent>
+  );
+}
+
+/**
+ * Makes the photo the cover, or deletes it. Each photo has its own, so a
+ * refusal shows beside the photo it was for.
+ */
+function PhotoActions({ photo }: { photo: ProjectPhoto }) {
+  const t = useTranslations("Projects.photos");
+  const [state, act, acting] = useActionState(photoAction, initialState);
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <form action={act} className="flex flex-wrap justify-center gap-2">
+        <input type="hidden" name="id" value={photo.id} />
+        {photo.cover ? (
+          <span className="flex items-center gap-1 px-2 text-muted-foreground">
+            <Star aria-hidden className="size-4" />
+            {t("cover")}
+          </span>
+        ) : (
+          <Button
+            type="submit"
+            name="intent"
+            value="cover"
+            variant="outline"
+            size="sm"
+            disabled={acting}
+          >
+            <Star aria-hidden />
+            {t("useAsCover")}
+          </Button>
+        )}
+        <Button
+          type="submit"
+          name="intent"
+          value="delete"
+          variant="destructive"
+          size="sm"
+          disabled={acting}
+          onClick={(event) => {
+            if (!window.confirm(t("confirmDelete"))) event.preventDefault();
+          }}
+        >
+          <Trash2 aria-hidden />
+          {t("delete")}
+        </Button>
+      </form>
+      <ProjectFormError code={state.error} />
+    </div>
   );
 }

@@ -14,12 +14,16 @@ import {
   type UploadRequest,
 } from "@/server/files/files";
 import { isId } from "@/server/inventory/values";
-import type { Queries } from "@/server/patterns/pattern-lock";
 import { err, ok, type Result } from "@/server/result";
+
+import type { TxStorage } from "./snapshot";
 
 // A project's photos: the maker's own pictures of the piece, progress shots
 // and the finished piece, uploaded through the shared upload service. One
 // of them is the project's cover, which its card on the board shows.
+
+/** A workspace context whose queries may run in a transaction in progress. */
+type Queries = Pick<TxStorage, "db" | "workspaceId">;
 
 /** Whether the workspace has the project `projectId`, locking it if `lock`. */
 async function projectExists(ctx: Queries, projectId: string, lock = false) {
