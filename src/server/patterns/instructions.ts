@@ -13,6 +13,7 @@ import {
   moveWithin,
   shiftAfter,
 } from "./ordering";
+import { lockPattern } from "./pattern-lock";
 
 // A pattern's written instructions: ordered parts (Head, Body, Arm ×2), each
 // with ordered rows or rounds. A row's number is its place in its part (see
@@ -86,29 +87,6 @@ function validateRow(
   return ok({ instruction, stitchCount, note: input.note.trim() });
 }
 
-/**
- * Locks the workspace's pattern `patternId` for the rest of `tx`, so changes
- * to the order of its parts and rows don't interleave. False when there is
- * no such pattern.
- */
-async function lockPattern(
-  tx: Tx,
-  ctx: WorkspaceContext,
-  patternId: string,
-): Promise<boolean> {
-  const [pattern] = await tx
-    .select({ id: patterns.id })
-    .from(patterns)
-    .where(
-      and(
-        eq(patterns.id, patternId),
-        eq(patterns.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .for("update");
-  return pattern !== undefined;
-}
-
 /** The number of parts of the pattern, or rows of the part, in `tx`. */
 async function countOf(tx: Tx, of: { patternId: string } | { partId: string }) {
   return "patternId" in of
@@ -132,7 +110,8 @@ async function lockPart(tx: Tx, ctx: WorkspaceContext, partId: string) {
         eq(patterns.workspaceId, ctx.workspaceId),
       ),
     );
-  if (!part || !(await lockPattern(tx, ctx, part.patternId))) return undefined;
+  if (!part || !(await lockPattern({ ...ctx, db: tx }, part.patternId)))
+    return undefined;
   // Read again under the lock: it may have moved or gone meanwhile.
   const [locked] = await tx
     .select({
@@ -181,7 +160,8 @@ export async function addPart(
   if (!isId(input.patternId)) return err("not-found");
 
   const id = await ctx.db.transaction(async (tx) => {
-    if (!(await lockPattern(tx, ctx, input.patternId))) return undefined;
+    if (!(await lockPattern({ ...ctx, db: tx }, input.patternId)))
+      return undefined;
     const position = await countOf(tx, { patternId: input.patternId });
     const [part] = await tx
       .insert(patternParts)

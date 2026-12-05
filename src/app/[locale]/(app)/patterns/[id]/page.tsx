@@ -15,7 +15,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
 import { getAttachments } from "@/server/patterns/attachments";
 import { getInstructions } from "@/server/patterns/instructions";
-import { getMaterials } from "@/server/patterns/materials";
+import { getMaterialSlots } from "@/server/patterns/materials";
 import { getPattern } from "@/server/patterns/patterns";
 import { requireWorkspaceContext } from "@/server/session";
 
@@ -56,7 +56,7 @@ async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
   );
   const [pattern, slots, parts, attachments] = await Promise.all([
     getPattern(ctx, id),
-    getMaterials(ctx, id),
+    getMaterialSlots(ctx, id),
     getInstructions(ctx, id),
     getAttachments(ctx, id),
   ]);

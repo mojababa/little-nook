@@ -16,7 +16,8 @@ import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { fromDecimal, parseHours } from "@/server/typed-numbers";
 
-import { attachedFileIds, lockPattern } from "./attachments";
+import { attachedFileIds } from "./attachments";
+import { lockPattern } from "./pattern-lock";
 
 export type PatternLink = { id: string; url: string; label: string };
 

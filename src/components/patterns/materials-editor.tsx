@@ -1,20 +1,14 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowUp,
-  Pencil,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useActionState, useId, useState } from "react";
 
 import {
-  addMaterialAction,
-  arrangeMaterialsAction,
-  updateMaterialAction,
+  addMaterialSlotAction,
+  arrangeMaterialSlotsAction,
+  updateMaterialSlotAction,
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
 import { Field } from "@/components/auth/form-parts";
@@ -29,6 +23,7 @@ import { itemUnits, quantityDigits } from "@/lib/units";
 import type { MaterialChoice, MaterialSlot } from "@/server/patterns/materials";
 
 import { SlotText } from "./materials-list";
+import { ArrangeButton } from "./arrange-button";
 import { IconButton } from "./icon-button";
 import { PatternFormError } from "./pattern-form-error";
 
@@ -53,7 +48,7 @@ export function MaterialsEditor({
   const t = useTranslations("Patterns.materials");
   // Moves and deletions share one action: one runs at a time.
   const [state, arrange, arranging] = useActionState(
-    arrangeMaterialsAction,
+    arrangeMaterialSlotsAction,
     initialState,
   );
   const [editing, setEditing] = useState<string>();
@@ -144,7 +139,7 @@ function SlotItem({
         <IconButton icon={Pencil} label={t("editSlot")} onClick={onEdit} />
         <ArrangeButton
           arrange={arrange}
-          id={slot.id}
+          fields={{ id: slot.id }}
           intent="move"
           to={place - 1}
           icon={ArrowUp}
@@ -153,7 +148,7 @@ function SlotItem({
         />
         <ArrangeButton
           arrange={arrange}
-          id={slot.id}
+          fields={{ id: slot.id }}
           intent="move"
           to={place + 1}
           icon={ArrowDown}
@@ -162,7 +157,7 @@ function SlotItem({
         />
         <ArrangeButton
           arrange={arrange}
-          id={slot.id}
+          fields={{ id: slot.id }}
           intent="delete"
           icon={Trash2}
           label={t("delete")}
@@ -170,32 +165,6 @@ function SlotItem({
         />
       </div>
     </li>
-  );
-}
-
-/** Moves (to place `to`) or deletes a slot through the editor's action. */
-function ArrangeButton({
-  arrange,
-  id,
-  intent,
-  to,
-  ...button
-}: {
-  arrange: Arrange;
-  id: string;
-  intent: "move" | "delete";
-  to?: number;
-  icon: LucideIcon;
-  label: string;
-  disabled: boolean;
-}) {
-  return (
-    <form action={arrange} className="contents">
-      <input type="hidden" name="id" value={id} />
-      <input type="hidden" name="intent" value={intent} />
-      {to !== undefined && <input type="hidden" name="to" value={to} />}
-      <IconButton type="submit" {...button} />
-    </form>
   );
 }
 
@@ -286,10 +255,9 @@ function SlotForm({
   const choices = withSlotRefs(inUse, adding ? undefined : target.slot);
   const [state, action, pending] = useActionState(
     async (previous: FormState, form: FormData) => {
-      const next = await (adding ? addMaterialAction : updateMaterialAction)(
-        previous,
-        form,
-      );
+      const next = await (
+        adding ? addMaterialSlotAction : updateMaterialSlotAction
+      )(previous, form);
       if (!next.error) {
         if (adding) setDraft(blank);
         onDone?.();

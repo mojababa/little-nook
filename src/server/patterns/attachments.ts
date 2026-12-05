@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
-import type { Executor } from "@/db/client";
-import { files, patternAttachments, patterns } from "@/db/schema";
+import { files, patternAttachments } from "@/db/schema";
 import { fileKindOf, fileKinds, type FileKind } from "@/lib/files";
 import { patternAttachmentKinds } from "@/lib/patterns";
 import {
@@ -19,6 +18,8 @@ import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 
+import { lockPattern, patternExists, type Queries } from "./pattern-lock";
+
 export type PatternAttachment = {
   /** The stored file's id. */
   id: string;
@@ -29,34 +30,6 @@ export type PatternAttachment = {
   /** Whether it is the pattern's cover image. */
   cover: boolean;
 };
-
-/** A workspace context whose queries may run in a transaction in progress. */
-type Queries = { db: Executor; workspaceId: string };
-
-async function patternExists(ctx: Queries, patternId: string, lock = false) {
-  if (!isId(patternId)) return false;
-  const query = ctx.db
-    .select({ id: patterns.id })
-    .from(patterns)
-    .where(
-      and(
-        eq(patterns.id, patternId),
-        eq(patterns.workspaceId, ctx.workspaceId),
-      ),
-    );
-  const [pattern] = await (lock ? query.for("update") : query);
-  return pattern !== undefined;
-}
-
-/**
- * Locks the workspace's pattern `patternId` until the transaction `ctx.db`
- * ends, so that changes to its attachments go one at a time: two can't
- * both make an image the one cover, and a delete takes along every file
- * attached until then. False when there is no such pattern.
- */
-export function lockPattern(ctx: Queries, patternId: string) {
-  return patternExists(ctx, patternId, true);
-}
 
 /** Where the browser uploads a file to attach to the pattern. */
 export async function prepareAttachmentUpload(

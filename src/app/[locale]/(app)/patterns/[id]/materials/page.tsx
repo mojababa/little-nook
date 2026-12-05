@@ -5,7 +5,10 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { MaterialsEditor } from "@/components/patterns/materials-editor";
-import { getMaterialChoices, getMaterials } from "@/server/patterns/materials";
+import {
+  getMaterialChoices,
+  getMaterialSlots,
+} from "@/server/patterns/materials";
 import { getPattern } from "@/server/patterns/patterns";
 import { requireWorkspaceContext } from "@/server/session";
 
@@ -34,7 +37,7 @@ async function EditMaterials({ params }: { params: Promise<{ id: string }> }) {
   ]);
   const [pattern, slots, choices] = await Promise.all([
     getPattern(ctx, id),
-    getMaterials(ctx, id),
+    getMaterialSlots(ctx, id),
     getMaterialChoices(ctx),
   ]);
   if (!pattern) notFound();

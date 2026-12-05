@@ -20,12 +20,12 @@ import {
 } from "@/server/inventory/variants";
 
 import {
-  addMaterial,
-  deleteMaterial,
+  addMaterialSlot,
+  deleteMaterialSlot,
   getMaterialChoices,
-  getMaterials,
-  moveMaterial,
-  updateMaterial,
+  getMaterialSlots,
+  moveMaterialSlot,
+  updateMaterialSlot,
 } from "./materials";
 import { createPattern, deletePattern } from "./patterns";
 
@@ -73,7 +73,7 @@ async function supplies(ctx: WorkspaceContext) {
   };
 }
 
-type SlotDetails = Omit<Parameters<typeof addMaterial>[1], "patternId">;
+type SlotDetails = Omit<Parameters<typeof addMaterialSlot>[1], "patternId">;
 
 /** A slot's details as its form sends them, blank but for `details`. */
 const slot = (patternId: string, details: Partial<SlotDetails>) => ({
@@ -89,13 +89,13 @@ const slot = (patternId: string, details: Partial<SlotDetails>) => ({
 });
 
 /** Adds a slot taking 100 g of the category, returning its id. */
-async function material(
+async function newSlot(
   ctx: WorkspaceContext,
   patternId: string,
   label: string,
   categoryId: string,
 ) {
-  const added = await addMaterial(
+  const added = await addMaterialSlot(
     ctx,
     slot(patternId, { label, categoryId, quantity: "100", unit: "gram" }),
   );
@@ -104,13 +104,13 @@ async function material(
 }
 
 const labels = async (ctx: WorkspaceContext, patternId: string) =>
-  (await getMaterials(ctx, patternId)).map((slot) => slot.label);
+  (await getMaterialSlots(ctx, patternId)).map((slot) => slot.label);
 
 describe("material slots", () => {
   test("lists a pattern's slots in the order added", async ({ ctx }) => {
     const patternId = await newPattern(ctx);
     const s = await supplies(ctx);
-    await addMaterial(
+    await addMaterialSlot(
       ctx,
       slot(patternId, {
         label: " Color A – main ",
@@ -122,7 +122,7 @@ describe("material slots", () => {
         suggestedVariantId: s.roseId,
       }),
     );
-    await addMaterial(
+    await addMaterialSlot(
       ctx,
       slot(patternId, {
         label: "Safety eyes",
@@ -133,7 +133,7 @@ describe("material slots", () => {
       }),
     );
 
-    expect(await getMaterials(ctx, patternId)).toMatchObject([
+    expect(await getMaterialSlots(ctx, patternId)).toMatchObject([
       {
         label: "Color A – main",
         category: { id: s.yarnId, name: "Yarn" },
@@ -161,12 +161,12 @@ describe("material slots", () => {
     const patternId = await newPattern(ctx);
     const { yarnId } = await supplies(ctx);
     const yarn = { label: "Yarn", categoryId: yarnId, unit: "skein" };
-    await addMaterial(
+    await addMaterialSlot(
       ctx,
       slot(patternId, { ...yarn, quantity: "1,5", typedIn: "sr-Latn" }),
     );
 
-    expect(await getMaterials(ctx, patternId)).toMatchObject([
+    expect(await getMaterialSlots(ctx, patternId)).toMatchObject([
       { quantity: 1.5 },
     ]);
   });
@@ -183,7 +183,7 @@ describe("material slots", () => {
       unit: "gram",
     };
     const refusal = async (details: Partial<typeof valid>) => {
-      const added = await addMaterial(
+      const added = await addMaterialSlot(
         ctx,
         slot(patternId, { ...valid, ...details }),
       );
@@ -199,7 +199,7 @@ describe("material slots", () => {
     expect(await refusal({ quantity: "0.0005" })).toBe("invalid-quantity");
     expect(await refusal({ unit: "" })).toBe("invalid-unit");
     expect(await refusal({ unit: "bucket" })).toBe("invalid-unit");
-    expect(await getMaterials(ctx, patternId)).toEqual([]);
+    expect(await getMaterialSlots(ctx, patternId)).toEqual([]);
   });
 
   test("refuses a category, item or variant the workspace doesn't have", async ({
@@ -209,7 +209,7 @@ describe("material slots", () => {
     const s = await supplies(ctx);
     const other = await supplies(await createWorkspace());
     const refusal = async (details: Partial<SlotDetails>) => {
-      const added = await addMaterial(
+      const added = await addMaterialSlot(
         ctx,
         slot(patternId, {
           label: "Color A",
@@ -237,7 +237,7 @@ describe("material slots", () => {
         suggestedVariantId: other.roseId,
       }),
     ).toBe("invalid-suggestion");
-    expect(await getMaterials(ctx, patternId)).toEqual([]);
+    expect(await getMaterialSlots(ctx, patternId)).toEqual([]);
   });
 
   test("suggests only an item of the slot's category, and a variant of that item", async ({
@@ -246,7 +246,7 @@ describe("material slots", () => {
     const patternId = await newPattern(ctx);
     const s = await supplies(ctx);
     const refusal = async (details: Partial<SlotDetails>) => {
-      const added = await addMaterial(
+      const added = await addMaterialSlot(
         ctx,
         slot(patternId, {
           label: "Eyes",
@@ -281,7 +281,7 @@ describe("material slots", () => {
         suggestedVariantId: black.value.variantId,
       }),
     ).toBe("invalid-suggestion");
-    expect(await getMaterials(ctx, patternId)).toEqual([]);
+    expect(await getMaterialSlots(ctx, patternId)).toEqual([]);
   });
 
   test("takes archived inventory only where the slot already had it", async ({
@@ -297,25 +297,25 @@ describe("material slots", () => {
       suggestedItemId: s.cottonId,
       suggestedVariantId: s.roseId,
     };
-    const added = await addMaterial(ctx, slot(patternId, yarn));
+    const added = await addMaterialSlot(ctx, slot(patternId, yarn));
     if (!added.ok) throw new Error(added.error);
     await archiveVariant(ctx, s.roseId);
     await archiveCategory(ctx, s.eyesId);
 
     // Kept on edit...
     expect(
-      await updateMaterial(ctx, {
+      await updateMaterialSlot(ctx, {
         ...slot(patternId, { ...yarn, label: "Color A – main" }),
         id: added.value.id,
       }),
     ).toEqual({ ok: true });
     // ...but not newly picked.
-    expect(await addMaterial(ctx, slot(patternId, yarn))).toEqual({
+    expect(await addMaterialSlot(ctx, slot(patternId, yarn))).toEqual({
       ok: false,
       error: "invalid-suggestion",
     });
     expect(
-      await updateMaterial(ctx, {
+      await updateMaterialSlot(ctx, {
         ...slot(patternId, {
           ...yarn,
           categoryId: s.eyesId,
@@ -333,9 +333,9 @@ describe("material slots", () => {
   }) => {
     const patternId = await newPattern(ctx);
     const s = await supplies(ctx);
-    const id = await material(ctx, patternId, "Color A", s.yarnId);
+    const id = await newSlot(ctx, patternId, "Color A", s.yarnId);
     const edit = (details: Partial<SlotDetails>) =>
-      updateMaterial(ctx, {
+      updateMaterialSlot(ctx, {
         ...slot(patternId, {
           label: "Eyes",
           categoryId: s.eyesId,
@@ -357,7 +357,7 @@ describe("material slots", () => {
     });
     expect(await edit({})).toEqual({ ok: true });
 
-    expect(await getMaterials(ctx, patternId)).toMatchObject([
+    expect(await getMaterialSlots(ctx, patternId)).toMatchObject([
       {
         id,
         label: "Eyes",
@@ -375,37 +375,37 @@ describe("material slots", () => {
   }) => {
     const patternId = await newPattern(ctx);
     const { yarnId } = await supplies(ctx);
-    const a = await material(ctx, patternId, "A", yarnId);
-    await material(ctx, patternId, "B", yarnId);
-    const c = await material(ctx, patternId, "C", yarnId);
+    const a = await newSlot(ctx, patternId, "A", yarnId);
+    await newSlot(ctx, patternId, "B", yarnId);
+    const c = await newSlot(ctx, patternId, "C", yarnId);
 
-    await moveMaterial(ctx, { id: c, to: 1 });
+    await moveMaterialSlot(ctx, { id: c, to: 1 });
     expect(await labels(ctx, patternId)).toEqual(["C", "A", "B"]);
-    await moveMaterial(ctx, { id: a, to: 3 });
+    await moveMaterialSlot(ctx, { id: a, to: 3 });
     expect(await labels(ctx, patternId)).toEqual(["C", "B", "A"]);
-    await moveMaterial(ctx, { id: c, to: 99 });
+    await moveMaterialSlot(ctx, { id: c, to: 99 });
     expect(await labels(ctx, patternId)).toEqual(["B", "A", "C"]);
   });
 
   test("deletes a slot, keeping the order of the rest", async ({ ctx }) => {
     const patternId = await newPattern(ctx);
     const { yarnId } = await supplies(ctx);
-    const a = await material(ctx, patternId, "A", yarnId);
-    const b = await material(ctx, patternId, "B", yarnId);
-    await material(ctx, patternId, "C", yarnId);
+    const a = await newSlot(ctx, patternId, "A", yarnId);
+    const b = await newSlot(ctx, patternId, "B", yarnId);
+    await newSlot(ctx, patternId, "C", yarnId);
 
-    expect(await deleteMaterial(ctx, b)).toEqual({ ok: true });
+    expect(await deleteMaterialSlot(ctx, b)).toEqual({ ok: true });
     expect(await labels(ctx, patternId)).toEqual(["A", "C"]);
     // No gap is left where B was: A moves past C.
-    await moveMaterial(ctx, { id: a, to: 2 });
-    await material(ctx, patternId, "D", yarnId);
+    await moveMaterialSlot(ctx, { id: a, to: 2 });
+    await newSlot(ctx, patternId, "D", yarnId);
     expect(await labels(ctx, patternId)).toEqual(["C", "A", "D"]);
   });
 
   test("only changes the workspace's own slots", async ({ ctx }) => {
     const other = await createWorkspace();
     const otherSupplies = await supplies(other);
-    const id = await material(
+    const id = await newSlot(
       other,
       await newPattern(other),
       "Color A",
@@ -420,18 +420,18 @@ describe("material slots", () => {
     };
 
     expect(
-      await updateMaterial(ctx, { ...slot("", details), id }),
+      await updateMaterialSlot(ctx, { ...slot("", details), id }),
     ).toMatchObject({ ok: false, error: "not-found" });
-    expect(await moveMaterial(ctx, { id, to: 1 })).toMatchObject({
+    expect(await moveMaterialSlot(ctx, { id, to: 1 })).toMatchObject({
       ok: false,
       error: "not-found",
     });
-    expect(await deleteMaterial(ctx, id)).toMatchObject({
+    expect(await deleteMaterialSlot(ctx, id)).toMatchObject({
       ok: false,
       error: "not-found",
     });
     expect(
-      await updateMaterial(ctx, { ...slot("", details), id: "x" }),
+      await updateMaterialSlot(ctx, { ...slot("", details), id: "x" }),
     ).toMatchObject({ ok: false, error: "not-found" });
   });
 
@@ -440,7 +440,7 @@ describe("material slots", () => {
   }) => {
     const patternId = await newPattern(ctx);
     const s = await supplies(ctx);
-    await addMaterial(
+    await addMaterialSlot(
       ctx,
       slot(patternId, {
         label: "Color A",
@@ -466,7 +466,7 @@ describe("material slots", () => {
   test("still shows what it uses once that's archived", async ({ ctx }) => {
     const patternId = await newPattern(ctx);
     const s = await supplies(ctx);
-    await addMaterial(
+    await addMaterialSlot(
       ctx,
       slot(patternId, {
         label: "Color A",
@@ -479,7 +479,7 @@ describe("material slots", () => {
     );
     await archiveVariant(ctx, s.roseId);
 
-    expect(await getMaterials(ctx, patternId)).toMatchObject([
+    expect(await getMaterialSlots(ctx, patternId)).toMatchObject([
       {
         category: { name: "Yarn", archived: false },
         suggestedItem: { name: "Cotton DK", archived: false },
@@ -491,7 +491,7 @@ describe("material slots", () => {
   test("goes with its workspace", async () => {
     const ctx = await createWorkspace();
     const s = await supplies(ctx);
-    await material(ctx, await newPattern(ctx), "Color A", s.yarnId);
+    await newSlot(ctx, await newPattern(ctx), "Color A", s.yarnId);
 
     await ctx.db.delete(workspaces).where(eq(workspaces.id, ctx.workspaceId));
 
@@ -560,11 +560,11 @@ describe("material slots", () => {
       unit: "gram",
     };
 
-    expect(await addMaterial(ctx, slot(otherPattern, details))).toEqual({
+    expect(await addMaterialSlot(ctx, slot(otherPattern, details))).toEqual({
       ok: false,
       error: "not-found",
     });
-    expect(await addMaterial(ctx, slot("not-an-id", details))).toEqual({
+    expect(await addMaterialSlot(ctx, slot("not-an-id", details))).toEqual({
       ok: false,
       error: "not-found",
     });

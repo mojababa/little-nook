@@ -9,18 +9,35 @@ import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { fromDecimal, parseQuantity } from "@/server/typed-numbers";
 
-import { lockPattern } from "./attachments";
 import {
   clampedPosition,
   countAmong,
   moveWithin,
   shiftAfter,
 } from "./ordering";
+import { lockPattern } from "./pattern-lock";
 
 // A pattern's material slots: what one piece takes, e.g. Color A – main,
 // DK cotton, 100 g. A slot names a kind of supply (an inventory category)
 // and may suggest an item or variant that fits; projects map each slot to
 // the variant they actually use.
+
+/** The workspace context of a transaction in progress. */
+type TxContext = { db: Tx; workspaceId: string };
+
+/** The workspace's slots of the pattern `patternId`. */
+const slotsOf = (ctx: TxContext, patternId: string) =>
+  and(
+    eq(patternMaterialSlots.patternId, patternId),
+    eq(patternMaterialSlots.workspaceId, ctx.workspaceId),
+  )!;
+
+/** The workspace's slot `id`. */
+const slotWith = (ctx: TxContext, id: string) =>
+  and(
+    eq(patternMaterialSlots.id, id),
+    eq(patternMaterialSlots.workspaceId, ctx.workspaceId),
+  )!;
 
 /** An inventory record a slot refers to, archived or not. */
 type InventoryRef = { id: string; name: string; archived: boolean };
@@ -114,8 +131,7 @@ type SlotReferences = Pick<
  * but a slot keeps those it refers to already (`current`).
  */
 async function checkReferences(
-  tx: Tx,
-  ctx: WorkspaceContext,
+  ctx: TxContext,
   slot: SlotReferences,
   current?: SlotReferences,
 ): Promise<Result<undefined, "category-not-found" | "invalid-suggestion">> {
@@ -127,7 +143,7 @@ async function checkReferences(
     fits?: SQL,
   ) {
     if (!isId(id)) return false;
-    const found = await tx
+    const found = await ctx.db
       .select({ id: table.id })
       .from(table)
       .where(
@@ -166,7 +182,7 @@ async function checkReferences(
 }
 
 /** Adds a slot at the end of the pattern's materials. */
-export async function addMaterial(
+export async function addMaterialSlot(
   ctx: WorkspaceContext,
   input: SlotInput & { patternId: string },
 ): Promise<Result<{ id: string }, SlotError | "not-found">> {
@@ -175,15 +191,14 @@ export async function addMaterial(
   if (!isId(input.patternId)) return err("not-found");
 
   return ctx.db.transaction(async (tx) => {
-    if (!(await lockPattern({ ...ctx, db: tx }, input.patternId))) {
-      return err("not-found");
-    }
-    const references = await checkReferences(tx, ctx, valid.value);
+    const txCtx = { ...ctx, db: tx };
+    if (!(await lockPattern(txCtx, input.patternId))) return err("not-found");
+    const references = await checkReferences(txCtx, valid.value);
     if (!references.ok) return references;
     const count = await countAmong(
       tx,
       patternMaterialSlots,
-      eq(patternMaterialSlots.patternId, input.patternId),
+      slotsOf(txCtx, input.patternId),
     );
     const [slot] = await tx
       .insert(patternMaterialSlots)
@@ -270,22 +285,15 @@ export async function getMaterialChoices(
  * The workspace's slot `id`, locking its pattern for the rest of `tx`.
  * Undefined when there is no such slot.
  */
-async function lockSlot(tx: Tx, ctx: WorkspaceContext, id: string) {
+async function lockSlot(ctx: TxContext, id: string) {
   if (!isId(id)) return undefined;
-  const [slot] = await tx
+  const [slot] = await ctx.db
     .select({ patternId: patternMaterialSlots.patternId })
     .from(patternMaterialSlots)
-    .where(
-      and(
-        eq(patternMaterialSlots.id, id),
-        eq(patternMaterialSlots.workspaceId, ctx.workspaceId),
-      ),
-    );
-  if (!slot || !(await lockPattern({ ...ctx, db: tx }, slot.patternId))) {
-    return undefined;
-  }
+    .where(slotWith(ctx, id));
+  if (!slot || !(await lockPattern(ctx, slot.patternId))) return undefined;
   // Read again under the lock: it may have moved or gone meanwhile.
-  const [locked] = await tx
+  const [locked] = await ctx.db
     .select({
       id: patternMaterialSlots.id,
       patternId: patternMaterialSlots.patternId,
@@ -295,12 +303,12 @@ async function lockSlot(tx: Tx, ctx: WorkspaceContext, id: string) {
       suggestedVariantId: patternMaterialSlots.suggestedVariantId,
     })
     .from(patternMaterialSlots)
-    .where(eq(patternMaterialSlots.id, id));
+    .where(slotWith(ctx, id));
   return locked;
 }
 
 /** Changes a slot's details; it keeps its place. */
-export async function updateMaterial(
+export async function updateMaterialSlot(
   ctx: WorkspaceContext,
   input: SlotInput & { id: string },
 ): Promise<Result<undefined, SlotError | "not-found">> {
@@ -308,14 +316,15 @@ export async function updateMaterial(
   if (!valid.ok) return valid;
 
   return ctx.db.transaction(async (tx) => {
-    const slot = await lockSlot(tx, ctx, input.id);
+    const txCtx = { ...ctx, db: tx };
+    const slot = await lockSlot(txCtx, input.id);
     if (!slot) return err("not-found");
-    const references = await checkReferences(tx, ctx, valid.value, slot);
+    const references = await checkReferences(txCtx, valid.value, slot);
     if (!references.ok) return references;
     await tx
       .update(patternMaterialSlots)
       .set(valid.value)
-      .where(eq(patternMaterialSlots.id, slot.id));
+      .where(slotWith(txCtx, slot.id));
     return ok();
   });
 }
@@ -324,14 +333,15 @@ export async function updateMaterial(
  * Moves the slot to place `to` among its pattern's slots, counted from 1,
  * or as far as it goes.
  */
-export async function moveMaterial(
+export async function moveMaterialSlot(
   ctx: WorkspaceContext,
   { id, to }: { id: string; to: number },
 ): Promise<Result<undefined, "not-found">> {
   return ctx.db.transaction(async (tx) => {
-    const slot = await lockSlot(tx, ctx, id);
+    const txCtx = { ...ctx, db: tx };
+    const slot = await lockSlot(txCtx, id);
     if (!slot) return err("not-found");
-    const among = eq(patternMaterialSlots.patternId, slot.patternId);
+    const among = slotsOf(txCtx, slot.patternId);
     const count = await countAmong(tx, patternMaterialSlots, among);
     await moveWithin(tx, patternMaterialSlots, among, {
       id: slot.id,
@@ -343,17 +353,16 @@ export async function moveMaterial(
 }
 
 /** Deletes the slot; the slots after it move up. */
-export async function deleteMaterial(
+export async function deleteMaterialSlot(
   ctx: WorkspaceContext,
   id: string,
 ): Promise<Result<undefined, "not-found">> {
   return ctx.db.transaction(async (tx) => {
-    const slot = await lockSlot(tx, ctx, id);
+    const txCtx = { ...ctx, db: tx };
+    const slot = await lockSlot(txCtx, id);
     if (!slot) return err("not-found");
-    await tx
-      .delete(patternMaterialSlots)
-      .where(eq(patternMaterialSlots.id, slot.id));
-    const among = eq(patternMaterialSlots.patternId, slot.patternId);
+    await tx.delete(patternMaterialSlots).where(slotWith(txCtx, slot.id));
+    const among = slotsOf(txCtx, slot.patternId);
     await shiftAfter(tx, patternMaterialSlots, among, slot.position, -1);
     return ok();
   });
@@ -363,7 +372,7 @@ export async function deleteMaterial(
  * The material slots of the workspace's pattern `patternId`, in order.
  * Empty when it has none, or there is no such pattern.
  */
-export async function getMaterials(
+export async function getMaterialSlots(
   ctx: WorkspaceContext,
   patternId: string,
 ): Promise<MaterialSlot[]> {
