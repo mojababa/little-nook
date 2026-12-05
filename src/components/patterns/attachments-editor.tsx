@@ -1,8 +1,8 @@
 "use client";
 
-import { FileText, ImagePlus, Loader2, Star, Trash2 } from "lucide-react";
+import { FileText, ImagePlus, Star, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId } from "react";
 
 import {
   attachmentAction,
@@ -11,52 +11,20 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
 import type { PatternError } from "@/app/[locale]/(app)/patterns/errors";
+import {
+  UploadQueue,
+  uploadFile,
+  useUploadQueue,
+} from "@/components/app/file-uploads";
 import { StoredImage } from "@/components/app/stored-image";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { acceptedTypes, fileKindOf, fileKinds, fileLimits } from "@/lib/files";
+import { acceptedTypes, fileLimits } from "@/lib/files";
 import { patternAttachmentKinds } from "@/lib/patterns";
 import type { PatternAttachment } from "@/server/patterns/attachments";
 
 import { PatternFormError } from "./pattern-form-error";
 
 const initialState: FormState = { error: null };
-
-type Upload = { id: string; name: string; error?: PatternError };
-
-/**
- * Uploads a file to attach to the pattern: straight to storage, then
- * attached. Returns why it was refused, if it was; throws when a request
- * fails on the way.
- */
-async function attachFile(
-  patternId: string,
-  file: File,
-): Promise<PatternError | null> {
-  // Checked again on the server; this saves uploading what it will refuse.
-  const kind = fileKindOf(file.type);
-  if (!kind || !patternAttachmentKinds.includes(kind)) {
-    return "unsupported-file-type";
-  }
-  if (file.size > fileKinds[kind].maxBytes) return "file-too-large";
-
-  const prepared = await prepareAttachmentUploadAction(patternId, {
-    name: file.name,
-    contentType: file.type,
-    size: file.size,
-  });
-  if (!prepared.ok) return prepared.error;
-  const response = await fetch(prepared.value.url, {
-    method: "PUT",
-    headers: prepared.value.headers,
-    body: file,
-  });
-  if (!response.ok) return "upload-failed";
-  const attached = await attachUploadAction(patternId, {
-    key: prepared.value.key,
-    name: file.name,
-  });
-  return attached.error;
-}
 
 /**
  * A pattern's PDFs and images: add several at once, pick the cover, remove
@@ -72,31 +40,15 @@ export function AttachmentsEditor({
   const t = useTranslations("Patterns.files");
   const tErrors = useTranslations("Patterns.errors");
   const inputId = useId();
-  const [uploads, setUploads] = useState<Upload[]>([]);
+  const { uploads, uploading, upload } = useUploadQueue<PatternError>(
+    (file) =>
+      uploadFile(file, patternAttachmentKinds, {
+        prepare: (request) => prepareAttachmentUploadAction(patternId, request),
+        record: (stored) => attachUploadAction(patternId, stored),
+      }),
+    "upload-failed",
+  );
   const [state, act, acting] = useActionState(attachmentAction, initialState);
-
-  async function upload(files: File[]) {
-    // A new choice starts afresh: earlier failures were seen.
-    setUploads((current) => current.filter((each) => !each.error));
-    for (const file of files) {
-      const entry = { id: crypto.randomUUID(), name: file.name };
-      setUploads((current) => [...current, entry]);
-      // The upload, or an action, failing on the way (a dropped connection)
-      // fails this file only.
-      const error = await attachFile(patternId, file).catch(
-        (): PatternError => "upload-failed",
-      );
-      setUploads((current) =>
-        error
-          ? current.map((each) =>
-              each.id === entry.id ? { ...each, error } : each,
-            )
-          : current.filter((each) => each.id !== entry.id),
-      );
-    }
-  }
-
-  const uploading = uploads.some((each) => !each.error);
 
   return (
     <div className="flex flex-col gap-6">
@@ -126,25 +78,13 @@ export function AttachmentsEditor({
         <p className="text-sm text-muted-foreground">
           {t("limits", fileLimits)}
         </p>
-        {uploads.length > 0 && (
-          <ul className="flex flex-col gap-1 text-sm" aria-live="polite">
-            {uploads.map((each) =>
-              each.error ? (
-                <li key={each.id} role="alert" className="text-destructive">
-                  {t("failed", {
-                    name: each.name,
-                    reason: tErrors(each.error, fileLimits),
-                  })}
-                </li>
-              ) : (
-                <li key={each.id} className="flex items-center gap-2">
-                  <Loader2 aria-hidden className="size-4 animate-spin" />
-                  {t("uploading", { name: each.name })}
-                </li>
-              ),
-            )}
-          </ul>
-        )}
+        <UploadQueue
+          uploads={uploads}
+          uploadingLabel={(name) => t("uploading", { name })}
+          failedLabel={(name, error) =>
+            t("failed", { name, reason: tErrors(error, fileLimits) })
+          }
+        />
       </section>
 
       <PatternFormError code={state.error} />

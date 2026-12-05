@@ -6,6 +6,7 @@ import {
   projectAttachments,
   projectLinks,
   projectParts,
+  projectPhotos,
   projectRows,
   projects,
 } from "@/db/schema";
@@ -96,6 +97,8 @@ export type Project = {
   rowCounter: number;
   links: { id: string; url: string; label: string }[];
   attachments: ProjectAttachment[];
+  /** The maker's photos of the piece, in the order they were added. */
+  photos: ProjectPhoto[];
 };
 
 export type ProjectPart = {
@@ -123,11 +126,22 @@ export type ProjectAttachment = {
   cover: boolean;
 };
 
+export type ProjectPhoto = {
+  /** The stored file's id. */
+  id: string;
+  name: string;
+  /** Whether it is the project's cover, shown on its card. */
+  cover: boolean;
+};
+
 /** A project as its card on the board shows it. */
 export type ProjectCard = Pick<
   Project,
   "id" | "name" | "status" | "clientName" | "dueDate"
->;
+> & {
+  /** Its cover photo's stored file id; null when it has no photos. */
+  coverId: string | null;
+};
 
 /** `input` checked; its name may be blank only unless `nameRequired`. */
 async function validateDetails(
@@ -326,11 +340,15 @@ export async function deleteProject(
       .select({ fileId: projectAttachments.fileId })
       .from(projectAttachments)
       .where(eq(projectAttachments.projectId, id));
+    const photos = await tx
+      .select({ fileId: projectPhotos.fileId })
+      .from(projectPhotos)
+      .where(eq(projectPhotos.projectId, id));
     await tx.delete(projects).where(eq(projects.id, id));
     return deleteFiles(
       { ...ctx, db: tx },
       workspaceFiles(ctx),
-      attached.map(({ fileId }) => fileId),
+      [...attached, ...photos].map(({ fileId }) => fileId),
     );
   });
   if (!deleteStored) return err("not-found");
@@ -414,6 +432,16 @@ export async function getProject(
     .innerJoin(files, eq(files.id, projectAttachments.fileId))
     .where(eq(projectAttachments.projectId, row.id))
     .orderBy(asc(projectAttachments.position));
+  const photos = await ctx.db
+    .select({
+      id: files.id,
+      name: files.name,
+      cover: projectPhotos.cover,
+    })
+    .from(projectPhotos)
+    .innerJoin(files, eq(files.id, projectPhotos.fileId))
+    .where(eq(projectPhotos.projectId, row.id))
+    .orderBy(asc(files.createdAt), asc(files.id));
 
   const instances = parts.map(
     ({ done, bookmarkRow, bookmarkStitch, ...part }) => ({
@@ -450,6 +478,7 @@ export async function getProject(
       ...attachment,
       kind: fileKindOf(contentType) ?? "pdf",
     })),
+    photos,
   };
 }
 
@@ -464,8 +493,16 @@ export async function getBoard(
       status: projects.status,
       clientName: projects.clientName,
       dueDate: projects.dueDate,
+      coverId: projectPhotos.fileId,
     })
     .from(projects)
+    .leftJoin(
+      projectPhotos,
+      and(
+        eq(projectPhotos.projectId, projects.id),
+        eq(projectPhotos.cover, true),
+      ),
+    )
     .where(eq(projects.workspaceId, ctx.workspaceId))
     .orderBy(desc(projects.movedAt), asc(projects.id));
   const board = Object.fromEntries(

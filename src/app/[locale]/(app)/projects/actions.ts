@@ -3,6 +3,17 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import type {
+  PreparedUpload,
+  Upload,
+  UploadRequest,
+} from "@/server/files/files";
+import {
+  addPhoto,
+  deletePhoto,
+  preparePhotoUpload,
+  setCoverPhoto,
+} from "@/server/projects/photos";
 import { countRow, setBookmark, setRowDone } from "@/server/projects/progress";
 import {
   createProject,
@@ -18,6 +29,7 @@ import {
   stopTimer,
   updateWorkSession,
 } from "@/server/projects/work-sessions";
+import type { Result } from "@/server/result";
 import {
   requireStorageContext,
   requireUser,
@@ -112,6 +124,57 @@ export async function projectAction(
     default:
       return { error: null };
   }
+}
+
+// ── Photos ────────────────────────────────────────────────────────────────────
+
+/**
+ * Where the browser uploads `file` to add to the project `projectId`'s
+ * photos, or why it can't. Once uploaded, `addPhotoAction` adds it.
+ */
+export async function preparePhotoUploadAction(
+  projectId: string,
+  file: UploadRequest,
+): Promise<Result<PreparedUpload, ProjectError>> {
+  const ctx = await requireStorageContext();
+  return preparePhotoUpload(ctx, String(projectId), {
+    name: String(file?.name ?? ""),
+    contentType: String(file?.contentType ?? ""),
+    size: Number(file?.size),
+  });
+}
+
+/** Adds the photo uploaded to `upload.key` to the project `projectId`. */
+export async function addPhotoAction(
+  projectId: string,
+  upload: Upload,
+): Promise<FormState> {
+  const ctx = await requireStorageContext();
+  const result = await addPhoto(ctx, String(projectId), {
+    key: String(upload?.key ?? ""),
+    name: String(upload?.name ?? ""),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null };
+}
+
+/** Makes the photo `id` its project's cover, or deletes it (`intent`). */
+export async function photoAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireStorageContext();
+  const id = text(form, "id");
+  const intent = text(form, "intent");
+  if (intent !== "cover" && intent !== "delete") return { error: null };
+  const result =
+    intent === "cover"
+      ? await setCoverPhoto(ctx, id)
+      : await deletePhoto(ctx, id);
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null };
 }
 
 // Progress, which the project page sends as the user taps, without a form:

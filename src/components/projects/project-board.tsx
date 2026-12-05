@@ -32,6 +32,7 @@ import {
   moveProjectAction,
   type FormState,
 } from "@/app/[locale]/(app)/projects/actions";
+import { StoredImage } from "@/components/app/stored-image";
 import { startOfDay } from "@/lib/dates";
 import {
   canMove,
@@ -279,39 +280,54 @@ function DraggableCard({ card }: { card: ProjectCard }) {
   );
 }
 
-/** What a card shows: the project's name, linking to it, client and due date. */
+/**
+ * What a card shows: the project's cover photo, its name, linking to it,
+ * client and due date.
+ */
 function CardBody({ card, lifted }: { card: ProjectCard; lifted?: boolean }) {
   const t = useTranslations("Projects");
   const format = useFormatter();
   return (
     <div
       className={cn(
-        "flex cursor-grab touch-manipulation flex-col gap-1 rounded-md border bg-background py-3 pr-9 pl-3 text-sm select-none [-webkit-touch-callout:none]",
+        "flex cursor-grab touch-manipulation gap-3 rounded-md border bg-background py-3 pr-9 pl-3 text-sm select-none [-webkit-touch-callout:none]",
         lifted && "cursor-grabbing shadow-lg",
       )}
     >
-      <Link
-        href={`/projects/${card.id}`}
-        className="font-medium break-words underline-offset-4 hover:underline"
-        draggable={false}
-      >
-        {card.name}
-      </Link>
-      {card.clientName && (
-        <span className="text-muted-foreground">
-          {t("cardFor", { client: card.clientName })}
-        </span>
+      {card.coverId && (
+        // Decorates the name beside it.
+        <StoredImage
+          fileId={card.coverId}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className="size-14 shrink-0 rounded-md border object-cover"
+        />
       )}
-      {card.dueDate && (
-        <span className="text-muted-foreground">
-          {t("cardDue", {
-            date: format.dateTime(startOfDay(card.dueDate), {
-              dateStyle: "medium",
-              timeZone: "UTC",
-            }),
-          })}
-        </span>
-      )}
+      <div className="flex min-w-0 flex-col gap-1">
+        <Link
+          href={`/projects/${card.id}`}
+          className="font-medium break-words underline-offset-4 hover:underline"
+          draggable={false}
+        >
+          {card.name}
+        </Link>
+        {card.clientName && (
+          <span className="text-muted-foreground">
+            {t("cardFor", { client: card.clientName })}
+          </span>
+        )}
+        {card.dueDate && (
+          <span className="text-muted-foreground">
+            {t("cardDue", {
+              date: format.dateTime(startOfDay(card.dueDate), {
+                dateStyle: "medium",
+                timeZone: "UTC",
+              }),
+            })}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

@@ -797,7 +797,7 @@
       "duplicate": "Duplicate",
       "duplicateHint": "Duplicating starts another piece with the same pattern copy, details and notes: in Planned, or in Wishlist when this one is there.",
       "delete": "Delete",
-      "confirmDelete": "Delete this project with its copy of the pattern and its files? This can't be undone.",
+      "confirmDelete": "Delete this project with its copy of the pattern, its files and photos? This can't be undone.",
       "backToProject": "Back to the project"
     },
     "errors": {
@@ -817,7 +817,11 @@
       "end-required": "Enter when it stopped.",
       "ends-before-start": "It must stop after it starts.",
       "in-future": "Times can't be in the future.",
-      "overlaps": "It overlaps another of your sessions: time can't count twice."
+      "overlaps": "It overlaps another of your sessions: time can't count twice.",
+      "unsupported-file-type": "Only JPEG, PNG, WebP or GIF images can be added as photos.",
+      "file-too-large": "That photo is too big: it can be up to {imageMb} MB.",
+      "upload-missing": "The upload didn't finish. Try again.",
+      "upload-failed": "The upload failed. Check your connection and try again."
     },
     "dnd": {
       "instructions": "To move a project to another column, press space or enter on its grip. Use the left and right arrow keys to choose the column, then press space or enter to drop it there, or escape to cancel.",
@@ -878,6 +882,25 @@
       "delete": "Delete session",
       "confirmDelete": "Delete this session? Its time will no longer count.",
       "runningOn": "Timer running on {name}"
+    },
+    "photos": {
+      "title": "Photos",
+      "hint": "Progress shots and the finished piece. The cover shows on the project's card on the board.",
+      "none": "No photos yet.",
+      "add": "Add photos",
+      "takePhoto": "Take a photo",
+      "limits": "JPEG, PNG, WebP or GIF, up to {imageMb} MB each.",
+      "uploading": "Uploading {name}…",
+      "failed": "{name}: {reason}",
+      "cover": "Cover",
+      "open": "Open photo {number}: {name}",
+      "position": "Photo {number} of {count}",
+      "previous": "Previous photo",
+      "next": "Next photo",
+      "close": "Close",
+      "useAsCover": "Use as cover",
+      "delete": "Delete photo",
+      "confirmDelete": "Delete this photo? It's deleted for good."
     }
   },
   "Workspace": {
