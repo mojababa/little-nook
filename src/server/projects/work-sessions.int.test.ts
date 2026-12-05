@@ -116,6 +116,18 @@ describe("starting the timer", () => {
     expect(sessions.filter((session) => !session.endedAt)).toHaveLength(1);
   });
 
+  test("shows in the member's other workspaces, as their one timer", async ({
+    ctx,
+  }) => {
+    const bunny = await project(ctx, "Bunny");
+    value(await startTimer(ctx, bunny));
+
+    const elsewhere = { ...(await createWorkspace()), userId: ctx.userId };
+    const running = await runningTimer({ ...ctx, ...elsewhere });
+
+    expect(running).toMatchObject({ projectId: bunny, projectName: "Bunny" });
+  });
+
   test("leaves other members' timers running", async ({ ctx }) => {
     const partner = await addMember(ctx);
     const bunny = await project(ctx, "Bunny");
@@ -221,6 +233,20 @@ describe("adding a work session by hand", () => {
         endedAt: new Date(Date.now() + 3_600_000).toISOString(),
       }),
     ).toEqual({ ok: false, error: "in-future" });
+  });
+
+  test("may end up to a minute ahead, for a device clock running fast", async ({
+    ctx,
+  }) => {
+    const bunny = await project(ctx, "Bunny");
+
+    value(
+      await addWorkSession(ctx, {
+        projectId: bunny,
+        startedAt: new Date(Date.now() - 3_600_000).toISOString(),
+        endedAt: new Date(Date.now() + 30_000).toISOString(),
+      }),
+    );
   });
 
   test("is refused when a time isn't one", async ({ ctx }) => {

@@ -126,20 +126,30 @@ async function openSession(tx: Executor, userId: string) {
   return open;
 }
 
-/** Ends the open session at `now`, or at its start should clocks differ. */
+/**
+ * Ends the open session at `now`. One that took no time (started that
+ * same instant, or later by another server's clock) is dropped instead:
+ * a session must end after it starts.
+ */
 async function endSession(
   tx: Executor,
   open: { id: string; startedAt: Date },
   now: Date,
 ) {
-  const endedAt = now < open.startedAt ? open.startedAt : now;
+  if (now <= open.startedAt) {
+    await tx.delete(workSessions).where(eq(workSessions.id, open.id));
+    return;
+  }
   await tx
     .update(workSessions)
-    .set({ endedAt })
+    .set({ endedAt: now })
     .where(eq(workSessions.id, open.id));
 }
 
-/** The member's running timer, or null when none runs. */
+/**
+ * The member's running timer, or null when none runs. Their one timer, so
+ * it shows whichever of their workspaces it runs in.
+ */
 export async function runningTimer(
   ctx: MemberContext,
 ): Promise<RunningTimer | null> {
@@ -153,11 +163,7 @@ export async function runningTimer(
     .from(workSessions)
     .innerJoin(projects, eq(projects.id, workSessions.projectId))
     .where(
-      and(
-        eq(workSessions.userId, ctx.userId),
-        eq(workSessions.workspaceId, ctx.workspaceId),
-        isNull(workSessions.endedAt),
-      ),
+      and(eq(workSessions.userId, ctx.userId), isNull(workSessions.endedAt)),
     );
   return running ?? null;
 }
@@ -333,8 +339,8 @@ async function overlaps(
 
 /**
  * A session's times as sent: `endedAt` blank for one still running. Each
- * must be an ISO 8601 instant with its offset, not in the future, and the
- * end after the start.
+ * must be an ISO 8601 instant with its offset, not in the future (give or
+ * take `clockSlackMs`), and the end after the start.
  */
 function parseTimes(input: {
   startedAt: string;
@@ -344,9 +350,16 @@ function parseTimes(input: {
   const endedAt = input.endedAt.trim() ? parseInstant(input.endedAt) : null;
   if (!startedAt || endedAt === undefined) return err("invalid-time");
   if (endedAt && endedAt <= startedAt) return err("ends-before-start");
-  if ((endedAt ?? startedAt).getTime() > Date.now()) return err("in-future");
+  const latest = Date.now() + clockSlackMs;
+  if ((endedAt ?? startedAt).getTime() > latest) return err("in-future");
   return ok({ startedAt, endedAt });
 }
+
+/**
+ * How far ahead of the server's clock a time may be: the device's, which
+ * the form starts from, may run a little fast.
+ */
+const clockSlackMs = 60_000;
 
 const instantPattern =
   /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
