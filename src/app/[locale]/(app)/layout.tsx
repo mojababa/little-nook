@@ -9,6 +9,7 @@ import {
 } from "@/components/app/app-nav";
 import { LogOutButton } from "@/components/app/log-out-button";
 import { NotificationBell } from "@/components/app/notification-bell";
+import { RunningTimer } from "@/components/app/running-timer";
 import { SessionGate } from "@/components/app/session-gate";
 import { AccountLocaleSync } from "@/components/i18n/account-locale-sync";
 
@@ -29,6 +30,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </Link>
           <NotificationBell />
         </div>
+        <RunningTimer />
         <div className="flex-1">
           <AppSidebarNav />
         </div>
@@ -39,7 +41,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Link href="/home" className="text-lg font-semibold tracking-tight">
           {t("title")}
         </Link>
-        <div className="flex items-center">
+        <div className="flex items-center gap-1">
+          <RunningTimer compact />
           <NotificationBell />
           <SettingsLink />
           <LogOutButton />
