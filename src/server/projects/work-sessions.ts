@@ -11,6 +11,12 @@ import { err, ok, type Result } from "@/server/result";
 // Time worked on projects, in work sessions: each start and stop of a
 // member's work timer, or added by hand. A member has at most one timer
 // running, and their sessions never overlap, so no time counts twice.
+//
+// Both rules hold per user, not per workspace: their time is theirs
+// whichever workspace it was worked for. So the queries that keep them
+// (the member's open session, overlaps, the lock on their row) are scoped
+// by `userId`, the way profile queries are; everything else, by
+// `ctx.workspaceId`. Every user has one workspace until invites exist.
 
 /** A work session as a project's page lists it. */
 export type WorkSession = {
@@ -37,14 +43,25 @@ export type SessionTimesError =
 
 /** The member's running timer, as the app shell shows it. */
 export type RunningTimer = {
+  /** Its open work session. */
+  sessionId: string;
   projectId: string;
   projectName: string;
   startedAt: Date;
 };
 
-/** The workspace's project `id`, scoped for a query. */
-const projectWith = (ctx: WorkspaceContext, id: string) =>
-  and(eq(projects.id, id), eq(projects.workspaceId, ctx.workspaceId))!;
+/** Whether the workspace has the project `id`. */
+async function hasProject(
+  tx: Executor,
+  ctx: WorkspaceContext,
+  id: string,
+): Promise<boolean> {
+  const [project] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.id, id), eq(projects.workspaceId, ctx.workspaceId)));
+  return project !== undefined;
+}
 
 /**
  * Starts the member's timer on the project: a new running work session.
@@ -56,15 +73,11 @@ export async function startTimer(
   if (!isId(projectId)) return err("not-found");
   return ctx.db.transaction(async (tx) => {
     await lockMember(tx, ctx.userId);
-    const [project] = await tx
-      .select({ id: projects.id })
-      .from(projects)
-      .where(projectWith(ctx, projectId));
-    if (!project) return err("not-found");
+    if (!(await hasProject(tx, ctx, projectId))) return err("not-found");
     const open = await openSession(tx, ctx.userId);
     if (open?.projectId === projectId) return ok();
     const now = new Date();
-    if (open) await stop(tx, open, now);
+    if (open) await endSession(tx, open, now);
     await tx.insert(workSessions).values({
       workspaceId: ctx.workspaceId,
       projectId,
@@ -83,7 +96,7 @@ export async function stopTimer(
     await lockMember(tx, ctx.userId);
     const open = await openSession(tx, ctx.userId);
     if (!open) return err("not-running");
-    await stop(tx, open, new Date());
+    await endSession(tx, open, new Date());
     return ok();
   });
 }
@@ -114,7 +127,7 @@ async function openSession(tx: Executor, userId: string) {
 }
 
 /** Ends the open session at `now`, or at its start should clocks differ. */
-async function stop(
+async function endSession(
   tx: Executor,
   open: { id: string; startedAt: Date },
   now: Date,
@@ -132,6 +145,7 @@ export async function runningTimer(
 ): Promise<RunningTimer | null> {
   const [running] = await ctx.db
     .select({
+      sessionId: workSessions.id,
       projectId: projects.id,
       projectName: projects.name,
       startedAt: workSessions.startedAt,
@@ -154,11 +168,7 @@ export async function getWorkTime(
   projectId: string,
 ): Promise<WorkTime | undefined> {
   if (!isId(projectId)) return undefined;
-  const [project] = await ctx.db
-    .select({ id: projects.id })
-    .from(projects)
-    .where(projectWith(ctx, projectId));
-  if (!project) return undefined;
+  if (!(await hasProject(ctx.db, ctx, projectId))) return undefined;
   const sessions = await ctx.db
     .select({
       id: workSessions.id,
@@ -195,11 +205,9 @@ export async function addWorkSession(
   if (!isId(input.projectId)) return err("not-found");
   return ctx.db.transaction(async (tx) => {
     await lockMember(tx, ctx.userId);
-    const [project] = await tx
-      .select({ id: projects.id })
-      .from(projects)
-      .where(projectWith(ctx, input.projectId));
-    if (!project) return err("not-found");
+    if (!(await hasProject(tx, ctx, input.projectId))) {
+      return err("not-found");
+    }
     if (await overlaps(tx, { userId: ctx.userId, startedAt, endedAt })) {
       return err("overlaps");
     }
@@ -243,8 +251,8 @@ export async function updateWorkSession(
       .where(eq(workSessions.id, input.id));
     if (!session) return err("not-found");
     if (session.endedAt && !endedAt) return err("end-required");
-    const others = { userId: owner, startedAt, endedAt, except: input.id };
-    if (await overlaps(tx, others)) return err("overlaps");
+    const edited = { userId: owner, startedAt, endedAt, except: input.id };
+    if (await overlaps(tx, edited)) return err("overlaps");
     await tx
       .update(workSessions)
       .set({ startedAt, endedAt })

@@ -50,13 +50,22 @@ test("maker times their work and fixes a forgotten timer", async ({ page }) => {
   await timer(page).getByRole("button", { name: "Stop timer" }).click();
   await expect(runningOn("Bear")).toHaveCount(0);
 
+  // Its session starts as Bunny's ended, to the second, though the form
+  // shows minutes: saving it unchanged keeps it so.
+  await timer(page)
+    .getByRole("button", { name: /^Edit session:/ })
+    .click();
+  let dialog = page.getByRole("dialog", { name: "Edit session" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
   // Add an hour and a half worked without the timer.
   await page.goto(bunny);
   await expect(
     timer(page).getByRole("button", { name: "Start timer" }),
   ).toBeVisible();
   await timer(page).getByRole("button", { name: "Add time" }).click();
-  let dialog = page.getByRole("dialog", { name: "Add time worked" });
+  dialog = page.getByRole("dialog", { name: "Add time worked" });
   await dialog.getByLabel("Started").fill("2026-11-02T09:00");
   await dialog.getByLabel("Stopped").fill("2026-11-02T10:30");
   await dialog.getByRole("button", { name: "Save" }).click();

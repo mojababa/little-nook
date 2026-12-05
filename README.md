@@ -122,6 +122,7 @@ export async function renameWorkspace(
 - `WorkspaceContext` (`src/server/context.ts`) carries the database handle and the workspace id. Every query is scoped by `ctx.workspaceId`.
 - Expected refusals (validation, rule violations) return a `Result` (`src/server/result.ts`); unexpected failures throw.
 - What belongs to the user rather than their workspace (their name and avatar, deleting their account) takes a `ProfileContext` instead (`src/server/accounts/profile.ts`): the database handle, the user's id and file storage. Its queries are scoped by `ctx.userId`.
+- Work sessions (`src/server/projects/work-sessions.ts`) are the one exception to workspace scoping: a member's single running timer and their sessions never overlapping are rules about the user's time, so the queries that keep them are scoped by `userId`.
 - Server actions and route handlers are thin adapters: derive the context from the session with `requireWorkspaceContext()` (or `requireProfileContext()`) (`src/server/session.ts`), call the service, map the result to a response. No business logic in them.
 
 ### Auth and workspaces

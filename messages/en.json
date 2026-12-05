@@ -850,7 +850,7 @@
     },
     "timer": {
       "title": "Time worked",
-      "total": "{hours} h {minutes} min",
+      "total": "{hours, number} h {minutes, number} min",
       "noTime": "No time recorded yet.",
       "start": "Start timer",
       "stop": "Stop timer",

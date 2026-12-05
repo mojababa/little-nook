@@ -850,7 +850,7 @@
     },
     "timer": {
       "title": "Vreme rada",
-      "total": "{hours} h {minutes} min",
+      "total": "{hours, number} h {minutes, number} min",
       "noTime": "Još nema zabeleženog vremena.",
       "start": "Pokreni tajmer",
       "stop": "Zaustavi tajmer",

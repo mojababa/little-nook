@@ -31,3 +31,17 @@ export function localInputValue(instant: Date): string {
     pad(instant.getMinutes())
   );
 }
+
+/**
+ * The instant a `datetime-local` input's `value` names in the device's time
+ * zone, as ISO 8601; blank when it is. Inputs show times to the minute, so
+ * a value left as `shown` showed it keeps that exact instant: a session
+ * that starts as another ends, to the millisecond, stays that way. A value
+ * that isn't a time is returned as it is, for the server to refuse.
+ */
+export function typedInstant(value: string, shown?: Date | null): string {
+  if (!value) return "";
+  if (shown && value === localInputValue(shown)) return shown.toISOString();
+  const instant = new Date(value);
+  return Number.isNaN(instant.getTime()) ? value : instant.toISOString();
+}

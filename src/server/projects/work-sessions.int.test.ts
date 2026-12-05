@@ -421,6 +421,7 @@ describe("editing a work session", () => {
     );
 
     expect(await runningTimer(ctx)).toEqual({
+      sessionId: running.id,
       projectId: bunny,
       projectName: "Bunny",
       startedAt: new Date(nov2("10:00")),

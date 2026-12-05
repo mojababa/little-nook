@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { clock, hoursAndMinutes, localInputValue } from "./work-time";
+import {
+  clock,
+  hoursAndMinutes,
+  localInputValue,
+  typedInstant,
+} from "./work-time";
 
 describe("clock", () => {
   test("shows hours, minutes and seconds like a stopwatch", () => {
@@ -34,5 +39,27 @@ describe("localInputValue", () => {
     expect(new Date(localInputValue(instant)).getTime()).toBe(
       new Date(2026, 10, 2, 9, 5).getTime(),
     );
+  });
+});
+
+describe("typedInstant", () => {
+  test("is the local time typed, as ISO 8601", () => {
+    expect(typedInstant("2026-11-02T09:05")).toBe(
+      new Date(2026, 10, 2, 9, 5).toISOString(),
+    );
+  });
+
+  test("keeps the exact instant shown when it wasn't changed", () => {
+    const shown = new Date(2026, 10, 2, 9, 5, 42, 123);
+
+    expect(typedInstant("2026-11-02T09:05", shown)).toBe(shown.toISOString());
+    expect(typedInstant("2026-11-02T09:06", shown)).toBe(
+      new Date(2026, 10, 2, 9, 6).toISOString(),
+    );
+  });
+
+  test("is blank when left blank, and what was typed when it isn't a time", () => {
+    expect(typedInstant("")).toBe("");
+    expect(typedInstant("soon")).toBe("soon");
   });
 });

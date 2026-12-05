@@ -32,7 +32,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { clock, hoursAndMinutes, localInputValue } from "@/lib/work-time";
+import {
+  clock,
+  hoursAndMinutes,
+  localInputValue,
+  typedInstant,
+} from "@/lib/work-time";
 import type {
   RunningTimer,
   WorkSession,
@@ -58,7 +63,7 @@ export function WorkTimer({
   /** The time of its sessions that have ended. */
   totalMs: number;
   /** The member's running timer, on whichever project. */
-  running: Pick<RunningTimer, "projectId" | "projectName"> | null;
+  running: Pick<RunningTimer, "sessionId" | "projectId" | "projectName"> | null;
 }) {
   const t = useTranslations("Projects.timer");
   const headingId = useId();
@@ -66,8 +71,8 @@ export function WorkTimer({
   const [error, setError] = useState<ProjectError | null>(null);
   const [pending, startPending] = useTransition();
   const runningHere = running?.projectId === projectId;
-  const mine = runningHere
-    ? sessions.find((session) => session.endedAt === null)
+  const myRunning = runningHere
+    ? sessions.find((session) => session.id === running.sessionId)
     : undefined;
   const runningMs = (session: WorkSession) =>
     now === null ? 0 : now - session.startedAt.getTime();
@@ -102,7 +107,7 @@ export function WorkTimer({
               ? t("total", hoursAndMinutes(total))
               : t("noTime")}
           </p>
-          {mine && (
+          {myRunning && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <span
                 aria-hidden
@@ -111,7 +116,7 @@ export function WorkTimer({
               {t("running")}
               {now !== null && (
                 <span className="font-mono tabular-nums">
-                  {clock(runningMs(mine))}
+                  {clock(runningMs(myRunning))}
                 </span>
               )}
             </p>
@@ -275,17 +280,6 @@ function SessionDialog({
   );
 }
 
-/**
- * The instant a `datetime-local` input's `value` names in the device's time
- * zone, as ISO 8601; blank when it is. A value that isn't a time is sent as
- * it is, for the server to refuse.
- */
-function toInstant(value: string): string {
-  if (!value) return "";
-  const instant = new Date(value);
-  return Number.isNaN(instant.getTime()) ? value : instant.toISOString();
-}
-
 function SessionForm({
   target,
   onDone,
@@ -295,7 +289,7 @@ function SessionForm({
 }) {
   const t = useTranslations("Projects.timer");
   const editing = "edit" in target ? target.edit : undefined;
-  const running = editing?.endedAt === null;
+  const stillRunning = editing?.endedAt === null;
   const [state, action, pending] = useActionState(
     async (previous: FormState, form: FormData) => {
       const next = await (
@@ -333,8 +327,14 @@ function SessionForm({
           const form = new FormData();
           if (editing) form.set("id", editing.id);
           if ("add" in target) form.set("projectId", target.add);
-          form.set("startedAt", toInstant(String(typed.get("startedAt"))));
-          form.set("endedAt", toInstant(String(typed.get("endedAt"))));
+          form.set(
+            "startedAt",
+            typedInstant(String(typed.get("startedAt")), editing?.startedAt),
+          );
+          form.set(
+            "endedAt",
+            typedInstant(String(typed.get("endedAt")), editing?.endedAt),
+          );
           startTransition(() => action(form));
         }}
         className="flex flex-col gap-4"
@@ -357,12 +357,12 @@ function SessionForm({
             id={ids.endedAt}
             name="endedAt"
             type="datetime-local"
-            required={!running}
+            required={!stillRunning}
             defaultValue={defaults.endedAt}
-            aria-describedby={running ? ids.endedHint : undefined}
+            aria-describedby={stillRunning ? ids.endedHint : undefined}
             className="h-10"
           />
-          {running && (
+          {stillRunning && (
             <p id={ids.endedHint} className="text-sm text-muted-foreground">
               {t("endedAtRunning")}
             </p>
