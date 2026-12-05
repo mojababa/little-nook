@@ -4,6 +4,7 @@ import type { Executor } from "@/db/client";
 import { categories, items, transactions, variants } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
+import { isCalendarDate } from "@/lib/dates";
 import {
   isOther,
   type OtherType,
@@ -421,11 +422,4 @@ async function findActiveVariant(
 /** The condition picking one of the workspace's variants. */
 function theVariant(scope: { workspaceId: string }, id: string) {
   return and(eq(variants.id, id), eq(variants.workspaceId, scope.workspaceId));
-}
-
-/** Whether `text` is a day as `YYYY-MM-DD`, one that exists. */
-export function isCalendarDate(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  const day = new Date(`${text}T00:00:00Z`);
-  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
 }

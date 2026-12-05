@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { AwsClient, AwsV4Signer } from "aws4fetch";
@@ -41,6 +41,11 @@ export type FileStore = {
   ): Promise<string>;
   /** The object at `key`, or undefined when nothing is stored there. */
   stat(key: string): Promise<StoredObject | undefined>;
+  /**
+   * Stores a copy of the object at `from` at `to`, which then stays when
+   * `from` is removed. Throws when nothing is stored at `from`.
+   */
+  copy(from: string, to: string): Promise<void>;
   /** Removes the object at `key`, if there is one. */
   delete(key: string): Promise<void>;
 };
@@ -150,6 +155,18 @@ export function s3FileStore(config: S3StoreConfig): FileStore {
       };
     },
 
+    async copy(from, to) {
+      const response = await client.fetch(objectUrl(to), {
+        method: "PUT",
+        headers: {
+          "x-amz-copy-source": `/${config.bucket}/${from.split("/").map(encodeURIComponent).join("/")}`,
+        },
+      });
+      if (!response.ok) {
+        throw new Error(`Storage refused to copy ${from} (${response.status})`);
+      }
+    },
+
     async delete(key) {
       const response = await client.fetch(objectUrl(key), {
         method: "DELETE",
@@ -256,6 +273,12 @@ export function localFileStore(options: {
     },
 
     stat,
+
+    async copy(from, to) {
+      await mkdir(path.dirname(filePath(to)), { recursive: true });
+      await copyFile(filePath(from), filePath(to));
+      await copyFile(metaPath(from), metaPath(to));
+    },
 
     async delete(key) {
       await rm(filePath(key), { force: true });

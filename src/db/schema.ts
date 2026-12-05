@@ -21,6 +21,7 @@ import type { Locale } from "@/i18n/config";
 import type { Currency } from "@/lib/currencies";
 import type { Terminology } from "@/lib/notation/terminology";
 import { patternDifficulties } from "@/lib/patterns";
+import { projectStatuses } from "@/lib/projects";
 import { transactionTypes } from "@/lib/transaction-types";
 import { itemUnits } from "@/lib/units";
 
@@ -340,7 +341,7 @@ export const userAvatars = pgTable("user_avatars", {
 
 // ── Patterns ──────────────────────────────────────────────────────────────────
 //
-// Blueprints for a piece. Projects and offers will refer to patterns with
+// Blueprints for a piece. Projects and offers refer to patterns with
 // `no action` foreign keys, so a pattern they use can only be archived
 // (docs/adr/0001-archive-vs-delete-by-foreign-keys.md).
 
@@ -520,6 +521,133 @@ export const patternMaterialSlots = pgTable(
       sql`${table.suggestedVariantId} is null or ${table.suggestedItemId} is not null`,
     ),
   ],
+);
+
+// ── Projects ──────────────────────────────────────────────────────────────────
+//
+// The pieces being made, one piece each, tracked on the board. A project
+// started from a pattern holds a snapshot of it (overview, parts, rows,
+// links, attachments): copies the project owns, which later edits to the
+// pattern never touch.
+
+export const projectStatus = pgEnum("project_status", projectStatuses);
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    /** Its board column. Only moves `canMove` allows change it. */
+    status: projectStatus().notNull().default("wishlist"),
+    /** When it last moved to another column; latest first in a column. */
+    movedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /**
+     * The pattern it was started from; null for freeform work. `no action`,
+     * so a pattern a project was started from can only be archived
+     * (docs/adr/0001).
+     */
+    patternId: uuid().references(() => patterns.id),
+    /** The pattern's overview, as it was when the project started. */
+    overview: text().notNull().default(""),
+    /** The maker's own: changes they made, and the like. */
+    notes: text().notNull().default(""),
+    /** Who it is made for, for a commission. Empty when not given. */
+    clientName: text().notNull().default(""),
+    dueDate: date({ mode: "string" }),
+    /** Agreed with the client, in minor units of the workspace currency. */
+    agreedPrice: bigint({ mode: "number" }),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.workspaceId),
+    index().on(table.patternId),
+    check("projects_agreed_price_check", sql`${table.agreedPrice} >= 0`),
+  ],
+);
+
+/** The pattern's links, as they were when the project started. */
+export const projectLinks = pgTable(
+  "project_links",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    url: text().notNull(),
+    label: text().notNull().default(""),
+    /** Display order within the project, from 0. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [index().on(table.projectId)],
+);
+
+/**
+ * Copies of the pattern's attachments, stored apart from them: removing
+ * one from the pattern leaves the project's. Deleting the project deletes
+ * these files too.
+ */
+export const projectAttachments = pgTable(
+  "project_attachments",
+  {
+    fileId: uuid()
+      .primaryKey()
+      .references(() => files.id, { onDelete: "cascade" }),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** Whether this image was the pattern's cover. */
+    cover: boolean().notNull().default(false),
+    /** Display order within the project, from 0: the pattern's. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [index().on(table.projectId)],
+);
+
+/**
+ * Part instances: one per piece of each pattern part to make, so a part
+ * made twice (Arm ×2) becomes Arm #1 and Arm #2, each tracked on its own.
+ */
+export const projectParts = pgTable(
+  "project_parts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    /** Which of the part's pieces it is, from 1; null for a part made once. */
+    instance: integer(),
+    /** Display order within the project, from 0, without gaps. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.projectId),
+    check("project_parts_instance_check", sql`${table.instance} >= 1`),
+  ],
+);
+
+/** A part instance's rows, copied from the pattern's part. */
+export const projectRows = pgTable(
+  "project_rows",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    partId: uuid()
+      .notNull()
+      .references(() => projectParts.id, { onDelete: "cascade" }),
+    instruction: text().notNull(),
+    stitchCount: integer(),
+    note: text().notNull().default(""),
+    /** Display order within the part, from 0, without gaps: number - 1. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [index().on(table.partId)],
 );
 
 // ── Notifications ─────────────────────────────────────────────────────────────

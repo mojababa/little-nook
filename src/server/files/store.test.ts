@@ -97,6 +97,27 @@ describe("local file store", () => {
     expect(await store.stat(key)).toBeUndefined();
     await store.delete(key); // Already gone: no error.
   });
+
+  test("copies what it stores to a new key, independent of the original", async () => {
+    const target = await store.uploadUrl(key, {
+      contentType: "application/pdf",
+      size: 5,
+    });
+    await put(target, "%PDF-");
+    const copyKey = key.replace("file-1", "file-2");
+
+    await store.copy(key, copyKey);
+    await store.delete(key);
+
+    expect(await store.stat(copyKey)).toEqual({
+      contentType: "application/pdf",
+      size: 5,
+    });
+    const response = await get(
+      await store.downloadUrl(copyKey, { name: "Zeka.pdf", download: false }),
+    );
+    expect(await response.text()).toBe("%PDF-");
+  });
 });
 
 describe("S3 file store", () => {
