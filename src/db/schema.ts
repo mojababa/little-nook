@@ -467,6 +467,61 @@ export const patternRows = pgTable(
   ],
 );
 
+/**
+ * What a pattern needs to be made, e.g. Color A – main, DK cotton, 100 g.
+ * A slot names a kind of supply, not a colour: projects map each to the
+ * variant they use. Part of the pattern, but history to the inventory: it
+ * refers to its category and suggested item or variant with `no action`
+ * foreign keys, so those can only be archived (docs/adr/0001).
+ */
+export const patternMaterialSlots = pgTable(
+  "pattern_material_slots",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    /**
+     * Its pattern's. Deleting the workspace removes its slots directly, not
+     * only through their patterns, so they are gone by the time the database
+     * checks that nothing refers to its categories (docs/adr/0001).
+     */
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    patternId: uuid()
+      .notNull()
+      .references(() => patterns.id, { onDelete: "cascade" }),
+    /** e.g. Color A – main, or Safety eyes. */
+    label: text().notNull(),
+    /** The kind of supply it takes, e.g. Yarn. */
+    categoryId: uuid()
+      .notNull()
+      .references(() => categories.id),
+    /** e.g. DK cotton, or 10 mm. */
+    description: text().notNull().default(""),
+    /** How much one piece takes, in `unit`. */
+    quantity: numeric({ precision: 14, scale: 3 }).notNull(),
+    unit: itemUnit().notNull(),
+    /** An item of the category that fits, if any. */
+    suggestedItemId: uuid().references(() => items.id),
+    /** A variant of the suggested item that fits, if any. */
+    suggestedVariantId: uuid().references(() => variants.id),
+    /** Display order within the pattern, from 0, without gaps. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.workspaceId),
+    index().on(table.patternId),
+    index().on(table.categoryId),
+    index().on(table.suggestedItemId),
+    index().on(table.suggestedVariantId),
+    check("pattern_material_slots_quantity_check", sql`${table.quantity} > 0`),
+    check(
+      "pattern_material_slots_suggested_variant_check",
+      sql`${table.suggestedVariantId} is null or ${table.suggestedItemId} is not null`,
+    ),
+  ],
+);
+
 // ── Notifications ─────────────────────────────────────────────────────────────
 //
 // In-app only. A notification stays open while what it reports holds, and is

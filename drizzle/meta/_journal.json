@@ -92,6 +92,13 @@
       "when": 1796423885586,
       "tag": "0012_user_stitch_terminology",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796464702638,
+      "tag": "0013_pattern_material_slots",
+      "breakpoints": true
     }
   ]
 }

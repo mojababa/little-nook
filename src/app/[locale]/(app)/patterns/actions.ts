@@ -27,6 +27,12 @@ import {
   updateRow,
 } from "@/server/patterns/instructions";
 import {
+  addMaterialSlot,
+  deleteMaterialSlot,
+  moveMaterialSlot,
+  updateMaterialSlot,
+} from "@/server/patterns/materials";
+import {
   archivePattern,
   createPattern,
   deletePattern,
@@ -175,6 +181,66 @@ export async function arrangeInstructionsAction(
       );
     case "delete":
       return settled(await (ofPart ? deletePart(ctx, id) : deleteRow(ctx, id)));
+    default:
+      return { error: null };
+  }
+}
+
+// ── Materials ─────────────────────────────────────────────────────────────────
+
+async function materialSlotInput(form: FormData) {
+  const { locale } = await requireUser();
+  return {
+    label: text(form, "label"),
+    categoryId: text(form, "categoryId"),
+    description: text(form, "description"),
+    quantity: text(form, "quantity"),
+    unit: text(form, "unit"),
+    suggestedItemId: text(form, "suggestedItemId"),
+    suggestedVariantId: text(form, "suggestedVariantId"),
+    typedIn: locale,
+  };
+}
+
+export async function addMaterialSlotAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const patternId = text(form, "patternId");
+  return settled(
+    await addMaterialSlot(ctx, {
+      patternId,
+      ...(await materialSlotInput(form)),
+    }),
+  );
+}
+
+export async function updateMaterialSlotAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const id = text(form, "id");
+  return settled(
+    await updateMaterialSlot(ctx, { id, ...(await materialSlotInput(form)) }),
+  );
+}
+
+/** Moves (to place `to`, counted from 1) or deletes (`intent`) the slot `id`. */
+export async function arrangeMaterialSlotsAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const id = text(form, "id");
+  switch (text(form, "intent")) {
+    case "move":
+      return settled(
+        await moveMaterialSlot(ctx, { id, to: Number(text(form, "to")) || 1 }),
+      );
+    case "delete":
+      return settled(await deleteMaterialSlot(ctx, id));
     default:
       return { error: null };
   }

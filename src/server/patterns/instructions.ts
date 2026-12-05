@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  eq,
-  gt,
-  gte,
-  inArray,
-  lte,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { Tx } from "@/db/client";
 import { patternParts, patternRows, patterns } from "@/db/schema";
@@ -17,9 +7,17 @@ import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { parseCount } from "@/server/typed-numbers";
 
+import {
+  clampedPosition,
+  countAmong,
+  moveWithin,
+  shiftAfter,
+} from "./ordering";
+import { lockPattern } from "./pattern-lock";
+
 // A pattern's written instructions: ordered parts (Head, Body, Arm ×2), each
-// with ordered rows or rounds. A row's number is its place in its part, so
-// positions are kept from 0 without gaps through every change.
+// with ordered rows or rounds. A row's number is its place in its part (see
+// ./ordering.ts).
 
 export type PatternRow = {
   id: string;
@@ -89,42 +87,11 @@ function validateRow(
   return ok({ instruction, stitchCount, note: input.note.trim() });
 }
 
-/**
- * Locks the workspace's pattern `patternId` for the rest of `tx`, so changes
- * to the order of its parts and rows don't interleave. False when there is
- * no such pattern.
- */
-async function lockPattern(
-  tx: Tx,
-  ctx: WorkspaceContext,
-  patternId: string,
-): Promise<boolean> {
-  const [pattern] = await tx
-    .select({ id: patterns.id })
-    .from(patterns)
-    .where(
-      and(
-        eq(patterns.id, patternId),
-        eq(patterns.workspaceId, ctx.workspaceId),
-      ),
-    )
-    .for("update");
-  return pattern !== undefined;
-}
-
 /** The number of parts of the pattern, or rows of the part, in `tx`. */
 async function countOf(tx: Tx, of: { patternId: string } | { partId: string }) {
-  const [{ count }] =
-    "patternId" in of
-      ? await tx
-          .select({ count: sql<number>`count(*)::int` })
-          .from(patternParts)
-          .where(eq(patternParts.patternId, of.patternId))
-      : await tx
-          .select({ count: sql<number>`count(*)::int` })
-          .from(patternRows)
-          .where(eq(patternRows.partId, of.partId));
-  return count;
+  return "patternId" in of
+    ? countAmong(tx, patternParts, eq(patternParts.patternId, of.patternId))
+    : countAmong(tx, patternRows, eq(patternRows.partId, of.partId));
 }
 
 /**
@@ -143,7 +110,8 @@ async function lockPart(tx: Tx, ctx: WorkspaceContext, partId: string) {
         eq(patterns.workspaceId, ctx.workspaceId),
       ),
     );
-  if (!part || !(await lockPattern(tx, ctx, part.patternId))) return undefined;
+  if (!part || !(await lockPattern({ ...ctx, db: tx }, part.patternId)))
+    return undefined;
   // Read again under the lock: it may have moved or gone meanwhile.
   const [locked] = await tx
     .select({
@@ -182,48 +150,6 @@ async function lockRow(tx: Tx, ctx: WorkspaceContext, rowId: string) {
   return locked;
 }
 
-type OrderedTable = typeof patternParts | typeof patternRows;
-
-/**
- * Moves the record `id` at position `from` to `to` among those of `table`
- * matching `among`, shifting the ones it passes by one.
- */
-async function moveWithin(
-  tx: Tx,
-  table: OrderedTable,
-  among: SQL,
-  { id, from, to }: { id: string; from: number; to: number },
-) {
-  if (from === to) return;
-  const [low, high, step] = to < from ? [to, from - 1, 1] : [from + 1, to, -1];
-  await tx
-    .update(table)
-    .set({ position: sql`${table.position} + ${step}` })
-    .where(and(among, gte(table.position, low), lte(table.position, high)));
-  await tx.update(table).set({ position: to }).where(eq(table.id, id));
-}
-
-/**
- * Shifts the records of `table` matching `among` that come after
- * `position` by `step`: 1 to make room after it, -1 to close a gap there.
- */
-async function shiftAfter(
-  tx: Tx,
-  table: OrderedTable,
-  among: SQL,
-  position: number,
-  step: 1 | -1,
-) {
-  await tx
-    .update(table)
-    .set({ position: sql`${table.position} + ${step}` })
-    .where(and(among, gt(table.position, position)));
-}
-
-/** Where place `to` (counted from 1) lands among `count` records, from 0. */
-const clampedPosition = (to: number, count: number) =>
-  Math.min(Math.max(Math.trunc(to) - 1, 0), count - 1);
-
 /** Adds a part at the end of the pattern's instructions. */
 export async function addPart(
   ctx: WorkspaceContext,
@@ -234,7 +160,8 @@ export async function addPart(
   if (!isId(input.patternId)) return err("not-found");
 
   const id = await ctx.db.transaction(async (tx) => {
-    if (!(await lockPattern(tx, ctx, input.patternId))) return undefined;
+    if (!(await lockPattern({ ...ctx, db: tx }, input.patternId)))
+      return undefined;
     const position = await countOf(tx, { patternId: input.patternId });
     const [part] = await tx
       .insert(patternParts)

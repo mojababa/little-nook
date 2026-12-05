@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowUp,
-  Copy,
-  Pencil,
-  Plus,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useActionState, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -32,6 +24,8 @@ import type { Terminology } from "@/lib/notation/terminology";
 import type { PatternPart, PatternRow } from "@/server/patterns/instructions";
 
 import { PartHeading, RowText } from "./instructions-view";
+import { ArrangeButton } from "./arrange-button";
+import { IconButton } from "./icon-button";
 import { PatternFormError } from "./pattern-form-error";
 import { countMismatch, CountMismatchWarning, RowPreview } from "./row-preview";
 import { StitchBar } from "./stitch-bar";
@@ -147,7 +141,7 @@ function PartEditor({
             />
             <ArrangeButton
               arrange={arrange}
-              target={target}
+              fields={target}
               intent="move"
               to={place - 1}
               icon={ArrowUp}
@@ -156,7 +150,7 @@ function PartEditor({
             />
             <ArrangeButton
               arrange={arrange}
-              target={target}
+              fields={target}
               intent="move"
               to={place + 1}
               icon={ArrowDown}
@@ -165,7 +159,7 @@ function PartEditor({
             />
             <ArrangeButton
               arrange={arrange}
-              target={target}
+              fields={target}
               intent="duplicate"
               icon={Copy}
               label={t("duplicate")}
@@ -173,7 +167,7 @@ function PartEditor({
             />
             <ArrangeButton
               arrange={arrange}
-              target={target}
+              fields={target}
               intent="delete"
               icon={Trash2}
               label={t("delete")}
@@ -301,7 +295,8 @@ function RowItem({
           </Button>
           <ArrangeButton
             arrange={arrange}
-            target={target}
+            fields={target}
+            small
             intent="move"
             to={row.number - 1}
             icon={ArrowUp}
@@ -310,7 +305,8 @@ function RowItem({
           />
           <ArrangeButton
             arrange={arrange}
-            target={target}
+            fields={target}
+            small
             intent="move"
             to={row.number + 1}
             icon={ArrowDown}
@@ -319,7 +315,8 @@ function RowItem({
           />
           <ArrangeButton
             arrange={arrange}
-            target={target}
+            fields={target}
+            small
             intent="duplicate"
             icon={Copy}
             label={t("duplicate")}
@@ -328,7 +325,8 @@ function RowItem({
           />
           <ArrangeButton
             arrange={arrange}
-            target={target}
+            fields={target}
+            small
             intent="delete"
             icon={Trash2}
             label={t("delete")}
@@ -338,90 +336,6 @@ function RowItem({
         </div>
       )}
     </li>
-  );
-}
-
-function IconButton({
-  icon: Icon,
-  label,
-  ...button
-}: { icon: LucideIcon; label: string } & React.ComponentProps<typeof Button>) {
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-lg"
-      aria-label={label}
-      title={label}
-      {...button}
-    >
-      <Icon aria-hidden />
-    </Button>
-  );
-}
-
-/**
- * Moves (to place `to`), duplicates or deletes a part or row through the
- * editor's shared action, asking first when given `confirm`. A part's
- * buttons are large icons; a row's are small, matching its Edit button,
- * with the label shown beside the icon when `labelled`.
- */
-function ArrangeButton({
-  arrange,
-  target,
-  intent,
-  to,
-  icon,
-  label,
-  disabled,
-  confirm,
-  labelled = false,
-}: {
-  arrange: Arrange;
-  target: { of: "part" | "row"; id: string };
-  intent: "move" | "duplicate" | "delete";
-  to?: number;
-  icon: LucideIcon;
-  label: string;
-  disabled: boolean;
-  confirm?: string;
-  labelled?: boolean;
-}) {
-  const button = {
-    type: "submit",
-    disabled,
-    onClick: (event: React.MouseEvent) => {
-      if (confirm && !window.confirm(confirm)) event.preventDefault();
-    },
-  } as const;
-  const Icon = icon;
-  return (
-    <form action={arrange} className="contents">
-      <input type="hidden" name="of" value={target.of} />
-      <input type="hidden" name="id" value={target.id} />
-      <input type="hidden" name="intent" value={intent} />
-      {to !== undefined && <input type="hidden" name="to" value={to} />}
-      {target.of === "part" ? (
-        <IconButton icon={icon} label={label} {...button} />
-      ) : labelled ? (
-        <Button
-          variant={intent === "delete" ? "destructive" : "outline"}
-          size="sm"
-          {...button}
-        >
-          <Icon aria-hidden />
-          {label}
-        </Button>
-      ) : (
-        <IconButton
-          icon={icon}
-          label={label}
-          variant="outline"
-          size="icon-sm"
-          {...button}
-        />
-      )}
-    </form>
   );
 }
 

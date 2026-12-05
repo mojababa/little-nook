@@ -7,6 +7,7 @@ import { Suspense } from "react";
 
 import { StoredImage } from "@/components/app/stored-image";
 import { InstructionsView } from "@/components/patterns/instructions-view";
+import { MaterialsList } from "@/components/patterns/materials-list";
 import { PatternFacts } from "@/components/patterns/pattern-facts";
 import { PatternFiles } from "@/components/patterns/pattern-files";
 import { PatternViewer } from "@/components/patterns/pattern-viewer";
@@ -14,6 +15,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
 import { getAttachments } from "@/server/patterns/attachments";
 import { getInstructions } from "@/server/patterns/instructions";
+import { getMaterialSlots } from "@/server/patterns/materials";
 import { getPattern } from "@/server/patterns/patterns";
 import { requireWorkspaceContext } from "@/server/session";
 
@@ -42,15 +44,19 @@ export default function PatternPage({
 }
 
 async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
-  const [t, tInstructions, tFiles, ctx, { id }] = await Promise.all([
-    getTranslations("Patterns.pattern"),
-    getTranslations("Patterns.instructions"),
-    getTranslations("Patterns.files"),
-    requireWorkspaceContext(),
-    params,
-  ]);
-  const [pattern, parts, attachments] = await Promise.all([
+  const [t, tMaterials, tInstructions, tFiles, ctx, { id }] = await Promise.all(
+    [
+      getTranslations("Patterns.pattern"),
+      getTranslations("Patterns.materials"),
+      getTranslations("Patterns.instructions"),
+      getTranslations("Patterns.files"),
+      requireWorkspaceContext(),
+      params,
+    ],
+  );
+  const [pattern, slots, parts, attachments] = await Promise.all([
     getPattern(ctx, id),
+    getMaterialSlots(ctx, id),
     getInstructions(ctx, id),
     getAttachments(ctx, id),
   ]);
@@ -100,6 +106,24 @@ async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="whitespace-pre-wrap">{pattern.overview}</p>
         ) : (
           <p className="text-muted-foreground">{t("noOverview")}</p>
+        )}
+      </section>
+      <section aria-label={tMaterials("title")} className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold tracking-tight">
+            {tMaterials("title")}
+          </h2>
+          <Link
+            href={`/patterns/${pattern.id}/materials`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            {slots.length ? tMaterials("edit") : tMaterials("list")}
+          </Link>
+        </div>
+        {slots.length ? (
+          <MaterialsList slots={slots} />
+        ) : (
+          <p className="text-muted-foreground">{tMaterials("none")}</p>
         )}
       </section>
       <section

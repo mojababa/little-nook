@@ -16,7 +16,8 @@ import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { fromDecimal, parseHours } from "@/server/typed-numbers";
 
-import { attachedFileIds, lockPattern } from "./attachments";
+import { attachedFileIds } from "./attachments";
+import { lockPattern } from "./pattern-lock";
 
 export type PatternLink = { id: string; url: string; label: string };
 
@@ -206,9 +207,9 @@ async function setPatternArchived(
 }
 
 /**
- * Deletes the pattern with its links, instructions and attached files.
- * Refused when history (a project or offer) refers to it: archive it
- * instead.
+ * Deletes the pattern with its links, material slots, instructions and
+ * attached files. Refused when history (a project or offer) refers to it:
+ * archive it instead.
  */
 export function deletePattern(ctx: StorageContext, id: string) {
   return deleteUnlessInHistory(
