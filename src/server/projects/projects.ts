@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import {
   files,
@@ -139,7 +139,10 @@ export type ProjectCard = Pick<
   Project,
   "id" | "name" | "status" | "clientName" | "dueDate"
 > & {
-  /** Its cover photo's stored file id; null when it has no photos. */
+  /**
+   * The stored file id of its cover photo, or else of its copy of the
+   * pattern's cover; null when it has neither.
+   */
   coverId: string | null;
 };
 
@@ -493,7 +496,13 @@ export async function getBoard(
       status: projects.status,
       clientName: projects.clientName,
       dueDate: projects.dueDate,
-      coverId: projectPhotos.fileId,
+      coverId: sql<string | null>`coalesce(${projectPhotos.fileId}, (
+        select ${projectAttachments.fileId} from ${projectAttachments}
+        where ${projectAttachments.projectId} = ${projects.id}
+          and ${projectAttachments.cover}
+        order by ${projectAttachments.position}
+        limit 1
+      ))`,
     })
     .from(projects)
     .leftJoin(

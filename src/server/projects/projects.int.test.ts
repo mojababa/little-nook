@@ -24,6 +24,7 @@ import {
   updatePattern,
 } from "@/server/patterns/patterns";
 
+import { addPhoto, preparePhotoUpload } from "./photos";
 import {
   createProject,
   deleteProject,
@@ -394,6 +395,44 @@ describe("moving a project on the board", () => {
     expect((await getBoard(ctx)).planned.map((card) => card.name)).toEqual([
       "Scarf",
       "Hat",
+    ]);
+  });
+
+  test("shows the pattern's cover on a card until the project has a cover photo", async ({
+    ctx,
+  }) => {
+    const bunny = await bunnyPattern(ctx);
+    const id = await newProject(ctx, { patternId: bunny.id });
+    await newProject(ctx, { name: "Scarf" });
+    const covers = async () =>
+      (await getBoard(ctx)).wishlist.map(({ name, coverId }) => [
+        name,
+        coverId,
+      ]);
+    const patternCover = (await getProject(ctx, id))!.attachments.find(
+      ({ cover }) => cover,
+    )!;
+
+    expect(await covers()).toEqual([
+      ["Scarf", null],
+      ["Sleepy bunny", patternCover.id],
+    ]);
+
+    const body = "jpeg bytes";
+    const prepared = value(
+      await preparePhotoUpload(ctx, id, {
+        name: "Finished.jpg",
+        contentType: "image/jpeg",
+        size: body.length,
+      }),
+    );
+    await put(prepared, body);
+    const photo = value(
+      await addPhoto(ctx, id, { key: prepared.key, name: "Finished.jpg" }),
+    );
+    expect(await covers()).toEqual([
+      ["Scarf", null],
+      ["Sleepy bunny", photo.id],
     ]);
   });
 
