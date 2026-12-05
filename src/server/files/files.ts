@@ -28,7 +28,8 @@ import type { FileStore, UploadTarget } from "./store";
 //    of whoever attaches it.
 //
 // Files are then downloaded through `fileDownloadUrl`, which only hands out
-// URLs for the files of the workspace and user asking, and removed with
+// URLs for the files of the workspace and user asking, copied with
+// `copyFiles` (a project keeps copies of its pattern's) and removed with
 // `deleteFiles`.
 //
 // Uploads prepared but never recorded leave their bytes in storage: nothing
@@ -250,6 +251,69 @@ export async function deleteFiles(
 ): Promise<() => Promise<void>> {
   if (!fileIds.length) return async () => {};
   return deleteWhere(ctx, and(owner.owns, inArray(files.id, [...fileIds]))!);
+}
+
+/** The copies `copyFiles` made, and how to take back their stored bytes. */
+export type CopiedFiles = {
+  /** The copy's id by the original's id. */
+  copies: Map<string, string>;
+  /**
+   * Deletes the copies' stored bytes: for the caller to run when its
+   * transaction, which recorded them, doesn't commit.
+   */
+  discard: () => Promise<void>;
+};
+
+/**
+ * Copies `owner`'s files `fileIds`, bytes and all, recording the copies in
+ * `ctx.db` (the caller's transaction), so that what they are attached to
+ * keeps them when the originals are deleted.
+ */
+export async function copyFiles(
+  ctx: FileAccess,
+  owner: FileOwner,
+  fileIds: readonly string[],
+): Promise<CopiedFiles> {
+  const copies = new Map<string, string>();
+  const copiedKeys: string[] = [];
+  const discard = async () => {
+    for (const key of copiedKeys) {
+      try {
+        await ctx.files.delete(key);
+      } catch (error) {
+        // Never recorded: its bytes are only orphaned.
+        console.error(`Couldn't delete stored copy ${key}`, error);
+      }
+    }
+  };
+  if (!fileIds.length) return { copies, discard };
+
+  const originals = await ctx.db
+    .select({
+      id: files.id,
+      key: files.key,
+      name: files.name,
+      contentType: files.contentType,
+      size: files.size,
+    })
+    .from(files)
+    .where(and(owner.owns, inArray(files.id, [...fileIds])));
+  try {
+    for (const { id, key: original, ...file } of originals) {
+      const key = `${owner.folder}${randomUUID()}`;
+      await ctx.files.copy(original, key);
+      copiedKeys.push(key);
+      const [copy] = await ctx.db
+        .insert(files)
+        .values({ ...owner.column, key, ...file })
+        .returning({ id: files.id });
+      copies.set(id, copy.id);
+    }
+  } catch (error) {
+    await discard();
+    throw error;
+  }
+  return { copies, discard };
 }
 
 /**

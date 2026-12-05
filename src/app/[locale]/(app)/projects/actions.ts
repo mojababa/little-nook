@@ -1,0 +1,107 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+
+import {
+  createProject,
+  deleteProject,
+  duplicateProject,
+  moveProject,
+  updateProjectDetails,
+} from "@/server/projects/projects";
+import {
+  requireStorageContext,
+  requireUser,
+  requireWorkspaceContext,
+} from "@/server/session";
+
+import type { ProjectError } from "./errors";
+
+// The projects' server actions: each checks the session, calls the projects
+// module and reports its refusal, if any, as an error code the form shows
+// (messages in `Projects.errors`). Every action is reachable by a direct
+// POST, so nothing here trusts the form beyond what the module checks.
+
+export type FormState = { error: ProjectError | null };
+
+const text = (form: FormData, name: string) => String(form.get(name) ?? "");
+
+/** The project form's details as the projects module takes them. */
+async function detailsInput(form: FormData) {
+  const { locale } = await requireUser();
+  return {
+    name: text(form, "name"),
+    clientName: text(form, "clientName"),
+    dueDate: text(form, "dueDate"),
+    agreedPrice: text(form, "agreedPrice"),
+    notes: text(form, "notes"),
+    typedIn: locale,
+  };
+}
+
+/** Starts a project, freeform or from the pattern `patternId`. */
+export async function createProjectAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireStorageContext();
+  const result = await createProject(ctx, {
+    patternId: text(form, "patternId"),
+    ...(await detailsInput(form)),
+  });
+  if (!result.ok) return { error: result.error };
+  redirect(`/projects/${result.value.id}`);
+}
+
+export async function updateProjectAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const id = text(form, "id");
+  const result = await updateProjectDetails(ctx, {
+    id,
+    ...(await detailsInput(form)),
+  });
+  if (!result.ok) return { error: result.error };
+  redirect(`/projects/${id}`);
+}
+
+/** Moves the project `id` to the board column `to`. */
+export async function moveProjectAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await moveProject(ctx, {
+    id: text(form, "id"),
+    to: text(form, "to"),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null };
+}
+
+/** Duplicates or deletes (`intent`) the project `id`. */
+export async function projectAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireStorageContext();
+  const id = text(form, "id");
+  switch (text(form, "intent")) {
+    case "duplicate": {
+      const result = await duplicateProject(ctx, id);
+      if (!result.ok) return { error: result.error };
+      redirect(`/projects/${result.value.id}`);
+    }
+    case "delete": {
+      const result = await deleteProject(ctx, id);
+      if (!result.ok) return { error: result.error };
+      redirect("/projects");
+    }
+    default:
+      return { error: null };
+  }
+}

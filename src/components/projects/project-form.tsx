@@ -1,0 +1,171 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useActionState, useId, useState } from "react";
+
+import {
+  createProjectAction,
+  updateProjectAction,
+  type FormState,
+} from "@/app/[locale]/(app)/projects/actions";
+import { Field } from "@/components/auth/form-parts";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { minorUnitDigits, type Currency } from "@/lib/currencies";
+import { editableNumber, fromMinorUnits } from "@/lib/money";
+import type { Project } from "@/server/projects/projects";
+
+import { ProjectFormError } from "./project-form-error";
+
+const initialState: FormState = { error: null };
+
+/**
+ * A project's name, client details and notes: to start one, freeform or
+ * from one of `patterns`, or to edit `project`'s.
+ */
+export function ProjectForm({
+  project,
+  patterns = [],
+  patternId = "",
+  currency,
+}: {
+  project?: Project;
+  /** The patterns a new project can start from. */
+  patterns?: { id: string; name: string }[];
+  /** The pattern picked to start with. */
+  patternId?: string;
+  currency: Currency;
+}) {
+  const t = useTranslations("Projects.project");
+  const locale = useLocale();
+  const [state, action, pending] = useActionState(
+    project ? updateProjectAction : createProjectAction,
+    initialState,
+  );
+  // Controlled: React resets a form after its action, which would wipe
+  // what was typed when the save is refused.
+  const [details, setDetails] = useState(() => ({
+    patternId: patterns.some((pattern) => pattern.id === patternId)
+      ? patternId
+      : "",
+    name: project?.name ?? "",
+    clientName: project?.clientName ?? "",
+    dueDate: project?.dueDate ?? "",
+    agreedPrice:
+      project?.agreedPrice == null
+        ? ""
+        : editableNumber(
+            fromMinorUnits(project.agreedPrice, currency),
+            locale,
+            {
+              max: minorUnitDigits(currency),
+            },
+          ),
+    notes: project?.notes ?? "",
+  }));
+  const change =
+    (name: keyof typeof details) => (event: { target: { value: string } }) =>
+      setDetails({ ...details, [name]: event.target.value });
+  const ids = { pattern: useId(), notes: useId() };
+  const fromPattern = !project && details.patternId !== "";
+
+  return (
+    <form action={action} className="flex flex-col gap-6">
+      {project && <input type="hidden" name="id" value={project.id} />}
+      {!project && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={ids.pattern}>{t("pattern")}</Label>
+          <NativeSelect
+            id={ids.pattern}
+            name="patternId"
+            value={details.patternId}
+            onChange={change("patternId")}
+            disabled={!patterns.length}
+            className="w-full [&_select]:h-10"
+            aria-describedby={`${ids.pattern}-hint`}
+          >
+            <NativeSelectOption value="">{t("freeform")}</NativeSelectOption>
+            {patterns.map((pattern) => (
+              <NativeSelectOption key={pattern.id} value={pattern.id}>
+                {pattern.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <p
+            id={`${ids.pattern}-hint`}
+            className="text-xs text-muted-foreground"
+          >
+            {patterns.length ? t("patternHint") : t("noPatterns")}
+          </p>
+        </div>
+      )}
+      <Field
+        label={t("name")}
+        hint={fromPattern ? t("nameFromPattern") : undefined}
+        name="name"
+        placeholder={t("namePlaceholder")}
+        value={details.name}
+        onChange={change("name")}
+        required={!fromPattern}
+      />
+      <fieldset className="flex flex-col gap-4">
+        <legend className="text-sm font-medium">{t("commission")}</legend>
+        <p className="-mt-2 text-xs text-muted-foreground">
+          {t("commissionHint")}
+        </p>
+        <Field
+          label={t("clientName")}
+          name="clientName"
+          placeholder={t("clientNamePlaceholder")}
+          value={details.clientName}
+          onChange={change("clientName")}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t("dueDate")}
+            name="dueDate"
+            type="date"
+            value={details.dueDate}
+            onChange={change("dueDate")}
+          />
+          <Field
+            label={t("agreedPrice", { currency })}
+            name="agreedPrice"
+            inputMode="decimal"
+            autoComplete="off"
+            value={details.agreedPrice}
+            onChange={change("agreedPrice")}
+          />
+        </div>
+      </fieldset>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={ids.notes}>{t("notes")}</Label>
+        <Textarea
+          id={ids.notes}
+          name="notes"
+          rows={5}
+          value={details.notes}
+          onChange={change("notes")}
+          placeholder={t("notesPlaceholder")}
+        />
+      </div>
+      <ProjectFormError code={state.error} />
+      <div>
+        <Button type="submit" size="lg" className="h-10" disabled={pending}>
+          {project
+            ? pending
+              ? t("saving")
+              : t("save")
+            : pending
+              ? t("creating")
+              : t("create")}
+        </Button>
+      </div>
+    </form>
+  );
+}

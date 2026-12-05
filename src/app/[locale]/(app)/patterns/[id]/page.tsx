@@ -86,12 +86,22 @@ async function PatternDetails({ params }: { params: Promise<{ id: string }> }) {
           </h1>
           <PatternFacts pattern={pattern} />
         </div>
-        <Link
-          href={`/patterns/${pattern.id}/edit`}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          {t("edit")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {!pattern.archived && (
+            <Link
+              href={`/projects/new?pattern=${pattern.id}`}
+              className={buttonVariants()}
+            >
+              {t("startProject")}
+            </Link>
+          )}
+          <Link
+            href={`/patterns/${pattern.id}/edit`}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("edit")}
+          </Link>
+        </div>
       </div>
       {pattern.archived && (
         <p className="rounded-lg border bg-muted px-4 py-3 text-sm">

@@ -7,7 +7,7 @@ import { testDatabaseUrl } from "./test-database-url";
 
 /**
  * Stands in for the tables that will hold history besides ledger
- * transactions and pattern material slots (reservations, projects, offers)
+ * transactions, pattern material slots and projects (reservations, offers)
  * until they exist, which can refer to a category, item or pattern directly.
  * Like them, it belongs to a workspace and refers to the records it uses with
  * `no action` foreign keys, which is what makes referenced records

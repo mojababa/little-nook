@@ -1,0 +1,443 @@
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+
+import {
+  files,
+  patterns,
+  projectAttachments,
+  projectLinks,
+  projectParts,
+  projectRows,
+  projects,
+} from "@/db/schema";
+import type { Locale } from "@/i18n/config";
+import { minorUnitDigits } from "@/lib/currencies";
+import { fileKindOf, type FileKind } from "@/lib/files";
+import {
+  canMove,
+  isProjectStatus,
+  projectStatuses,
+  type ProjectStatus,
+} from "@/lib/projects";
+import { getWorkspace } from "@/server/accounts/workspaces";
+import type { WorkspaceContext } from "@/server/context";
+import {
+  deleteFiles,
+  workspaceFiles,
+  type StorageContext,
+} from "@/server/files/files";
+import { isId } from "@/server/inventory/values";
+import { isCalendarDate } from "@/server/ledger/transactions";
+import { err, ok, type Result } from "@/server/result";
+import { parseMoney } from "@/server/typed-numbers";
+
+import {
+  patternSnapshot,
+  projectSnapshot,
+  rowsByPart,
+  writeSnapshot,
+  type TxStorage,
+} from "./snapshot";
+
+// Projects: the pieces being made, one piece each, on the board's fixed
+// columns. A project is freeform work, or started from a pattern, whose
+// content it then holds a snapshot of.
+
+/** A project's details as typed in its form. */
+export type ProjectDetailsInput = {
+  /** Blank, for a project started from a pattern, to take its name. */
+  name: string;
+  clientName: string;
+  /** YYYY-MM-DD, or blank for none. */
+  dueDate: string;
+  /** In the workspace currency; blank for none. */
+  agreedPrice: string;
+  notes: string;
+  /** The language the price was typed in. */
+  typedIn?: Locale;
+};
+
+export type ProjectDetailsError =
+  "name-required" | "invalid-due-date" | "invalid-price";
+
+type ValidDetails = {
+  name: string;
+  clientName: string;
+  dueDate: string | null;
+  agreedPrice: number | null;
+  notes: string;
+};
+
+/** A project as its page shows it. */
+export type Project = {
+  id: string;
+  name: string;
+  status: ProjectStatus;
+  /** What it was started from; null for freeform work. */
+  pattern: { id: string; name: string; archived: boolean } | null;
+  clientName: string;
+  dueDate: string | null;
+  /** In minor units of the workspace currency. */
+  agreedPrice: number | null;
+  notes: string;
+  /** The pattern's overview, as it was when the project started. */
+  overview: string;
+  /** Part instances, in display order, each with its rows. */
+  parts: ProjectPart[];
+  links: { id: string; url: string; label: string }[];
+  attachments: ProjectAttachment[];
+};
+
+export type ProjectPart = {
+  id: string;
+  name: string;
+  /** Which of its part's pieces it is, from 1; null for a part made once. */
+  instance: number | null;
+  rows: {
+    id: string;
+    instruction: string;
+    stitchCount: number | null;
+    note: string;
+  }[];
+};
+
+export type ProjectAttachment = {
+  /** The stored file's id. */
+  id: string;
+  name: string;
+  kind: FileKind;
+  /** In bytes. */
+  size: number;
+  /** Whether it was the pattern's cover image. */
+  cover: boolean;
+};
+
+/** A project as its card on the board shows it. */
+export type ProjectCard = Pick<
+  Project,
+  "id" | "name" | "status" | "clientName" | "dueDate"
+>;
+
+/** `input` checked; its name may be blank only unless `nameRequired`. */
+async function validateDetails(
+  ctx: WorkspaceContext,
+  input: ProjectDetailsInput,
+  nameRequired = true,
+): Promise<Result<ValidDetails, ProjectDetailsError>> {
+  const name = input.name.trim();
+  if (!name && nameRequired) return err("name-required");
+  const dueDate = input.dueDate.trim() || null;
+  if (dueDate !== null && !isCalendarDate(dueDate)) {
+    return err("invalid-due-date");
+  }
+  let agreedPrice: number | null = null;
+  if (input.agreedPrice.trim()) {
+    const { currency } = await getWorkspace(ctx);
+    const price = parseMoney(
+      input.agreedPrice,
+      minorUnitDigits(currency),
+      input.typedIn,
+    );
+    if (price === undefined) return err("invalid-price");
+    agreedPrice = price;
+  }
+  return ok({
+    name,
+    clientName: input.clientName.trim(),
+    dueDate,
+    agreedPrice,
+    notes: input.notes.replace(/^\s*\n|\s+$/g, ""),
+  });
+}
+
+/**
+ * Runs `work` in a transaction that may copy stored files (through
+ * `writeSnapshot`, which hands `keep` what it copied): should the
+ * transaction not commit, the copies' bytes are deleted again.
+ */
+async function copyingFiles<T>(
+  ctx: StorageContext,
+  work: (
+    tx: TxStorage,
+    keep: (copied: { discard: () => Promise<void> }) => void,
+  ) => Promise<T>,
+): Promise<T> {
+  const discards: (() => Promise<void>)[] = [];
+  try {
+    return await ctx.db.transaction((tx) =>
+      work({ ...ctx, db: tx }, (copied) => discards.push(copied.discard)),
+    );
+  } catch (error) {
+    for (const discard of discards) await discard();
+    throw error;
+  }
+}
+
+/**
+ * Starts a project in Wishlist: freeform work, or, given `patternId`, a
+ * piece of that pattern with a snapshot of its content. Named after the
+ * pattern unless named otherwise.
+ */
+export async function createProject(
+  ctx: StorageContext,
+  input: ProjectDetailsInput & {
+    /** Blank for freeform work. */
+    patternId: string;
+  },
+): Promise<Result<{ id: string }, ProjectDetailsError | "pattern-not-found">> {
+  const patternId = input.patternId.trim() || null;
+  const valid = await validateDetails(ctx, input, patternId === null);
+  if (!valid.ok) return valid;
+  if (patternId !== null && !isId(patternId)) return err("pattern-not-found");
+
+  return copyingFiles(ctx, async (tx, keep) => {
+    const snapshot = patternId ? await patternSnapshot(tx, patternId) : null;
+    if (patternId && !snapshot) return err("pattern-not-found");
+    const [project] = await tx.db
+      .insert(projects)
+      .values({
+        workspaceId: ctx.workspaceId,
+        ...valid.value,
+        name: valid.value.name || snapshot!.name,
+        patternId,
+        overview: snapshot?.overview ?? "",
+      })
+      .returning({ id: projects.id });
+    if (snapshot) keep(await writeSnapshot(tx, project.id, snapshot));
+    return ok({ id: project.id });
+  });
+}
+
+/** The workspace's project `id`, scoped for a query. */
+const projectWith = (ctx: WorkspaceContext, id: string) =>
+  and(eq(projects.id, id), eq(projects.workspaceId, ctx.workspaceId))!;
+
+/**
+ * Moves the project to the board column `to`, as the project state
+ * machine (`canMove`) allows. Moving to its own column changes nothing.
+ */
+export async function moveProject(
+  ctx: WorkspaceContext,
+  input: { id: string; to: string },
+): Promise<
+  Result<undefined, "not-found" | "invalid-status" | "move-not-allowed">
+> {
+  const { id, to } = input;
+  if (!isProjectStatus(to)) return err("invalid-status");
+  if (!isId(id)) return err("not-found");
+  return ctx.db.transaction(async (tx) => {
+    const [project] = await tx
+      .select({ status: projects.status })
+      .from(projects)
+      .where(projectWith(ctx, id))
+      .for("update");
+    if (!project) return err("not-found");
+    if (project.status === to) return ok();
+    if (!canMove(project.status, to)) return err("move-not-allowed");
+    await tx
+      .update(projects)
+      .set({ status: to, movedAt: new Date() })
+      .where(eq(projects.id, id));
+    return ok();
+  });
+}
+
+/** Changes a project's name, client details and notes. */
+export async function updateProjectDetails(
+  ctx: WorkspaceContext,
+  input: ProjectDetailsInput & { id: string },
+): Promise<Result<undefined, ProjectDetailsError | "not-found">> {
+  const valid = await validateDetails(ctx, input);
+  if (!valid.ok) return valid;
+  if (!isId(input.id)) return err("not-found");
+  const [updated] = await ctx.db
+    .update(projects)
+    .set(valid.value)
+    .where(projectWith(ctx, input.id))
+    .returning({ id: projects.id });
+  return updated ? ok() : err("not-found");
+}
+
+/**
+ * Starts another piece like the project: a new project with its details,
+ * notes and a copy of its snapshot, but none of its work. It starts in
+ * Wishlist when the original is there, else in Planned.
+ */
+export async function duplicateProject(
+  ctx: StorageContext,
+  id: string,
+): Promise<Result<{ id: string }, "not-found">> {
+  if (!isId(id)) return err("not-found");
+  return copyingFiles(ctx, async (tx, keep) => {
+    const [original] = await tx.db
+      .select()
+      .from(projects)
+      .where(projectWith(ctx, id))
+      .for("share");
+    if (!original) return err("not-found");
+    const snapshot = await projectSnapshot(tx, id);
+    const [project] = await tx.db
+      .insert(projects)
+      .values({
+        workspaceId: ctx.workspaceId,
+        name: original.name,
+        status: original.status === "wishlist" ? "wishlist" : "planned",
+        patternId: original.patternId,
+        overview: original.overview,
+        notes: original.notes,
+        clientName: original.clientName,
+        dueDate: original.dueDate,
+        agreedPrice: original.agreedPrice,
+      })
+      .returning({ id: projects.id });
+    keep(await writeSnapshot(tx, project.id, snapshot));
+    return ok({ id: project.id });
+  });
+}
+
+/** Deletes the project with its snapshot and the files it holds. */
+export async function deleteProject(
+  ctx: StorageContext,
+  id: string,
+): Promise<Result<undefined, "not-found">> {
+  if (!isId(id)) return err("not-found");
+  const deleteStored = await ctx.db.transaction(async (tx) => {
+    const [project] = await tx
+      .select({ id: projects.id })
+      .from(projects)
+      .where(projectWith(ctx, id))
+      .for("update");
+    if (!project) return undefined;
+    const attached = await tx
+      .select({ fileId: projectAttachments.fileId })
+      .from(projectAttachments)
+      .where(eq(projectAttachments.projectId, id));
+    await tx.delete(projects).where(eq(projects.id, id));
+    return deleteFiles(
+      { ...ctx, db: tx },
+      workspaceFiles(ctx),
+      attached.map(({ fileId }) => fileId),
+    );
+  });
+  if (!deleteStored) return err("not-found");
+  // Only once the database has let the project go.
+  await deleteStored();
+  return ok();
+}
+
+/** One of the workspace's projects. */
+export async function getProject(
+  ctx: WorkspaceContext,
+  id: string,
+): Promise<Project | undefined> {
+  if (!isId(id)) return undefined;
+  const [found] = await ctx.db
+    .select({
+      project: projects,
+      pattern: {
+        id: patterns.id,
+        name: patterns.name,
+        archivedAt: patterns.archivedAt,
+      },
+    })
+    .from(projects)
+    .leftJoin(patterns, eq(patterns.id, projects.patternId))
+    .where(projectWith(ctx, id));
+  if (!found) return undefined;
+  const { project: row, pattern } = found;
+
+  const parts = await ctx.db
+    .select({
+      id: projectParts.id,
+      name: projectParts.name,
+      instance: projectParts.instance,
+    })
+    .from(projectParts)
+    .where(eq(projectParts.projectId, row.id))
+    .orderBy(asc(projectParts.position));
+  const rows = await rowsByPart(
+    ctx.db
+      .select({
+        id: projectRows.id,
+        partId: projectRows.partId,
+        instruction: projectRows.instruction,
+        stitchCount: projectRows.stitchCount,
+        note: projectRows.note,
+      })
+      .from(projectRows)
+      .where(
+        inArray(
+          projectRows.partId,
+          parts.map((part) => part.id),
+        ),
+      )
+      .orderBy(asc(projectRows.position)),
+  );
+  const links = await ctx.db
+    .select({
+      id: projectLinks.id,
+      url: projectLinks.url,
+      label: projectLinks.label,
+    })
+    .from(projectLinks)
+    .where(eq(projectLinks.projectId, row.id))
+    .orderBy(asc(projectLinks.position));
+  const attachments = await ctx.db
+    .select({
+      id: files.id,
+      name: files.name,
+      contentType: files.contentType,
+      size: files.size,
+      cover: projectAttachments.cover,
+    })
+    .from(projectAttachments)
+    .innerJoin(files, eq(files.id, projectAttachments.fileId))
+    .where(eq(projectAttachments.projectId, row.id))
+    .orderBy(asc(projectAttachments.position));
+
+  return {
+    id: row.id,
+    name: row.name,
+    status: row.status,
+    pattern: pattern && {
+      id: pattern.id,
+      name: pattern.name,
+      archived: pattern.archivedAt !== null,
+    },
+    clientName: row.clientName,
+    dueDate: row.dueDate,
+    agreedPrice: row.agreedPrice,
+    notes: row.notes,
+    overview: row.overview,
+    parts: parts.map((part) => ({
+      ...part,
+      rows: rows.get(part.id) ?? [],
+    })),
+    links,
+    attachments: attachments.map(({ contentType, ...attachment }) => ({
+      ...attachment,
+      kind: fileKindOf(contentType) ?? "pdf",
+    })),
+  };
+}
+
+/** The workspace's projects by column, the latest moved first. */
+export async function getBoard(
+  ctx: WorkspaceContext,
+): Promise<Record<ProjectStatus, ProjectCard[]>> {
+  const cards = await ctx.db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      status: projects.status,
+      clientName: projects.clientName,
+      dueDate: projects.dueDate,
+    })
+    .from(projects)
+    .where(eq(projects.workspaceId, ctx.workspaceId))
+    .orderBy(desc(projects.movedAt), asc(projects.id));
+  const board = Object.fromEntries(
+    projectStatuses.map((status) => [status, [] as ProjectCard[]]),
+  ) as Record<ProjectStatus, ProjectCard[]>;
+  for (const card of cards) board[card.status].push(card);
+  return board;
+}
