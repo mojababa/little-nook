@@ -807,7 +807,11 @@
       "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 25 ili 25,50, bez razdvajača hiljada, ili ostavi prazno.",
       "invalid-status": "Ta kolona ne postoji. Osveži stranicu.",
       "move-not-allowed": "Projekat ne može da pređe tamo iz svoje kolone.",
-      "not-found": "Ovo više ne postoji. Osveži stranicu."
+      "not-found": "Ovo više ne postoji. Osveži stranicu.",
+      "row-not-found": "Taj red nije u ovom delu. Osveži stranicu.",
+      "stitch-not-found": "Taj bod nije u ovom redu. Osveži stranicu.",
+      "invalid-count": "Broji jedan po jedan red.",
+      "has-rows": "Ovaj projekat ima ispisane redove: štikliraj njih umesto brojanja."
     },
     "dnd": {
       "instructions": "Da pomeriš projekat u drugu kolonu, pritisni razmak ili Enter na njegovoj ručici. Strelicama levo i desno izaberi kolonu, pa pritisni razmak ili Enter da ga spustiš tamo, ili Escape da odustaneš.",
@@ -817,6 +821,26 @@
       "dropped": "Projekat {name} je premešten u kolonu {column}.",
       "stayed": "Projekat {name} ostaje u koloni {column}.",
       "cancelled": "Pomeranje projekta {name} je otkazano. Ostaje u koloni {column}."
+    },
+    "progress": {
+      "summary": "Gotovo: {partsDone} od {parts, plural, one {# dela} few {# dela} other {# delova}} · {rowsDone} od {rows, plural, one {# reda} few {# reda} other {# redova}}",
+      "states": {
+        "not_started": "Nije započet",
+        "in_progress": "U izradi",
+        "done": "Gotov"
+      },
+      "partRows": "{done} od {total, plural, one {# reda} few {# reda} other {# redova}}",
+      "hint": "Dodirni bod da označiš gde je rad stao: bodovi pre njega i redovi iznad postaju zeleni. Štikliraj red kad ga završiš.",
+      "rowDone": "Red {number} gotov",
+      "stitchesOf": "Bodovi reda {number}",
+      "bookmarkStitch": "Obeleži bod {stitch} reda {number}: {label}",
+      "bookmark": "Obeleživač",
+      "showRows": "Prikaži redove",
+      "counter": "Brojač redova",
+      "counterHint": "Ovaj projekat nema ispisane redove: ovde broji redove koje uradiš.",
+      "rowsWorked": "{count, plural, one {# red urađen} few {# reda urađena} other {# redova urađeno}}",
+      "countUp": "Dodaj red",
+      "countDown": "Oduzmi red"
     }
   },
   "Workspace": {

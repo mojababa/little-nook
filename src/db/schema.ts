@@ -559,12 +559,18 @@ export const projects = pgTable(
     dueDate: date({ mode: "string" }),
     /** Agreed with the client, in minor units of the workspace currency. */
     agreedPrice: bigint({ mode: "number" }),
+    /**
+     * Rows worked so far, counted by hand: the progress of a project
+     * without written rows (one followed from a PDF or a video).
+     */
+    rowCounter: integer().notNull().default(0),
     ...timestamps,
   },
   (table) => [
     index().on(table.workspaceId),
     index().on(table.patternId),
     check("projects_agreed_price_check", sql`${table.agreedPrice} >= 0`),
+    check("projects_row_counter_check", sql`${table.rowCounter} >= 0`),
   ],
 );
 
@@ -624,11 +630,29 @@ export const projectParts = pgTable(
     instance: integer(),
     /** Display order within the project, from 0, without gaps. */
     position: integer().notNull(),
+    /** Whether every row is done. A done part has no bookmark. */
+    done: boolean().notNull().default(false),
+    /**
+     * Where work stopped (see `src/lib/progress.ts`): the row's position,
+     * and the stitch token's index in it, or null at the end of the row.
+     * Both null when there is no bookmark.
+     */
+    bookmarkRow: integer(),
+    bookmarkStitch: integer(),
     ...timestamps,
   },
   (table) => [
     index().on(table.projectId),
     check("project_parts_instance_check", sql`${table.instance} >= 1`),
+    check("project_parts_bookmark_row_check", sql`${table.bookmarkRow} >= 0`),
+    check(
+      "project_parts_bookmark_stitch_check",
+      sql`${table.bookmarkStitch} is null or (${table.bookmarkStitch} >= 0 and ${table.bookmarkRow} is not null)`,
+    ),
+    check(
+      "project_parts_done_check",
+      sql`not ${table.done} or ${table.bookmarkRow} is null`,
+    ),
   ],
 );
 

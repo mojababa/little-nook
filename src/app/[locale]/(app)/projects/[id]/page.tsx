@@ -12,13 +12,18 @@ import {
   ProjectMove,
 } from "@/components/projects/project-actions";
 import {
+  ProgressTracker,
+  RowCounter,
+} from "@/components/projects/progress-tracker";
+import {
   ProjectFiles,
-  ProjectInstructions,
+  trackedParts,
 } from "@/components/projects/project-snapshot";
 import { buttonVariants } from "@/components/ui/button";
 import { startOfDay } from "@/lib/dates";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
 import { fromMinorUnits, moneyFormat } from "@/lib/money";
+import { getStitchTerminology } from "@/server/accounts/preferences";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { getProject } from "@/server/projects/projects";
 import { requireWorkspaceContext } from "@/server/session";
@@ -55,9 +60,10 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
     requireWorkspaceContext(),
     params,
   ]);
-  const [project, workspace] = await Promise.all([
+  const [project, workspace, terminology] = await Promise.all([
     getProject(ctx, id),
     getWorkspace(ctx),
+    getStitchTerminology(ctx),
   ]);
   if (!project) notFound();
   const cover = project.attachments.find((attachment) => attachment.cover);
@@ -131,6 +137,9 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
         </Link>
       </div>
       <ProjectMove id={project.id} status={project.status} />
+      {project.progress.rows === 0 && (
+        <RowCounter projectId={project.id} count={project.rowCounter} />
+      )}
       {commission.length > 0 && (
         <dl className="grid gap-x-6 gap-y-1 rounded-lg border px-4 py-3 sm:grid-cols-[auto_1fr]">
           {commission.map((fact) => (
@@ -159,7 +168,7 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="whitespace-pre-wrap">{project.overview}</p>
         </section>
       )}
-      {project.parts.length > 0 && (
+      {project.progress.rows > 0 && (
         <section
           aria-label={t("project.instructions")}
           className="flex flex-col gap-3"
@@ -167,7 +176,11 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
           <h2 className="text-lg font-semibold tracking-tight">
             {t("project.instructions")}
           </h2>
-          <ProjectInstructions parts={project.parts} />
+          <ProgressTracker
+            parts={trackedParts(project.parts, terminology, (name, number) =>
+              t("project.instance", { name, number }),
+            )}
+          />
         </section>
       )}
       {project.attachments.length > 0 && (
