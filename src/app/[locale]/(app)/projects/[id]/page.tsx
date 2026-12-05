@@ -19,6 +19,7 @@ import {
   ProjectFiles,
   trackedParts,
 } from "@/components/projects/project-snapshot";
+import { WorkTimer } from "@/components/projects/work-timer";
 import { buttonVariants } from "@/components/ui/button";
 import { startOfDay } from "@/lib/dates";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
@@ -26,6 +27,7 @@ import { fromMinorUnits, moneyFormat } from "@/lib/money";
 import { getStitchTerminology } from "@/server/accounts/preferences";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { getProject } from "@/server/projects/projects";
+import { getWorkTime, runningTimer } from "@/server/projects/work-sessions";
 import { requireWorkspaceContext } from "@/server/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -60,12 +62,15 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
     requireWorkspaceContext(),
     params,
   ]);
-  const [project, workspace, terminology] = await Promise.all([
-    getProject(ctx, id),
-    getWorkspace(ctx),
-    getStitchTerminology(ctx),
-  ]);
-  if (!project) notFound();
+  const [project, workspace, terminology, workTime, running] =
+    await Promise.all([
+      getProject(ctx, id),
+      getWorkspace(ctx),
+      getStitchTerminology(ctx),
+      getWorkTime(ctx, id),
+      runningTimer(ctx),
+    ]);
+  if (!project || !workTime) notFound();
   const cover = project.attachments.find((attachment) => attachment.cover);
   const commission = [
     project.clientName && {
@@ -140,6 +145,12 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
       {project.progress.rows === 0 && (
         <RowCounter projectId={project.id} count={project.rowCounter} />
       )}
+      <WorkTimer
+        projectId={project.id}
+        sessions={workTime.sessions}
+        totalMs={workTime.totalMs}
+        running={running}
+      />
       {commission.length > 0 && (
         <dl className="grid gap-x-6 gap-y-1 rounded-lg border px-4 py-3 sm:grid-cols-[auto_1fr]">
           {commission.map((fact) => (

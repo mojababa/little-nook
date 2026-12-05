@@ -811,7 +811,13 @@
       "row-not-found": "Taj red nije u ovom delu. Osveži stranicu.",
       "stitch-not-found": "Taj bod nije u ovom redu. Osveži stranicu.",
       "invalid-count": "Broji jedan po jedan red.",
-      "has-rows": "Ovaj projekat ima ispisane redove: štikliraj njih umesto brojanja."
+      "has-rows": "Ovaj projekat ima ispisane redove: štikliraj njih umesto brojanja.",
+      "not-running": "Nijedan tajmer ne radi. Osveži stranicu.",
+      "invalid-time": "Unesi početak i kraj kao datum i vreme.",
+      "end-required": "Unesi kad je rad stao.",
+      "ends-before-start": "Kraj mora biti posle početka.",
+      "in-future": "Vreme ne može biti u budućnosti.",
+      "overlaps": "Preklapa se sa drugom tvojom sesijom: vreme se ne može računati dvaput."
     },
     "dnd": {
       "instructions": "Da pomeriš projekat u drugu kolonu, pritisni razmak ili Enter na njegovoj ručici. Strelicama levo i desno izaberi kolonu, pa pritisni razmak ili Enter da ga spustiš tamo, ili Escape da odustaneš.",
@@ -841,6 +847,37 @@
       "rowsWorked": "{count, plural, one {# red urađen} few {# reda urađena} other {# redova urađeno}}",
       "countUp": "Dodaj red",
       "countDown": "Oduzmi red"
+    },
+    "timer": {
+      "title": "Vreme rada",
+      "total": "{hours, number} h {minutes, number} min",
+      "noTime": "Još nema zabeleženog vremena.",
+      "start": "Pokreni tajmer",
+      "stop": "Zaustavi tajmer",
+      "starting": "Pokreće se…",
+      "stopping": "Zaustavlja se…",
+      "running": "Tajmer radi",
+      "runningElsewhere": "Tvoj tajmer radi na projektu {name}: pokretanje ovde ga zaustavlja.",
+      "hint": "Tajmer nastavlja da radi kad zatvoriš aplikaciju, i vidi se na tvojim drugim uređajima. Samo jedan radi u isto vreme.",
+      "sessions": "Sesije",
+      "session": "{date}, {start}–{end}",
+      "sessionRunning": "{date}, od {start}, u toku",
+      "addTime": "Dodaj vreme",
+      "addTitle": "Dodaj vreme rada",
+      "addIntro": "Za rad bez tajmera.",
+      "edit": "Izmeni",
+      "editSession": "Izmeni sesiju: {session}",
+      "editTitle": "Izmena sesije",
+      "editIntro": "Promeni kad je rad počeo i stao.",
+      "startedAt": "Početak",
+      "endedAt": "Kraj",
+      "endedAtRunning": "Ostavi prazno da tajmer nastavi da radi.",
+      "save": "Sačuvaj",
+      "saving": "Čuva se…",
+      "cancel": "Otkaži",
+      "delete": "Obriši sesiju",
+      "confirmDelete": "Obrisati ovu sesiju? Njeno vreme se više neće računati.",
+      "runningOn": "Tajmer radi na projektu {name}"
     }
   },
   "Workspace": {

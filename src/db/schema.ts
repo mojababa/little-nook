@@ -674,6 +674,45 @@ export const projectRows = pgTable(
   (table) => [index().on(table.partId)],
 );
 
+/**
+ * Time a member worked on a project: one start and stop of the work timer,
+ * or added by hand. A member's sessions never overlap, and only one of
+ * them, the running timer, is open (no end yet).
+ */
+export const workSessions = pgTable(
+  "work_sessions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** Who worked. */
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    startedAt: timestamp({ withTimezone: true }).notNull(),
+    /** Null while the timer runs. */
+    endedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.workspaceId),
+    index().on(table.projectId),
+    index().on(table.userId, table.startedAt),
+    // One running timer per member.
+    uniqueIndex("work_sessions_open_index")
+      .on(table.userId)
+      .where(sql`${table.endedAt} is null`),
+    check(
+      "work_sessions_duration_check",
+      sql`${table.endedAt} is null or ${table.endedAt} >= ${table.startedAt}`,
+    ),
+  ],
+);
+
 // ── Notifications ─────────────────────────────────────────────────────────────
 //
 // In-app only. A notification stays open while what it reports holds, and is

@@ -12,6 +12,13 @@ import {
   updateProjectDetails,
 } from "@/server/projects/projects";
 import {
+  addWorkSession,
+  deleteWorkSession,
+  startTimer,
+  stopTimer,
+  updateWorkSession,
+} from "@/server/projects/work-sessions";
+import {
   requireStorageContext,
   requireUser,
   requireWorkspaceContext,
@@ -157,4 +164,72 @@ export async function countRowAction(input: {
   });
   refresh();
   return { error: result.ok ? null : result.error };
+}
+
+// The work timer and its sessions. Starting and stopping refresh the page
+// and the app shell, which shows the running timer.
+
+/** Starts the member's work timer on the project `projectId`. */
+export async function startTimerAction(input: {
+  projectId: string;
+}): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await startTimer(ctx, String(input.projectId));
+  refresh();
+  return { error: result.ok ? null : result.error };
+}
+
+/** Stops the member's running work timer. */
+export async function stopTimerAction(): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await stopTimer(ctx);
+  refresh();
+  return { error: result.ok ? null : result.error };
+}
+
+/**
+ * Adds a work session to the project `projectId`, from `startedAt` to
+ * `endedAt` (ISO 8601 instants: the form converts the times typed).
+ */
+export async function addWorkSessionAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await addWorkSession(ctx, {
+    projectId: text(form, "projectId"),
+    startedAt: text(form, "startedAt"),
+    endedAt: text(form, "endedAt"),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null };
+}
+
+/** Changes the work session `id`'s times, as `addWorkSessionAction` takes them. */
+export async function updateWorkSessionAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await updateWorkSession(ctx, {
+    id: text(form, "id"),
+    startedAt: text(form, "startedAt"),
+    endedAt: text(form, "endedAt"),
+  });
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null };
+}
+
+/** Deletes the work session `id`. */
+export async function deleteWorkSessionAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await deleteWorkSession(ctx, text(form, "id"));
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { error: null };
 }

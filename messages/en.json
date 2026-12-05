@@ -811,7 +811,13 @@
       "row-not-found": "That row isn't in this part. Reload the page.",
       "stitch-not-found": "That stitch isn't in this row. Reload the page.",
       "invalid-count": "Count one row at a time.",
-      "has-rows": "This project has written rows: tick them off instead of counting."
+      "has-rows": "This project has written rows: tick them off instead of counting.",
+      "not-running": "No timer is running. Reload the page.",
+      "invalid-time": "Enter the start and stop as a date and time.",
+      "end-required": "Enter when it stopped.",
+      "ends-before-start": "It must stop after it starts.",
+      "in-future": "Times can't be in the future.",
+      "overlaps": "It overlaps another of your sessions: time can't count twice."
     },
     "dnd": {
       "instructions": "To move a project to another column, press space or enter on its grip. Use the left and right arrow keys to choose the column, then press space or enter to drop it there, or escape to cancel.",
@@ -841,6 +847,37 @@
       "rowsWorked": "{count, plural, one {# row} other {# rows}} worked",
       "countUp": "Count a row",
       "countDown": "Take a row back"
+    },
+    "timer": {
+      "title": "Time worked",
+      "total": "{hours, number} h {minutes, number} min",
+      "noTime": "No time recorded yet.",
+      "start": "Start timer",
+      "stop": "Stop timer",
+      "starting": "Starting…",
+      "stopping": "Stopping…",
+      "running": "Timer running",
+      "runningElsewhere": "Your timer is running on {name}: starting it here stops that one.",
+      "hint": "The timer keeps running when you close the app, and shows on your other devices. Only one runs at a time.",
+      "sessions": "Sessions",
+      "session": "{date}, {start}–{end}",
+      "sessionRunning": "{date}, from {start}, running",
+      "addTime": "Add time",
+      "addTitle": "Add time worked",
+      "addIntro": "For time you worked without the timer.",
+      "edit": "Edit",
+      "editSession": "Edit session: {session}",
+      "editTitle": "Edit session",
+      "editIntro": "Change when it started and stopped.",
+      "startedAt": "Started",
+      "endedAt": "Stopped",
+      "endedAtRunning": "Leave blank to keep the timer running.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "delete": "Delete session",
+      "confirmDelete": "Delete this session? Its time will no longer count.",
+      "runningOn": "Timer running on {name}"
     }
   },
   "Workspace": {
