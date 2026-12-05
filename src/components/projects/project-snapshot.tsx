@@ -1,42 +1,56 @@
 import { useTranslations } from "next-intl";
 
-import { RowText } from "@/components/patterns/instructions-view";
 import { AttachmentLists } from "@/components/patterns/pattern-files";
+import {
+  loopLabels,
+  parseCrochetRow,
+  stitchLabel,
+} from "@/lib/notation/crochet";
+import type { Terminology } from "@/lib/notation/terminology";
 import type {
   ProjectAttachment,
   ProjectPart,
 } from "@/server/projects/projects";
 
-/** A part instance's name: Arm #2 for the second of two arms. */
-export function PartInstanceName({ part }: { part: ProjectPart }) {
-  const t = useTranslations("Projects.project");
-  return part.instance === null
-    ? part.name
-    : t("instance", { name: part.name, number: part.instance });
-}
+import type { TrackedPart } from "./progress-tracker";
 
-/** The project's part instances, row by row. */
-export function ProjectInstructions({ parts }: { parts: ProjectPart[] }) {
-  return (
-    <div className="flex flex-col gap-5">
-      {parts.map((part) => (
-        <section key={part.id} className="flex flex-col gap-2">
-          <h3 className="font-semibold break-words">
-            <PartInstanceName part={part} />
-          </h3>
-          {part.rows.length > 0 && (
-            <ol className="flex flex-col gap-1.5">
-              {part.rows.map((row, index) => (
-                <li key={row.id} className="flex gap-3">
-                  <RowText row={{ ...row, number: index + 1 }} />
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      ))}
-    </div>
-  );
+/**
+ * The project's part instances as the progress tracker shows them: each
+ * row's stitch tokens read in the user's `terminology`, and each part
+ * named by `instanceName` (Arm #2 for the second of two arms).
+ */
+export function trackedParts(
+  parts: ProjectPart[],
+  terminology: Terminology,
+  instanceName: (name: string, number: number) => string,
+): TrackedPart[] {
+  return parts.map((part) => ({
+    id: part.id,
+    name:
+      part.instance === null
+        ? part.name
+        : instanceName(part.name, part.instance),
+    progress: part.progress,
+    rows: part.rows.map((row) => {
+      const parsed = parseCrochetRow(row.instruction, terminology);
+      return {
+        ...row,
+        parsed: parsed.status === "parsed",
+        tokens:
+          parsed.status === "parsed"
+            ? parsed.tokens.map((token) => ({
+                label: [
+                  stitchLabel(token, terminology),
+                  token.loop && loopLabels[token.loop],
+                ]
+                  .filter(Boolean)
+                  .join(" "),
+                empty: token.count === 0,
+              }))
+            : parsed.tokens.map((word) => ({ label: word.text, empty: false })),
+      };
+    }),
+  }));
 }
 
 /**

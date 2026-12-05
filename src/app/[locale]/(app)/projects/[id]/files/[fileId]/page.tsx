@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
 import { PdfViewer } from "@/components/patterns/pdf-viewer";
+import { RowCounter } from "@/components/projects/progress-tracker";
 import { fileUrl } from "@/lib/files";
 import { getProject } from "@/server/projects/projects";
 import { requireWorkspaceContext } from "@/server/session";
@@ -26,7 +27,11 @@ export default function ProjectPdfPage({
   );
 }
 
-/** One of the project's PDFs, to read in the app. */
+/**
+ * One of the project's PDFs, to read in the app. A project without written
+ * rows is followed from its PDF: its row counter and notes stay at hand
+ * beside it, or below it on narrow screens.
+ */
 async function ProjectPdf({
   params,
 }: {
@@ -43,6 +48,12 @@ async function ProjectPdf({
   );
   if (!project || !pdf) notFound();
 
+  const viewer = (
+    <PdfViewer
+      src={fileUrl(pdf.id)}
+      downloadHref={fileUrl(pdf.id, { download: true })}
+    />
+  );
   return (
     <>
       <Link
@@ -57,10 +68,27 @@ async function ProjectPdf({
         </h1>
         <p className="text-muted-foreground">{project.name}</p>
       </div>
-      <PdfViewer
-        src={fileUrl(pdf.id)}
-        downloadHref={fileUrl(pdf.id, { download: true })}
-      />
+      {project.progress.rows === 0 ? (
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+          {viewer}
+          {/* Above the tab bar phones show at the bottom. */}
+          <aside className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 bg-background pt-2 md:bottom-0 lg:top-6 lg:bottom-auto lg:pt-0">
+            <RowCounter
+              projectId={project.id}
+              count={project.rowCounter}
+              compact
+            />
+            {project.notes && (
+              <section className="hidden flex-col gap-1 rounded-lg border px-4 py-3 lg:flex">
+                <h2 className="font-semibold">{t("notes")}</h2>
+                <p className="text-sm whitespace-pre-wrap">{project.notes}</p>
+              </section>
+            )}
+          </aside>
+        </div>
+      ) : (
+        viewer
+      )}
     </>
   );
 }

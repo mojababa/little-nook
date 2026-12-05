@@ -807,7 +807,11 @@
       "invalid-price": "Enter the price as an amount of 0 or more, like 25 or 25.50, with no thousands separator, or leave it blank.",
       "invalid-status": "That column doesn't exist. Reload the page.",
       "move-not-allowed": "A project can't move there from its column.",
-      "not-found": "It no longer exists. Reload the page."
+      "not-found": "It no longer exists. Reload the page.",
+      "row-not-found": "That row isn't in this part. Reload the page.",
+      "stitch-not-found": "That stitch isn't in this row. Reload the page.",
+      "invalid-count": "Count one row at a time.",
+      "has-rows": "This project has written rows: tick them off instead of counting."
     },
     "dnd": {
       "instructions": "To move a project to another column, press space or enter on its grip. Use the left and right arrow keys to choose the column, then press space or enter to drop it there, or escape to cancel.",
@@ -817,6 +821,26 @@
       "dropped": "{name} moved to {column}.",
       "stayed": "{name} stays in {column}.",
       "cancelled": "Moving {name} was cancelled. It stays in {column}."
+    },
+    "progress": {
+      "summary": "{partsDone} of {parts, plural, one {# part} other {# parts}} done · {rowsDone} of {rows, plural, one {# row} other {# rows}}",
+      "states": {
+        "not_started": "Not started",
+        "in_progress": "In progress",
+        "done": "Done"
+      },
+      "partRows": "{done} of {total, plural, one {# row} other {# rows}}",
+      "hint": "Tap a stitch to bookmark where you stopped: the stitches before it and the rows above turn green. Tick a row once it's done.",
+      "rowDone": "Row {number} done",
+      "stitchesOf": "Stitches of row {number}",
+      "bookmarkStitch": "Bookmark stitch {stitch} of row {number}: {label}",
+      "bookmark": "Bookmark",
+      "showRows": "Show rows",
+      "counter": "Row counter",
+      "counterHint": "This project has no written rows: count the rows you work here.",
+      "rowsWorked": "{count, plural, one {# row} other {# rows}} worked",
+      "countUp": "Count a row",
+      "countDown": "Take a row back"
     }
   },
   "Workspace": {

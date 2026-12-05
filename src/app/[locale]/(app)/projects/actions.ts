@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { countRow, setBookmark, setRowDone } from "@/server/projects/progress";
 import {
   createProject,
   deleteProject,
@@ -104,4 +105,56 @@ export async function projectAction(
     default:
       return { error: null };
   }
+}
+
+// Progress, which the project page sends as the user taps, without a form:
+// each returns its refusal, if any, after the page has shown the change.
+// Called by direct POST with anything, so each input is taken apart here.
+// Each refreshes even when refused: the page then shows what was saved,
+// which may not be what it showed before.
+
+/** Bookmarks the stitch `stitch` of the row `row` of the part `partId`. */
+export async function setBookmarkAction(input: {
+  partId: string;
+  row: number;
+  stitch: number;
+}): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await setBookmark(ctx, {
+    partId: String(input.partId),
+    row: Number(input.row),
+    stitch: Number(input.stitch),
+  });
+  refresh();
+  return { error: result.ok ? null : result.error };
+}
+
+/** Ticks (`done`) or unticks the row `row` of the part `partId`. */
+export async function setRowDoneAction(input: {
+  partId: string;
+  row: number;
+  done: boolean;
+}): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await setRowDone(ctx, {
+    partId: String(input.partId),
+    row: Number(input.row),
+    done: input.done === true,
+  });
+  refresh();
+  return { error: result.ok ? null : result.error };
+}
+
+/** Counts a row worked (`by` 1) or takes one back (`by` -1). */
+export async function countRowAction(input: {
+  projectId: string;
+  by: number;
+}): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const result = await countRow(ctx, {
+    projectId: String(input.projectId),
+    by: Number(input.by),
+  });
+  refresh();
+  return { error: result.ok ? null : result.error };
 }

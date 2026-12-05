@@ -14,6 +14,11 @@ import { minorUnitDigits } from "@/lib/currencies";
 import { isCalendarDate } from "@/lib/dates";
 import { fileKindOf, type FileKind } from "@/lib/files";
 import {
+  projectProgress,
+  type PartProgress,
+  type ProjectProgress,
+} from "@/lib/progress";
+import {
   canMove,
   isProjectStatus,
   projectStatuses,
@@ -29,6 +34,8 @@ import {
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
 import { parseMoney } from "@/server/typed-numbers";
+
+import { partProgress } from "./progress";
 
 import {
   patternSnapshot,
@@ -83,6 +90,10 @@ export type Project = {
   overview: string;
   /** Part instances, in display order, each with its rows. */
   parts: ProjectPart[];
+  /** Its parts and rows done, over all its part instances. */
+  progress: ProjectProgress;
+  /** Rows counted by hand, for a project without written rows. */
+  rowCounter: number;
   links: { id: string; url: string; label: string }[];
   attachments: ProjectAttachment[];
 };
@@ -98,6 +109,7 @@ export type ProjectPart = {
     stitchCount: number | null;
     note: string;
   }[];
+  progress: PartProgress;
 };
 
 export type ProjectAttachment = {
@@ -356,6 +368,9 @@ export async function getProject(
       id: projectParts.id,
       name: projectParts.name,
       instance: projectParts.instance,
+      done: projectParts.done,
+      bookmarkRow: projectParts.bookmarkRow,
+      bookmarkStitch: projectParts.bookmarkStitch,
     })
     .from(projectParts)
     .where(eq(projectParts.projectId, row.id))
@@ -400,6 +415,14 @@ export async function getProject(
     .where(eq(projectAttachments.projectId, row.id))
     .orderBy(asc(projectAttachments.position));
 
+  const instances = parts.map(
+    ({ done, bookmarkRow, bookmarkStitch, ...part }) => ({
+      ...part,
+      rows: rows.get(part.id) ?? [],
+      progress: partProgress({ done, bookmarkRow, bookmarkStitch }),
+    }),
+  );
+
   return {
     id: row.id,
     name: row.name,
@@ -414,10 +437,14 @@ export async function getProject(
     agreedPrice: row.agreedPrice,
     notes: row.notes,
     overview: row.overview,
-    parts: parts.map((part) => ({
-      ...part,
-      rows: rows.get(part.id) ?? [],
-    })),
+    parts: instances,
+    progress: projectProgress(
+      instances.map((part) => ({
+        progress: part.progress,
+        rowCount: part.rows.length,
+      })),
+    ),
+    rowCounter: row.rowCounter,
     links,
     attachments: attachments.map(({ contentType, ...attachment }) => ({
       ...attachment,
