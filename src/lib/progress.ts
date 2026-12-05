@@ -64,7 +64,7 @@ export function stitchesDone(
  * The bookmark set on the stitch `stitch` of the row `row`: the stitches
  * before it and every earlier row are done. Reopens a done part.
  */
-export function bookmarkStitch(row: number, stitch: number): PartProgress {
+export function bookmarkAt(row: number, stitch: number): PartProgress {
   return { done: false, bookmark: { row, stitch } };
 }
 
@@ -94,7 +94,20 @@ export function uncheckRow(progress: PartProgress, row: number): PartProgress {
   return { done: false, bookmark: { row: row - 1, stitch: null } };
 }
 
-/** A project's progress over all its part instances. */
+/**
+ * The part's progress once its row `row`, of `rowCount`, is ticked
+ * (`done`) or unticked.
+ */
+export function setRowDone(
+  progress: PartProgress,
+  row: number,
+  rowCount: number,
+  done: boolean,
+): PartProgress {
+  return done ? checkRow(progress, row, rowCount) : uncheckRow(progress, row);
+}
+
+/** A project's progress over its part instances. */
 export type ProjectProgress = {
   parts: number;
   partsDone: number;
@@ -102,16 +115,23 @@ export type ProjectProgress = {
   rowsDone: number;
 };
 
+/**
+ * A project's progress over its part instances with written rows: a part
+ * without any has nothing to tick, so it never counts.
+ */
 export function projectProgress(
   parts: { progress: PartProgress; rowCount: number }[],
 ): ProjectProgress {
   return parts.reduce(
-    (total, { progress, rowCount }) => ({
-      parts: total.parts + 1,
-      partsDone: total.partsDone + (progress.done ? 1 : 0),
-      rows: total.rows + rowCount,
-      rowsDone: total.rowsDone + rowsDone(progress, rowCount),
-    }),
+    (total, { progress, rowCount }) =>
+      rowCount === 0
+        ? total
+        : {
+            parts: total.parts + 1,
+            partsDone: total.partsDone + (progress.done ? 1 : 0),
+            rows: total.rows + rowCount,
+            rowsDone: total.rowsDone + rowsDone(progress, rowCount),
+          },
     { parts: 0, partsDone: 0, rows: 0, rowsDone: 0 },
   );
 }

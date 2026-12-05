@@ -1,5 +1,6 @@
 import { describe, expect } from "vitest";
 
+import { createTestFileStore } from "@tests/integration/file-store";
 import {
   addMember,
   createWorkspace,
@@ -19,7 +20,6 @@ import {
   getProject,
   type ProjectDetailsInput,
 } from "./projects";
-import { createTestFileStore } from "@tests/integration/file-store";
 
 const { store } = createTestFileStore();
 
@@ -87,6 +87,16 @@ async function bearProject(ctx: MemberContext) {
     (part) => part.id,
   );
   return { id, body, arm1, arm2 };
+}
+
+/** A freeform project, without written rows. */
+async function blanketProject(ctx: MemberContext) {
+  return value(
+    await createProject(
+      { ...ctx, files: store },
+      { ...details, name: "Blanket", patternId: "" },
+    ),
+  );
 }
 
 /** The part instance's state, bookmark and rows done. */
@@ -371,6 +381,52 @@ describe("a project's progress", () => {
     });
   });
 
+  test("leaves out parts without written rows", async ({ ctx }) => {
+    const pattern = value(
+      await createPattern(ctx, {
+        name: "Scarf",
+        difficulty: "",
+        estimatedHours: "",
+        overview: "",
+        links: [],
+      }),
+    );
+    const scarf = value(
+      await addPart(ctx, {
+        patternId: pattern.id,
+        name: "Scarf",
+        repeatCount: "",
+      }),
+    );
+    await addRow(ctx, {
+      partId: scarf.id,
+      instruction: "ch 20",
+      stitchCount: "",
+      note: "",
+    });
+    await addPart(ctx, {
+      patternId: pattern.id,
+      name: "Fringe",
+      repeatCount: "",
+    });
+    const { id } = value(
+      await createProject(
+        { ...ctx, files: store },
+        { ...details, patternId: pattern.id },
+      ),
+    );
+    const [part] = (await getProject(ctx, id))!.parts;
+
+    value(await tick(ctx, part.id, 0));
+
+    expect((await getProject(ctx, id))!.progress).toEqual({
+      parts: 1,
+      partsDone: 1,
+      rows: 1,
+      rowsDone: 1,
+    });
+  });
+
   test("isn't copied to a duplicate", async ({ ctx }) => {
     const bear = await bearProject(ctx);
     value(await tick(ctx, bear.arm1, 1));
@@ -411,16 +467,7 @@ describe("the row counter", () => {
   test("counts rows up and down for a project without written rows", async ({
     ctx,
   }) => {
-    const { id } = value(
-      await createProject(
-        { ...ctx, files: store },
-        {
-          ...details,
-          name: "Blanket",
-          patternId: "",
-        },
-      ),
-    );
+    const { id } = await blanketProject(ctx);
 
     value(await countRow(ctx, { projectId: id, by: 1 }));
     value(await countRow(ctx, { projectId: id, by: 1 }));
@@ -434,16 +481,7 @@ describe("the row counter", () => {
   });
 
   test("never goes below 0", async ({ ctx }) => {
-    const { id } = value(
-      await createProject(
-        { ...ctx, files: store },
-        {
-          ...details,
-          name: "Blanket",
-          patternId: "",
-        },
-      ),
-    );
+    const { id } = await blanketProject(ctx);
 
     expect(await countRow(ctx, { projectId: id, by: -1 })).toEqual({
       ok: true,
@@ -452,16 +490,7 @@ describe("the row counter", () => {
   });
 
   test("counts only one row at a time", async ({ ctx }) => {
-    const { id } = value(
-      await createProject(
-        { ...ctx, files: store },
-        {
-          ...details,
-          name: "Blanket",
-          patternId: "",
-        },
-      ),
-    );
+    const { id } = await blanketProject(ctx);
 
     expect(await countRow(ctx, { projectId: id, by: 5 })).toEqual({
       ok: false,
@@ -479,16 +508,7 @@ describe("the row counter", () => {
   });
 
   test("is only the workspace's to change", async ({ ctx }) => {
-    const { id } = value(
-      await createProject(
-        { ...ctx, files: store },
-        {
-          ...details,
-          name: "Blanket",
-          patternId: "",
-        },
-      ),
-    );
+    const { id } = await blanketProject(ctx);
     const stranger = await createWorkspace();
 
     expect(await countRow(stranger, { projectId: id, by: 1 })).toEqual({

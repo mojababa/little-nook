@@ -110,6 +110,8 @@ export async function projectAction(
 // Progress, which the project page sends as the user taps, without a form:
 // each returns its refusal, if any, after the page has shown the change.
 // Called by direct POST with anything, so each input is taken apart here.
+// Each refreshes even when refused: the page then shows what was saved,
+// which may not be what it showed before.
 
 /** Bookmarks the stitch `stitch` of the row `row` of the part `partId`. */
 export async function setBookmarkAction(input: {

@@ -4,9 +4,8 @@ import type { Executor } from "@/db/client";
 import { projectParts, projectRows, projects } from "@/db/schema";
 import { parseCrochetRow } from "@/lib/notation/crochet";
 import {
-  bookmarkStitch,
-  checkRow,
-  uncheckRow,
+  bookmarkAt,
+  setRowDone as rowDone,
   type PartProgress,
 } from "@/lib/progress";
 import { getStitchTerminology } from "@/server/accounts/preferences";
@@ -108,7 +107,7 @@ export async function setBookmark(
     if (!isIndex(input.row, part.rows.length)) return err("row-not-found");
     const { tokens } = parseCrochetRow(part.rows[input.row], terminology);
     if (!isIndex(input.stitch, tokens.length)) return err("stitch-not-found");
-    await savePart(tx, input.partId, bookmarkStitch(input.row, input.stitch));
+    await savePart(tx, input.partId, bookmarkAt(input.row, input.stitch));
     return ok();
   });
 }
@@ -131,9 +130,7 @@ export async function setRowDone(
     await savePart(
       tx,
       input.partId,
-      input.done
-        ? checkRow(part.progress, input.row, part.rows.length)
-        : uncheckRow(part.progress, input.row),
+      rowDone(part.progress, input.row, part.rows.length, input.done),
     );
     return ok();
   });

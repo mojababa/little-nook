@@ -13,14 +13,13 @@ import {
 import type { ProjectError } from "@/app/[locale]/(app)/projects/errors";
 import { Button } from "@/components/ui/button";
 import {
-  bookmarkStitch,
-  checkRow,
+  bookmarkAt,
   isRowDone,
   partState,
   projectProgress,
   rowsDone,
   stitchesDone,
-  uncheckRow,
+  setRowDone,
   type PartProgress,
 } from "@/lib/progress";
 
@@ -63,10 +62,8 @@ function applyChange(parts: TrackedPart[], change: Change): TrackedPart[] {
     if (part.id !== change.partId) return part;
     const progress =
       change.kind === "bookmark"
-        ? bookmarkStitch(change.row, change.stitch)
-        : change.done
-          ? checkRow(part.progress, change.row, part.rows.length)
-          : uncheckRow(part.progress, change.row);
+        ? bookmarkAt(change.row, change.stitch)
+        : setRowDone(part.progress, change.row, part.rows.length, change.done);
     return { ...part, progress };
   });
 }
@@ -78,7 +75,7 @@ function applyChange(parts: TrackedPart[], change: Change): TrackedPart[] {
  */
 export function ProgressTracker({ parts }: { parts: TrackedPart[] }) {
   const t = useTranslations("Projects.progress");
-  const [shown, change] = useOptimistic(parts, applyChange);
+  const [shown, showChange] = useOptimistic(parts, applyChange);
   const [error, setError] = useState<{
     partId: string;
     code: ProjectError;
@@ -92,7 +89,7 @@ export function ProgressTracker({ parts }: { parts: TrackedPart[] }) {
 
   function send(next: Change) {
     startTransition(async () => {
-      change(next);
+      showChange(next);
       setError(undefined);
       const { error } =
         next.kind === "bookmark"
@@ -154,26 +151,32 @@ function PartTracker({
 }) {
   const t = useTranslations("Projects.progress");
   const state = partState(part.progress);
+  const headingId = useId();
   const heading = (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <h3 className="font-semibold break-words">{part.name}</h3>
-      <span
-        className={cn(
-          "rounded-full px-2 py-0.5 text-xs font-medium",
-          stateStyles[state],
-        )}
-      >
-        {t(`states.${state}`)}
-      </span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h3 id={headingId} className="font-semibold break-words">
+        {part.name}
+      </h3>
+      {/* A part without written rows has nothing to track. */}
       {part.rows.length > 0 && (
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {t("partRows", {
-            done: rowsDone(part.progress, part.rows.length),
-            total: part.rows.length,
-          })}
-        </span>
+        <>
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-xs font-medium",
+              stateStyles[state],
+            )}
+          >
+            {t(`states.${state}`)}
+          </span>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {t("partRows", {
+              done: rowsDone(part.progress, part.rows.length),
+              total: part.rows.length,
+            })}
+          </span>
+        </>
       )}
-    </span>
+    </div>
   );
   const rows = part.rows.length > 0 && (
     <ol className="flex flex-col gap-3">
@@ -192,7 +195,7 @@ function PartTracker({
 
   return (
     <section
-      aria-label={part.name}
+      aria-labelledby={headingId}
       className="flex flex-col gap-3 rounded-lg border px-4 py-3"
     >
       {state === "done" && rows ? (

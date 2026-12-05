@@ -48,6 +48,12 @@ async function ProjectPdf({
   );
   if (!project || !pdf) notFound();
 
+  const viewer = (
+    <PdfViewer
+      src={fileUrl(pdf.id)}
+      downloadHref={fileUrl(pdf.id, { download: true })}
+    />
+  );
   return (
     <>
       <Link
@@ -64,10 +70,7 @@ async function ProjectPdf({
       </div>
       {project.progress.rows === 0 ? (
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-          <PdfViewer
-            src={fileUrl(pdf.id)}
-            downloadHref={fileUrl(pdf.id, { download: true })}
-          />
+          {viewer}
           {/* Above the tab bar phones show at the bottom. */}
           <aside className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 bg-background pt-2 md:bottom-0 lg:top-6 lg:bottom-auto lg:pt-0">
             <RowCounter
@@ -84,10 +87,7 @@ async function ProjectPdf({
           </aside>
         </div>
       ) : (
-        <PdfViewer
-          src={fileUrl(pdf.id)}
-          downloadHref={fileUrl(pdf.id, { download: true })}
-        />
+        viewer
       )}
     </>
   );
