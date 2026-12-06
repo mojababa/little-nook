@@ -942,7 +942,10 @@ export const offerPhotos = pgTable(
 // In-app only. A notification stays open while what it reports holds, and is
 // resolved (kept, but no longer listed) once it doesn't.
 
-export const notificationKind = pgEnum("notification_kind", ["low_stock"]);
+export const notificationKind = pgEnum("notification_kind", [
+  "low_stock",
+  "due_soon",
+]);
 
 export const notifications = pgTable(
   "notifications",
@@ -954,19 +957,39 @@ export const notifications = pgTable(
     kind: notificationKind().notNull(),
     /** For low stock: the variant running low. Not history: goes with it. */
     variantId: uuid().references(() => variants.id, { onDelete: "cascade" }),
+    /** For due soon: the client order coming due. Goes with it. */
+    projectId: uuid().references(() => projects.id, { onDelete: "cascade" }),
+    /**
+     * For due soon: the project's due date it was raised for. Once that
+     * changes it is resolved, and raised anew should the new date be near.
+     */
+    dueDate: date({ mode: "string" }),
     /** Set once what it reports no longer holds, e.g. after a restock. */
     resolvedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
   (table) => [
     index().on(table.workspaceId),
+    index().on(table.projectId),
     // One open low-stock notification per variant.
     uniqueIndex("notifications_open_low_stock_index")
       .on(table.variantId)
       .where(sql`${table.kind} = 'low_stock' and ${table.resolvedAt} is null`),
+    // One open due-soon notification per project. It names no kind but
+    // low_stock: Postgres won't use an enum value in the transaction that
+    // adds it, and migrations run in one.
+    uniqueIndex("notifications_open_due_soon_index")
+      .on(table.projectId)
+      .where(
+        sql`${table.projectId} is not null and ${table.resolvedAt} is null`,
+      ),
     check(
       "notifications_low_stock_check",
       sql`${table.kind} <> 'low_stock' or ${table.variantId} is not null`,
+    ),
+    check(
+      "notifications_due_soon_check",
+      sql`${table.kind} = 'low_stock' or (${table.projectId} is not null and ${table.dueDate} is not null)`,
     ),
   ],
 );

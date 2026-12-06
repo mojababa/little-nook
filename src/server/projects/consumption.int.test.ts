@@ -521,7 +521,9 @@ describe("low-stock alerts", () => {
     const member = await addMember(ctx);
     const greenAlerts = async () =>
       (await listNotifications(member)).filter(
-        ({ variant }) => variant.id === hat.green,
+        (notification) =>
+          notification.kind === "low-stock" &&
+          notification.variant.id === hat.green,
       ).length;
     expect(await greenAlerts()).toBe(1);
 

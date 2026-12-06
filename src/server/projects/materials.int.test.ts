@@ -725,10 +725,16 @@ describe("low-stock alerts", () => {
   /** The variants the workspace is alerted about, by name. */
   async function alerted(ctx: StorageContext) {
     const member = await addMember(ctx);
-    return (await listNotifications(member)).map(({ variant }) => ({
-      name: variant.name,
-      available: variant.available,
-    }));
+    return (await listNotifications(member)).flatMap((notification) =>
+      notification.kind === "low-stock"
+        ? [
+            {
+              name: notification.variant.name,
+              available: notification.variant.available,
+            },
+          ]
+        : [],
+    );
   }
 
   /** The bunny project, with an alert once Cream has 3 or less available. */

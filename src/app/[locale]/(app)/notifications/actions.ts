@@ -17,13 +17,19 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
 /**
  * Opens notification `id`: marks it read and goes to what it is about, the
- * variant running low.
+ * variant running low or the project coming due.
  */
 export async function openNotificationAction(form: FormData): Promise<void> {
   const ctx = await requireWorkspaceContext();
   const result = await markNotificationRead(ctx, text(form, "id"));
   refresh();
-  if (result.ok) redirect(`/inventory/variants/${result.value.variantId}`);
+  if (!result.ok) return;
+  const subject = result.value;
+  redirect(
+    "variantId" in subject
+      ? `/inventory/variants/${subject.variantId}`
+      : `/projects/${subject.projectId}`,
+  );
 }
 
 /** Marks notification `id` read, staying on the list. */

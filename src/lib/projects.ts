@@ -1,3 +1,4 @@
+import { addDays } from "./dates";
 import type { FileKind } from "./files";
 
 /** The board's fixed columns, in order: where a project stands. */
@@ -64,6 +65,34 @@ export const reservingStatuses = [
 /** Whether a project in `status` reserves its materials. */
 export function reserves(status: ProjectStatus): boolean {
   return (reservingStatuses as readonly ProjectStatus[]).includes(status);
+}
+
+/**
+ * The statuses whose projects are reminded of their due date: from when
+ * they're planned until work on them stops, by pausing or finishing.
+ */
+export const dueSoonStatuses = [
+  "planned",
+  "in_progress",
+] as const satisfies readonly ProjectStatus[];
+
+/** How many days ahead a due date counts as soon. */
+export const dueSoonDays = 3;
+
+/**
+ * Whether a project in `status`, due on `dueDate` (YYYY-MM-DD, or null for
+ * none), is due soon on `today`: due within `dueSoonDays`, or overdue.
+ */
+export function isDueSoon(
+  status: ProjectStatus,
+  dueDate: string | null,
+  today: string,
+): boolean {
+  return (
+    (dueSoonStatuses as readonly ProjectStatus[]).includes(status) &&
+    dueDate !== null &&
+    dueDate <= addDays(today, dueSoonDays)
+  );
 }
 
 /** The kinds of file a project's photos can be: only images. */

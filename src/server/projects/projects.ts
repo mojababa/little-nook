@@ -37,6 +37,7 @@ import {
 } from "@/server/files/files";
 import { isId } from "@/server/inventory/values";
 import { linkableOffer } from "@/server/offers/offers";
+import { refreshProjectsDueSoon } from "@/server/notifications/due-soon";
 import { refreshLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
 
@@ -510,6 +511,7 @@ export async function moveProject(
   const { changed, shortfalls } = result.value;
   // A variant once, though it was both consumed and reserved.
   await refreshLowStock(ctx, [...new Set(changed)]);
+  await refreshProjectsDueSoon(ctx, [id]);
   return ok({ moved: true, shortfalls });
 }
 
@@ -526,7 +528,9 @@ export async function updateProjectDetails(
     .set(valid.value)
     .where(projectWith(ctx, input.id))
     .returning({ id: projects.id });
-  return updated ? ok() : err("not-found");
+  if (!updated) return err("not-found");
+  await refreshProjectsDueSoon(ctx, [updated.id]);
+  return ok();
 }
 
 /**
@@ -539,7 +543,7 @@ export async function duplicateProject(
   id: string,
 ): Promise<Result<{ id: string }, "not-found">> {
   if (!isId(id)) return err("not-found");
-  return copyingFiles(ctx, async (tx, discardOnRollback) => {
+  const copied = await copyingFiles(ctx, async (tx, discardOnRollback) => {
     const [original] = await tx.db
       .select()
       .from(projects)
@@ -568,6 +572,8 @@ export async function duplicateProject(
     await writeSnapshot(tx, project.id, snapshot, discardOnRollback);
     return ok({ id: project.id });
   });
+  if (copied.ok) await refreshProjectsDueSoon(ctx, [copied.value.id]);
+  return copied;
 }
 
 /**
