@@ -41,8 +41,14 @@ export function canMove(from: ProjectStatus, to: ProjectStatus): boolean {
  * its materials no longer change.
  */
 export function isFinished(status: ProjectStatus): boolean {
-  return status === "done" || status === "sold";
+  return (finishedStatuses as readonly ProjectStatus[]).includes(status);
 }
+
+/** The statuses `isFinished` holds for. */
+export const finishedStatuses = [
+  "done",
+  "sold",
+] as const satisfies readonly ProjectStatus[];
 
 /**
  * The statuses whose projects reserve their materials: from the moment

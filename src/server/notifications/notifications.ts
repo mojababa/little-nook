@@ -7,6 +7,7 @@ import {
   notifications,
   variants,
 } from "@/db/schema";
+import { fromDecimal } from "@/lib/typed-numbers";
 import type { ItemUnit } from "@/lib/units";
 import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
@@ -14,7 +15,6 @@ import { lowStockOf } from "@/server/inventory/low-stock";
 import { isId } from "@/server/inventory/values";
 import { stockOf } from "@/server/ledger/stock";
 import { err, ok, type Result } from "@/server/result";
-import { fromDecimal } from "@/server/typed-numbers";
 
 // In-app notifications. A low-stock notification is open while its variant
 // runs low (see ../inventory/low-stock.ts): there is at most one open per

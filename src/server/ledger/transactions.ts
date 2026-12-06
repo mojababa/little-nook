@@ -19,7 +19,7 @@ import {
   type ProjectType,
   type StockType,
 } from "@/lib/transaction-types";
-import { maxQuantity, parseMoney, parseQuantity } from "@/server/typed-numbers";
+import { maxQuantity, parseMoney, parseQuantity } from "@/lib/typed-numbers";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";

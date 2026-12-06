@@ -89,6 +89,8 @@ async function AccountSections() {
         name={workspace.name}
         currency={workspace.currency}
         currencyLocked={workspace.currencyLocked}
+        hourlyRate={workspace.hourlyRate}
+        materialsMarkup={workspace.materialsMarkup}
       />
     </>
   );

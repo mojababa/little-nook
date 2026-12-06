@@ -47,6 +47,8 @@ async function offerInput(form: FormData) {
     description: text(form, "description"),
     patternId: text(form, "patternId"),
     listedPrice: text(form, "listedPrice"),
+    hourlyRate: text(form, "hourlyRate"),
+    estimatedHours: text(form, "estimatedHours"),
     typedIn: locale,
   };
 }

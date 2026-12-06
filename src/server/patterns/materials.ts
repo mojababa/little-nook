@@ -3,11 +3,11 @@ import { and, asc, eq, isNull, ne, type SQL } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { categories, items, patternMaterialSlots, variants } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
+import { fromDecimal, parseQuantity } from "@/lib/typed-numbers";
 import { isItemUnit, type ItemUnit } from "@/lib/units";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
-import { fromDecimal, parseQuantity } from "@/server/typed-numbers";
 
 import {
   clampedPosition,

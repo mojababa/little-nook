@@ -5,6 +5,7 @@ import { patternLinks, patterns } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { linkUrl } from "@/lib/pattern-links";
 import { isPatternDifficulty, type PatternDifficulty } from "@/lib/patterns";
+import { fromDecimal, parseHours } from "@/lib/typed-numbers";
 import type { WorkspaceContext } from "@/server/context";
 import {
   deleteFiles,
@@ -14,7 +15,6 @@ import {
 import { deleteUnlessInHistory } from "@/server/history";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
-import { fromDecimal, parseHours } from "@/server/typed-numbers";
 
 import { attachedFileIds } from "./attachments";
 import { lockPattern } from "./pattern-lock";

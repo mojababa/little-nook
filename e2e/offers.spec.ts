@@ -79,3 +79,53 @@ test("maker lists an offer, makes a piece of it and sees it in stock", async ({
     0,
   );
 });
+
+test("maker sets their rate and markup and prices an offer from its estimate", async ({
+  page,
+}) => {
+  const email = newEmailAddress();
+  await signUp(page, email);
+  await verifyEmail(page, email);
+
+  await page.goto("/settings");
+  const workspace = page.getByRole("region", { name: "Workspace" });
+  await workspace.getByLabel(/Hourly rate/).fill("12");
+  await workspace.getByLabel(/Materials markup/).fill("25");
+  await workspace.getByRole("button", { name: "Save pricing" }).click();
+  await expect(
+    workspace.getByRole("status").filter({ hasText: "Saved." }),
+  ).toBeVisible();
+
+  await page.goto("/patterns/new");
+  await page.getByLabel("Name").fill("Bunny pattern");
+  await page.getByLabel("Estimated hours to make").fill("3");
+  await page.getByRole("button", { name: "Add pattern" }).click();
+  await expect(page).toHaveURL(/\/patterns\/[0-9a-f-]{36}$/);
+
+  // Priced from the pattern's estimate at the workspace's rate.
+  await page.goto("/offers/new");
+  await page.getByLabel("Name").fill("Sleepy bunny");
+  await page.getByLabel("Pattern").selectOption({ label: "Bunny pattern" });
+  await page.getByRole("button", { name: "Add offer" }).click();
+  await expect(page).toHaveURL(/\/offers\/[0-9a-f-]{36}$/);
+  const offer = page.url();
+  const pricing = page.getByRole("region", { name: "Pricing" });
+  await expect(pricing).toContainText("3 h · the pattern's estimate");
+  await expect(pricing).toContainText("your workspace's");
+  await expect(pricing).toContainText(/Suggested price\s*\D*36\.00/);
+
+  // Its own hours change the suggestion, which the listed price can take.
+  // Opened afresh: the new offer's form, with the same fields, stays
+  // mounted (hidden) after client-side navigation.
+  await page.goto(`${offer}/edit`);
+  await page.getByLabel("Hours to make one").fill("2");
+  await expect(page.getByText(/^Suggested price: \D*24\.00$/)).toBeVisible();
+  await page.getByRole("button", { name: "Use suggested price" }).click();
+  await expect(page.getByLabel(/Listed price/)).toHaveValue("24");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/offers\/[0-9a-f-]{36}$/);
+  await expect(pricing).toContainText("2 h · set on this offer");
+  await expect(page.getByRole("main").locator("dl").first()).toContainText(
+    /Listed price\s*\D*24\.00/,
+  );
+});

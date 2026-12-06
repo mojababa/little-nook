@@ -189,6 +189,8 @@ describe("attachments", () => {
       description: "",
       patternId: kept,
       listedPrice: "",
+      hourlyRate: "",
+      estimatedHours: "",
     });
     expect(await deletePattern(ctx, kept)).toEqual({
       ok: false,

@@ -227,6 +227,8 @@ describe("archiving and deleting a pattern", () => {
       description: "",
       patternId: created.value.id,
       listedPrice: "",
+      hourlyRate: "",
+      estimatedHours: "",
     });
 
     const deleted = await deletePattern(

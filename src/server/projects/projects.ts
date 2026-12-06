@@ -27,6 +27,7 @@ import {
   reserves,
   type ProjectStatus,
 } from "@/lib/projects";
+import { parseMoney } from "@/lib/typed-numbers";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext } from "@/server/context";
 import {
@@ -38,7 +39,6 @@ import { isId } from "@/server/inventory/values";
 import { linkableOffer } from "@/server/offers/offers";
 import { refreshLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
-import { parseMoney } from "@/server/typed-numbers";
 
 import {
   projectMaterialCopies,

@@ -7,10 +7,12 @@ import { Suspense } from "react";
 
 import { StoredImage } from "@/components/app/stored-image";
 import { OfferPhotos } from "@/components/offers/offer-photos";
+import { OfferPricing } from "@/components/offers/offer-pricing";
 import { buttonVariants } from "@/components/ui/button";
 import { fromMinorUnits, moneyFormat } from "@/lib/money";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { getOffer } from "@/server/offers/offers";
+import { getOfferPricing } from "@/server/offers/pricing";
 import { requireWorkspaceContext } from "@/server/session";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -45,11 +47,12 @@ async function OfferDetails({ params }: { params: Promise<{ id: string }> }) {
     requireWorkspaceContext(),
     params,
   ]);
-  const [offer, { currency }] = await Promise.all([
+  const [offer, pricing, { currency }] = await Promise.all([
     getOffer(ctx, id),
+    getOfferPricing(ctx, id),
     getWorkspace(ctx),
   ]);
-  if (!offer) notFound();
+  if (!offer || !pricing) notFound();
   const cover = offer.photos.find((photo) => photo.cover);
   const facts = [
     {
@@ -132,6 +135,11 @@ async function OfferDetails({ params }: { params: Promise<{ id: string }> }) {
       ) : (
         <p className="text-muted-foreground">{t("offer.noDescription")}</p>
       )}
+      <OfferPricing
+        pricing={pricing}
+        currency={currency}
+        hasPattern={offer.pattern !== null}
+      />
       <section aria-label={t("offer.pieces")} className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold tracking-tight">
