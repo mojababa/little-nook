@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { ProjectForm } from "@/components/projects/project-form";
 import { getWorkspace } from "@/server/accounts/workspaces";
+import { offerChoices } from "@/server/offers/offers";
 import { browsePatterns } from "@/server/patterns/browse";
 import { requireWorkspaceContext } from "@/server/session";
 
@@ -34,7 +35,10 @@ export default function NewProjectPage({
   );
 }
 
-/** The form, with the pattern from `?pattern=` picked, if any. */
+/**
+ * The form, with the pattern from `?pattern=` picked, if any, or the offer
+ * from `?offer=` and the pattern it is made from.
+ */
 async function NewProject({
   searchParams,
 }: {
@@ -44,15 +48,19 @@ async function NewProject({
     requireWorkspaceContext(),
     searchParams,
   ]);
-  const [patterns, workspace] = await Promise.all([
+  const [patterns, offers, workspace] = await Promise.all([
     browsePatterns(ctx),
+    offerChoices(ctx),
     getWorkspace(ctx),
   ]);
-  const pattern = params.pattern;
+  const offer = offers.find(({ id }) => id === params.offer);
+  const pattern = typeof params.pattern === "string" ? params.pattern : "";
   return (
     <ProjectForm
       patterns={patterns.map(({ id, name }) => ({ id, name }))}
-      patternId={typeof pattern === "string" ? pattern : ""}
+      patternId={offer?.patternId ?? pattern}
+      offers={offers}
+      offerId={offer?.id}
       currency={workspace.currency}
     />
   );

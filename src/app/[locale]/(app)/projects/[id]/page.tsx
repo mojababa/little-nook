@@ -155,6 +155,19 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
             ) : (
               t("project.freeformWork")
             )}
+            {project.offer && (
+              <>
+                {" · "}
+                {t("project.forOffer")}{" "}
+                <Link
+                  href={`/offers/${project.offer.id}`}
+                  className="underline underline-offset-4"
+                >
+                  {project.offer.name}
+                </Link>
+                {project.offer.archived && ` (${t("project.archivedOffer")})`}
+              </>
+            )}
           </p>
         </div>
         <Link

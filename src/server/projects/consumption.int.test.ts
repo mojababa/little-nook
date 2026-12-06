@@ -152,6 +152,7 @@ describe("finishing a project", () => {
               reserved: 1,
             },
           ],
+          offerId: null,
         },
       },
     });

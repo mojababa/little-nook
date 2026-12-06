@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import type { Currency } from "@/lib/currencies";
 import { getWorkspace } from "@/server/accounts/workspaces";
+import { offerChoices, type OfferChoice } from "@/server/offers/offers";
 import type {
   PreparedUpload,
   Upload,
@@ -85,9 +86,9 @@ async function detailsInput(form: FormData) {
 }
 
 /**
- * Starts a project, freeform or from the pattern `patternId`. Setting it
- * up goes on at its materials while any of its pattern's slots still need
- * a supply chosen.
+ * Starts a project, freeform or from the pattern `patternId`, and a piece
+ * of the offer `offerId` if one is given. Setting it up goes on at its
+ * materials while any of its pattern's slots still need a supply chosen.
  */
 export async function createProjectAction(
   _previous: FormState,
@@ -96,6 +97,7 @@ export async function createProjectAction(
   const ctx = await requireStorageContext();
   const result = await createProject(ctx, {
     patternId: text(form, "patternId"),
+    offerId: text(form, "offerId"),
     ...(await detailsInput(form)),
   });
   if (!result.ok) return { error: result.error };
@@ -127,6 +129,8 @@ export type MoveState = FormState & {
     to: string;
     confirmation: MoveConfirmation;
     currency: Currency;
+    /** For finishing: the offers it can be a piece of. */
+    offers: OfferChoice[];
   };
 };
 
@@ -134,7 +138,8 @@ export type MoveState = FormState & {
  * Moves the project `id` to the board column `to`. A move that changes
  * transactions comes back to be confirmed first: then `confirmed` is sent,
  * or, for finishing, `finishing` with `used.<material id>` for each of its
- * materials and the `date`. A confirmation refused stays to be confirmed.
+ * materials, the `date` and the `offerId` it is a piece of (blank for
+ * none). A confirmation refused stays to be confirmed.
  */
 export async function moveProjectAction(
   previous: MoveState,
@@ -164,6 +169,9 @@ export async function moveProjectAction(
     confirmed: confirming,
     used,
     date: text(form, "date"),
+    // Not asked when there are no offers: then its link stays as it is.
+    offerId:
+      finishing && form.has("offerId") ? text(form, "offerId") : undefined,
     typedIn: locale,
   });
   if (!result.ok) {
@@ -173,10 +181,14 @@ export async function moveProjectAction(
     };
   }
   if (!result.value.moved) {
-    const { currency } = await getWorkspace(ctx);
+    const { confirm } = result.value;
+    const [{ currency }, offers] = await Promise.all([
+      getWorkspace(ctx),
+      confirm.kind === "finish" ? offerChoices(ctx, confirm.offerId) : [],
+    ]);
     return {
       error: null,
-      confirm: { id, to, confirmation: result.value.confirm, currency },
+      confirm: { id, to, confirmation: confirm, currency, offers },
     };
   }
   refresh();

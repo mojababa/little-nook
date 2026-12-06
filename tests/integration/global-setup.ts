@@ -6,10 +6,9 @@ import { createDb } from "@/db/client";
 import { testDatabaseUrl } from "./test-database-url";
 
 /**
- * Stands in for the table that will hold history besides ledger
- * transactions, pattern material slots, projects and project materials
- * (offers) until it exists, which can refer to a category, item or pattern
- * directly.
+ * Stands in for history that refers to a category, item or variant
+ * directly, without the rest that a ledger transaction, pattern material
+ * slot or project material needs.
  * Like them, it belongs to a workspace and refers to the records it uses with
  * `no action` foreign keys, which is what makes referenced records
  * undeletable. See `recordHistory` in ./fixtures.ts.
@@ -20,8 +19,7 @@ const historyStandIn = sql`
     workspace_id uuid not null references workspaces (id) on delete cascade,
     category_id uuid references inventory_categories (id),
     item_id uuid references inventory_items (id),
-    variant_id uuid references inventory_variants (id),
-    pattern_id uuid references patterns (id)
+    variant_id uuid references inventory_variants (id)
   )
 `;
 

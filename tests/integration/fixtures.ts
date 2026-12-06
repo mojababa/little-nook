@@ -77,11 +77,11 @@ export async function addMember(ctx: WorkspaceContext): Promise<MemberContext> {
 }
 
 /**
- * Records that history (an offer) refers to an inventory record or
- * pattern, using the stand-in table global-setup creates until that
- * history table exists. Transactions, pattern material slots, projects and
- * their materials are real: record a purchase, add a slot, start a project
- * or add a material instead.
+ * Records that history refers to an inventory record, using the stand-in
+ * table global-setup creates, so that a test needs nothing else the real
+ * history would. Transactions, pattern material slots, projects, their
+ * materials and offers are real: record a purchase, add a slot, start a
+ * project, add a material or create an offer to test those.
  */
 export async function recordHistory(
   ctx: WorkspaceContext,
@@ -89,15 +89,12 @@ export async function recordHistory(
     categoryId?: string;
     itemId?: string;
     variantId?: string;
-    patternId?: string;
   },
 ): Promise<void> {
   await ctx.db.execute(sql`
-    insert into test_history
-      (workspace_id, category_id, item_id, variant_id, pattern_id)
+    insert into test_history (workspace_id, category_id, item_id, variant_id)
     values (${ctx.workspaceId}, ${refersTo.categoryId ?? null},
-      ${refersTo.itemId ?? null}, ${refersTo.variantId ?? null},
-      ${refersTo.patternId ?? null})
+      ${refersTo.itemId ?? null}, ${refersTo.variantId ?? null})
   `);
 }
 

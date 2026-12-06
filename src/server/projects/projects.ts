@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import {
   files,
+  offers,
   patterns,
   projectAttachments,
   projectLinks,
@@ -34,6 +35,7 @@ import {
   type StorageContext,
 } from "@/server/files/files";
 import { isId } from "@/server/inventory/values";
+import { linkableOffer } from "@/server/offers/offers";
 import { refreshLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
 import { parseMoney } from "@/server/typed-numbers";
@@ -99,6 +101,8 @@ export type Project = {
   status: ProjectStatus;
   /** What it was started from; null for freeform work. */
   pattern: { id: string; name: string; archived: boolean } | null;
+  /** The offer it is a piece of, if any. */
+  offer: { id: string; name: string; archived: boolean } | null;
   clientName: string;
   dueDate: string | null;
   /** In minor units of the workspace currency. */
@@ -221,22 +225,37 @@ async function copyingFiles<T>(
 
 /**
  * Starts a project in Wishlist: freeform work, or, given `patternId`, a
- * piece of that pattern with a snapshot of its content. Named after the
- * pattern unless named otherwise.
+ * piece of that pattern with a snapshot of its content; given `offerId`, a
+ * piece of that offer. Named after the offer, else the pattern, unless
+ * named otherwise.
  */
 export async function createProject(
   ctx: StorageContext,
   input: ProjectDetailsInput & {
     /** Blank for freeform work. */
     patternId: string;
+    /** Blank, or left out, for none. */
+    offerId?: string;
   },
-): Promise<Result<{ id: string }, ProjectDetailsError | "pattern-not-found">> {
+): Promise<
+  Result<
+    { id: string },
+    ProjectDetailsError | "pattern-not-found" | "offer-not-found"
+  >
+> {
   const patternId = input.patternId.trim() || null;
-  const valid = await validateDetails(ctx, input, patternId === null);
+  const offerId = input.offerId?.trim() || null;
+  const valid = await validateDetails(
+    ctx,
+    input,
+    patternId === null && offerId === null,
+  );
   if (!valid.ok) return valid;
   if (patternId !== null && !isId(patternId)) return err("pattern-not-found");
 
   return copyingFiles(ctx, async (tx, discardOnRollback) => {
+    const offer = offerId ? await linkableOffer(tx, offerId) : null;
+    if (offerId && !offer) return err("offer-not-found");
     const snapshot = patternId ? await patternSnapshot(tx, patternId) : null;
     if (patternId && !snapshot) return err("pattern-not-found");
     const [project] = await tx.db
@@ -244,8 +263,9 @@ export async function createProject(
       .values({
         workspaceId: ctx.workspaceId,
         ...valid.value,
-        name: valid.value.name || snapshot!.name,
+        name: valid.value.name || offer?.name || snapshot!.name,
         patternId,
+        offerId,
         overview: snapshot?.overview ?? "",
       })
       .returning({ id: projects.id });
@@ -274,6 +294,11 @@ export type MoveInput = {
   used?: UsedInput[];
   /** For finishing: the day it was finished, `YYYY-MM-DD`; today if blank. */
   date?: string;
+  /**
+   * For finishing: the offer it is a piece of, blank for none. Left out,
+   * it stays linked as it is.
+   */
+  offerId?: string;
   /** The language the quantities were typed in. */
   typedIn?: Locale;
 };
@@ -284,6 +309,8 @@ export type MoveConfirmation =
       /** How much of each material was used: they're prefilled as planned. */
       kind: "finish";
       materials: FinishMaterial[];
+      /** The offer it is linked to, to keep or change; null for none. */
+      offerId: string | null;
     }
   | {
       /**
@@ -307,6 +334,7 @@ export type MoveError =
   | "invalid-status"
   | "move-not-allowed"
   | "invalid-date"
+  | "offer-not-found"
   | ConsumptionError;
 
 /**
@@ -318,9 +346,11 @@ export type MoveError =
  *
  * Finishing it (to Done) records what it used of each material as
  * Consumption transactions (`recordConsumption`), releasing its
- * reservations; reopening it (Done to In progress or Paused) deletes them
- * and reserves its materials again. Either is only made once confirmed:
- * until then the outcome says what to ask.
+ * reservations; reopening it (Done to In progress or Paused) deletes those
+ * transactions and reserves its materials again. Either is only made once
+ * confirmed: until then the outcome says what to ask. Finishing may also
+ * link it to the offer it is a piece of, or unlink it: a Done piece counts
+ * as its offer's finished stock.
  */
 export async function moveProject(
   ctx: WorkspaceContext,
@@ -334,7 +364,7 @@ export async function moveProject(
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const [project] = await tx
-      .select({ status: projects.status })
+      .select({ status: projects.status, offerId: projects.offerId })
       .from(projects)
       .where(projectWith(ctx, id))
       .for("update");
@@ -355,8 +385,22 @@ export async function moveProject(
       if (!input.used) {
         return ok({
           moved: false as const,
-          confirm: { kind: "finish" as const, materials },
+          confirm: {
+            kind: "finish" as const,
+            materials,
+            offerId: project.offerId,
+          },
         });
+      }
+      if (input.offerId !== undefined) {
+        const offerId = input.offerId.trim() || null;
+        if (
+          offerId &&
+          !(await linkableOffer(scope, offerId, project.offerId))
+        ) {
+          return err("offer-not-found");
+        }
+        await tx.update(projects).set({ offerId }).where(eq(projects.id, id));
       }
       const consumed = await recordConsumption(scope, {
         projectId: id,
@@ -446,6 +490,7 @@ export async function duplicateProject(
         name: original.name,
         status: original.status === "wishlist" ? "wishlist" : "planned",
         patternId: original.patternId,
+        offerId: original.offerId,
         overview: original.overview,
         notes: original.notes,
         clientName: original.clientName,
@@ -518,12 +563,18 @@ export async function getProject(
         name: patterns.name,
         archivedAt: patterns.archivedAt,
       },
+      offer: {
+        id: offers.id,
+        name: offers.name,
+        archivedAt: offers.archivedAt,
+      },
     })
     .from(projects)
     .leftJoin(patterns, eq(patterns.id, projects.patternId))
+    .leftJoin(offers, eq(offers.id, projects.offerId))
     .where(projectWith(ctx, id));
   if (!found) return undefined;
-  const { project: row, pattern } = found;
+  const { project: row, pattern, offer } = found;
 
   const parts = await ctx.db
     .select({
@@ -603,6 +654,11 @@ export async function getProject(
       id: pattern.id,
       name: pattern.name,
       archived: pattern.archivedAt !== null,
+    },
+    offer: offer && {
+      id: offer.id,
+      name: offer.name,
+      archived: offer.archivedAt !== null,
     },
     clientName: row.clientName,
     dueDate: row.dueDate,

@@ -572,6 +572,12 @@ export const projects = pgTable(
      * (docs/adr/0001).
      */
     patternId: uuid().references(() => patterns.id),
+    /**
+     * The offer it is a piece of, if any: once Done, it counts as that
+     * offer's finished stock. `no action`, so an offer a project is linked
+     * to can only be archived (docs/adr/0001).
+     */
+    offerId: uuid().references(() => offers.id),
     /** The pattern's overview, as it was when the project started. */
     overview: text().notNull().default(""),
     /** The maker's own: changes they made, and the like. */
@@ -591,6 +597,7 @@ export const projects = pgTable(
   (table) => [
     index().on(table.workspaceId),
     index().on(table.patternId),
+    index().on(table.offerId),
     check("projects_agreed_price_check", sql`${table.agreedPrice} >= 0`),
     check("projects_row_counter_check", sql`${table.rowCounter} >= 0`),
   ],
@@ -818,6 +825,66 @@ export const workSessions = pgTable(
       "work_sessions_duration_check",
       sql`${table.endedAt} is null or ${table.endedAt} >= ${table.startedAt}`,
     ),
+  ],
+);
+
+// ── Offers ────────────────────────────────────────────────────────────────────
+//
+// The catalogue of what the maker sells. An offer's finished stock is never
+// stored: it is the number of its linked projects in Done.
+
+export const offers = pgTable(
+  "offers",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    description: text().notNull().default(""),
+    /**
+     * The pattern its pieces are made from, if any. `no action`, so a
+     * pattern an offer uses can only be archived (docs/adr/0001).
+     */
+    patternId: uuid().references(() => patterns.id),
+    /**
+     * What the maker asks for one piece, in minor units of the workspace
+     * currency. Null until they set one.
+     */
+    listedPrice: bigint({ mode: "number" }),
+    /** Set while archived: hidden by default, kept for history. */
+    archivedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.workspaceId),
+    index().on(table.patternId),
+    check("offers_listed_price_check", sql`${table.listedPrice} >= 0`),
+  ],
+);
+
+/**
+ * Photos of the product, shown in the catalogue. One of them is the cover.
+ * Deleting the offer deletes these files too.
+ */
+export const offerPhotos = pgTable(
+  "offer_photos",
+  {
+    fileId: uuid()
+      .primaryKey()
+      .references(() => files.id, { onDelete: "cascade" }),
+    offerId: uuid()
+      .notNull()
+      .references(() => offers.id, { onDelete: "cascade" }),
+    /** Whether this photo is the offer's cover, shown in the catalogue. */
+    cover: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.offerId),
+    uniqueIndex("offer_photos_one_cover_index")
+      .on(table.offerId)
+      .where(sql`${table.cover}`),
   ],
 );
 
