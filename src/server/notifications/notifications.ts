@@ -1,10 +1,21 @@
-import { and, count, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  notInArray,
+  or,
+} from "drizzle-orm";
 
 import {
   categories,
   items,
   notificationReads,
   notifications,
+  projects,
   variants,
 } from "@/db/schema";
 import { fromDecimal } from "@/lib/typed-numbers";
@@ -18,16 +29,35 @@ import { err, ok, type Result } from "@/server/result";
 
 // In-app notifications. A low-stock notification is open while its variant
 // runs low (see ../inventory/low-stock.ts): there is at most one open per
-// variant, and it resolves itself once the variant no longer runs low. Only
-// open ones are listed, and only while their variant isn't archived. Each
-// member reads them on their own: what one has read stays unread for others.
+// variant, and it resolves itself once the variant no longer runs low. A
+// due-soon notification is open while a client order is coming due (see
+// ./due-soon.ts). Only open ones are listed, and low-stock ones only while
+// their variant isn't archived. Each member reads them on their own: what
+// one has read stays unread for others.
 
-export type Notification = {
+export type Notification = LowStockNotification | DueSoonNotification;
+
+type NotificationBase = {
   id: string;
-  kind: "low-stock";
   /** Whether the member it was listed for has read it. */
   read: boolean;
   createdAt: Date;
+};
+
+export type DueSoonNotification = NotificationBase & {
+  kind: "due-soon";
+  /** The project coming due. */
+  project: {
+    id: string;
+    name: string;
+    clientName: string;
+    /** YYYY-MM-DD. */
+    dueDate: string;
+  };
+};
+
+export type LowStockNotification = NotificationBase & {
+  kind: "low-stock";
   /** The variant running low, as it stands now. */
   variant: {
     id: string;
@@ -168,6 +198,7 @@ export async function listNotifications(
       id: notifications.id,
       readAt: notificationReads.readAt,
       createdAt: notifications.createdAt,
+      dueDate: notifications.dueDate,
       variant: {
         id: variants.id,
         name: variants.name,
@@ -175,38 +206,59 @@ export async function listNotifications(
       },
       item: { id: items.id, name: items.name, unit: items.unit },
       categoryDefault: categories.defaultLowStockThreshold,
+      project: {
+        id: projects.id,
+        name: projects.name,
+        clientName: projects.clientName,
+      },
     })
     .from(notifications)
-    .innerJoin(variants, eq(variants.id, notifications.variantId))
-    .innerJoin(items, eq(items.id, variants.itemId))
-    .innerJoin(categories, eq(categories.id, items.categoryId))
+    .leftJoin(variants, eq(variants.id, notifications.variantId))
+    .leftJoin(items, eq(items.id, variants.itemId))
+    .leftJoin(categories, eq(categories.id, items.categoryId))
+    .leftJoin(projects, eq(projects.id, notifications.projectId))
     .leftJoin(notificationReads, readBy(ctx))
     .where(listed(ctx))
     .orderBy(desc(notifications.createdAt), desc(notifications.id));
   const stock = await stockOf(
     ctx,
-    rows.map((row) => row.variant.id),
+    rows.flatMap((row) => (row.variant ? [row.variant.id] : [])),
   );
-  return rows.map((row) => {
-    const { available } = stock(row.variant.id);
-    return {
+  return rows.flatMap((row): Notification[] => {
+    const base = {
       id: row.id,
-      kind: "low-stock",
       read: row.readAt !== null,
       createdAt: row.createdAt,
-      variant: {
-        id: row.variant.id,
-        name: row.variant.name,
-        itemId: row.item.id,
-        itemName: row.item.name,
-        unit: row.item.unit,
-        available,
-        threshold: lowStockOf(available, {
-          own: fromDecimal(row.variant.own),
-          categoryDefault: fromDecimal(row.categoryDefault),
-        }).effectiveThreshold,
-      },
     };
+    if (row.project && row.dueDate) {
+      return [
+        {
+          ...base,
+          kind: "due-soon",
+          project: { ...row.project, dueDate: row.dueDate },
+        },
+      ];
+    }
+    if (!row.variant || !row.item) return [];
+    const { available } = stock(row.variant.id);
+    return [
+      {
+        ...base,
+        kind: "low-stock",
+        variant: {
+          id: row.variant.id,
+          name: row.variant.name,
+          itemId: row.item.id,
+          itemName: row.item.name,
+          unit: row.item.unit,
+          available,
+          threshold: lowStockOf(available, {
+            own: fromDecimal(row.variant.own),
+            categoryDefault: fromDecimal(row.categoryDefault),
+          }).effectiveThreshold,
+        },
+      },
+    ];
   });
 }
 
@@ -217,25 +269,32 @@ export async function unreadNotificationCount(
   const [{ value }] = await ctx.db
     .select({ value: count() })
     .from(notifications)
-    .innerJoin(variants, eq(variants.id, notifications.variantId))
-    .innerJoin(items, eq(items.id, variants.itemId))
-    .innerJoin(categories, eq(categories.id, items.categoryId))
+    .leftJoin(variants, eq(variants.id, notifications.variantId))
+    .leftJoin(items, eq(items.id, variants.itemId))
+    .leftJoin(categories, eq(categories.id, items.categoryId))
     .leftJoin(notificationReads, readBy(ctx))
     .where(and(listed(ctx), isNull(notificationReads.readAt)));
   return value;
 }
 
+/** What a notification is about, to go to when it's opened. */
+export type NotificationSubject = { variantId: string } | { projectId: string };
+
 /**
- * Marks one of the workspace's notifications read by the member. Returns the
- * variant it is about, to go to.
+ * Marks one of the workspace's notifications read by the member. Returns
+ * what it is about, to go to: the variant running low, or the project
+ * coming due.
  */
 export async function markNotificationRead(
   ctx: MemberContext,
   id: string,
-): Promise<Result<{ variantId: string }, "not-found">> {
+): Promise<Result<NotificationSubject, "not-found">> {
   if (!isId(id)) return err("not-found");
   const [notification] = await ctx.db
-    .select({ variantId: notifications.variantId })
+    .select({
+      variantId: notifications.variantId,
+      projectId: notifications.projectId,
+    })
     .from(notifications)
     .where(
       and(
@@ -243,12 +302,17 @@ export async function markNotificationRead(
         eq(notifications.workspaceId, ctx.workspaceId),
       ),
     );
-  if (!notification?.variantId) return err("not-found");
+  const subject: NotificationSubject | undefined = notification?.variantId
+    ? { variantId: notification.variantId }
+    : notification?.projectId
+      ? { projectId: notification.projectId }
+      : undefined;
+  if (!subject) return err("not-found");
   await ctx.db
     .insert(notificationReads)
     .values({ notificationId: id, userId: ctx.userId })
     .onConflictDoNothing();
-  return ok({ variantId: notification.variantId });
+  return ok(subject);
 }
 
 /** Marks all of the workspace's listed notifications read by the member. */
@@ -258,9 +322,9 @@ export async function markAllNotificationsRead(
   const unread = await ctx.db
     .select({ id: notifications.id })
     .from(notifications)
-    .innerJoin(variants, eq(variants.id, notifications.variantId))
-    .innerJoin(items, eq(items.id, variants.itemId))
-    .innerJoin(categories, eq(categories.id, items.categoryId))
+    .leftJoin(variants, eq(variants.id, notifications.variantId))
+    .leftJoin(items, eq(items.id, variants.itemId))
+    .leftJoin(categories, eq(categories.id, items.categoryId))
     .leftJoin(notificationReads, readBy(ctx))
     .where(and(listed(ctx), isNull(notificationReads.readAt)));
   if (!unread.length) return;
@@ -291,14 +355,20 @@ function openLowStock(ctx: WorkspaceContext) {
 
 /**
  * The condition picking the notifications the workspace is shown: open
- * ones, about variants that aren't archived (nor their item or category).
- * Needs the variant, item and category joined.
+ * ones, low-stock ones only about variants that aren't archived (nor their
+ * item or category). Needs the variant, item and category left joined.
  */
 function listed(ctx: WorkspaceContext) {
   return and(
-    openLowStock(ctx),
-    isNull(variants.archivedAt),
-    isNull(items.archivedAt),
-    isNull(categories.archivedAt),
+    eq(notifications.workspaceId, ctx.workspaceId),
+    isNull(notifications.resolvedAt),
+    or(
+      ne(notifications.kind, "low_stock"),
+      and(
+        isNull(variants.archivedAt),
+        isNull(items.archivedAt),
+        isNull(categories.archivedAt),
+      ),
+    ),
   );
 }

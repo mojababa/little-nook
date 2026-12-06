@@ -38,6 +38,7 @@ Compose publishes Postgres on port **5433** so it doesn't clash with a locally i
 | `R2_ACCESS_KEY_ID`     | R2 API token with Object Read & Write on the bucket                                 |
 | `R2_SECRET_ACCESS_KEY` | Its secret                                                                          |
 | `FILE_STORAGE_DIR`     | Without R2: keep uploaded files in this folder (default `.local-files`)             |
+| `CRON_SECRET`          | Lets Vercel cron run the daily jobs under `/api/cron/` (required in prod)           |
 
 Locally, without `RESEND_API_KEY`, verification and reset emails (with their links) are printed in the `pnpm dev` output.
 
@@ -75,6 +76,12 @@ To set up R2:
    ```
 
 Keep the bucket private (no public access or custom domain): only signed URLs should reach it.
+
+### Scheduled jobs
+
+Vercel cron (`crons` in `vercel.json`) runs one job a day: `/api/cron/due-soon` raises the due-soon notifications of client orders coming due, in every workspace, and resolves those no longer due soon. Changes to a project's status or due date update its notification at once; the job catches up as the days pass.
+
+Vercel sends the job `Authorization: Bearer $CRON_SECRET`. Without `CRON_SECRET` the route refuses every request, so set it on production (e.g. `openssl rand -base64 32`). To run it locally: `curl -H "Authorization: Bearer <secret>" localhost:3000/api/cron/due-soon`.
 
 ## Database and migrations
 

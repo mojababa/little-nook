@@ -14,9 +14,18 @@ export function isCalendarDate(text: string): boolean {
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
 }
 
-/** Today in the user's time zone, as `YYYY-MM-DD`. */
-export function today(): string {
-  const now = new Date();
+/** The day `days` after `day` (before, if negative), both `YYYY-MM-DD`. */
+export function addDays(day: string, days: number): string {
+  const start = startOfDay(day);
+  start.setUTCDate(start.getUTCDate() + days);
+  return start.toISOString().slice(0, 10);
+}
+
+/**
+ * Today in the user's time zone, as `YYYY-MM-DD`: the day of `now` where
+ * this runs, which on the server is the server's.
+ */
+export function today(now = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }

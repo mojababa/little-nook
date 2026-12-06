@@ -91,7 +91,9 @@ async function adjust(
 /** The variants the workspace is told run low, as the list shows them. */
 async function lowStockAlerts(ctx: MemberContext) {
   const listed = await listNotifications(ctx);
-  return listed.map((notification) => notification.variant.id);
+  return listed.flatMap((notification) =>
+    notification.kind === "low-stock" ? [notification.variant.id] : [],
+  );
 }
 
 describe("low-stock notifications", () => {
