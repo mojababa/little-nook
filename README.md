@@ -81,7 +81,7 @@ Keep the bucket private (no public access or custom domain): only signed URLs sh
 
 Vercel cron (`crons` in `vercel.json`) runs one job a day: `/api/cron/due-soon` raises the due-soon notifications of client orders coming due, in every workspace, and resolves those no longer due soon. Changes to a project's status or due date update its notification at once; the job catches up as the days pass.
 
-Vercel sends the job `Authorization: Bearer $CRON_SECRET`. Without `CRON_SECRET` the route refuses every request, so set it on production (e.g. `openssl rand -base64 32`). To run it locally: `curl -H "Authorization: Bearer <secret>" localhost:3000/api/cron/due-soon`.
+Vercel sends the job `Authorization: Bearer $CRON_SECRET`. Without `CRON_SECRET` the route refuses every request, so set it on production: a random value such as `openssl rand -hex 32` gives, with no spaces or newline (the header must match exactly). To run it locally: `curl -H "Authorization: Bearer <secret>" localhost:3000/api/cron/due-soon`.
 
 ## Database and migrations
 
