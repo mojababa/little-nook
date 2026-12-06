@@ -102,7 +102,7 @@ const nextColumn: KeyboardCoordinateGetter = (
  * dragged to another column to move it (by mouse, by touch after a short
  * press, or by keyboard). Columns the project state machine doesn't allow
  * from the card's dim while it is dragged, and refuse it. A move into or
- * out of Done is confirmed in a dialog first.
+ * out of Done or Sold is confirmed in a dialog first.
  */
 export function ProjectBoard({ board }: { board: Board }) {
   const t = useTranslations("Projects");
@@ -208,9 +208,6 @@ export function ProjectBoard({ board }: { board: Board }) {
   );
 }
 
-/** Moves into and out of Sold record sales, which aren't there yet. */
-const closedColumns: readonly ProjectStatus[] = ["sold"];
-
 function Column({
   status,
   cards,
@@ -256,9 +253,7 @@ function Column({
         </ul>
       ) : (
         <p className="px-1 py-2 text-sm text-muted-foreground">
-          {closedColumns.includes(status)
-            ? t("comingSoonColumn")
-            : t("emptyColumn")}
+          {t("emptyColumn")}
         </p>
       )}
     </section>
@@ -272,11 +267,7 @@ function Column({
 function DraggableCard({ card }: { card: ProjectCard }) {
   const t = useTranslations("Projects");
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } =
-    useDraggable({
-      id: card.id,
-      // Sold projects can't move anywhere yet.
-      disabled: closedColumns.includes(card.status),
-    });
+    useDraggable({ id: card.id });
   const { onKeyDown, ...pointer } = listeners ?? {};
 
   return (
@@ -286,18 +277,16 @@ function DraggableCard({ card }: { card: ProjectCard }) {
       className={cn("relative", isDragging && "opacity-30")}
     >
       <CardBody card={card} />
-      {!closedColumns.includes(card.status) && (
-        <button
-          ref={setActivatorNodeRef}
-          type="button"
-          {...attributes}
-          onKeyDown={onKeyDown as React.KeyboardEventHandler | undefined}
-          aria-label={t("moveCard", { name: card.name })}
-          className="absolute top-2 right-1 flex size-7 cursor-grab items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <GripVertical aria-hidden className="size-4" />
-        </button>
-      )}
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        {...attributes}
+        onKeyDown={onKeyDown as React.KeyboardEventHandler | undefined}
+        aria-label={t("moveCard", { name: card.name })}
+        className="absolute top-2 right-1 flex size-7 cursor-grab items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <GripVertical aria-hidden className="size-4" />
+      </button>
     </li>
   );
 }

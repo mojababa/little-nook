@@ -27,7 +27,7 @@ const initialMove: MoveState = { error: null };
 /**
  * Moves the project to another column, as dragging its card on the board
  * does: for when dragging isn't handy. Lists only the columns it can move
- * to. A move into or out of Done is confirmed in a dialog first.
+ * to. A move into or out of Done or Sold is confirmed in a dialog first.
  */
 export function ProjectMove({
   id,

@@ -21,6 +21,11 @@ export const projectTypes = [
    * average unit cost when it was finished, frozen on the transaction.
    */
   "consumption",
+  /**
+   * A finished project sold: the money received for it, with the offer it
+   * was a piece of and who bought it. No stock changes.
+   */
+  "sale",
 ] as const;
 
 /** Every type of ledger transaction. */

@@ -136,10 +136,11 @@ export type MoveState = FormState & {
 
 /**
  * Moves the project `id` to the board column `to`. A move that changes
- * transactions comes back to be confirmed first: then `confirmed` is sent,
- * or, for finishing, `finishing` with `used.<material id>` for each of its
+ * transactions comes back to be confirmed first: then `confirmed` is sent;
+ * for finishing, `finishing` with `used.<material id>` for each of its
  * materials, the `date` and the `offerId` it is a piece of (blank for
- * none). A confirmation refused stays to be confirmed.
+ * none); for selling, `selling` with the `price`, `date` and `buyer`. A
+ * confirmation refused stays to be confirmed.
  */
 export async function moveProjectAction(
   previous: MoveState,
@@ -150,7 +151,8 @@ export async function moveProjectAction(
   const id = text(form, "id");
   const to = text(form, "to");
   const finishing = form.has("finishing");
-  const confirming = finishing || form.get("confirmed") === "1";
+  const selling = form.has("selling");
+  const confirming = finishing || selling || form.get("confirmed") === "1";
   const used = finishing
     ? [...form.entries()].flatMap(([name, quantity]) =>
         name.startsWith("used.")
@@ -172,6 +174,9 @@ export async function moveProjectAction(
     // Not asked when there are no offers: then its link stays as it is.
     offerId:
       finishing && form.has("offerId") ? text(form, "offerId") : undefined,
+    sale: selling
+      ? { price: text(form, "price"), buyer: text(form, "buyer") }
+      : undefined,
     typedIn: locale,
   });
   if (!result.ok) {

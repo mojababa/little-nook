@@ -20,6 +20,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { minorUnitDigits, type Currency } from "@/lib/currencies";
 import { today } from "@/lib/dates";
 import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
 import { quantityDigits } from "@/lib/units";
@@ -31,9 +32,10 @@ import { supplyName } from "./supply-name";
 /**
  * Asks the user to confirm the move `state` holds back, if any: how much
  * of each material was used, and which offer it is a piece of, for
- * finishing a project, or that reopening
- * it deletes that again. Confirming sends the move once more, through
- * `confirm`; a refusal shows here, and the dialog stays.
+ * finishing a project, or that reopening it deletes that again; the price,
+ * date and buyer for selling it, or that moving it back deletes the sale.
+ * Confirming sends the move once more, through `confirm`; a refusal shows
+ * here, and the dialog stays.
  */
 export function MoveConfirmation({
   state,
@@ -75,7 +77,7 @@ export function MoveConfirmation({
         >
           <input type="hidden" name="id" value={asked.id} />
           <input type="hidden" name="to" value={asked.to} />
-          {confirmation.kind === "finish" ? (
+          {confirmation.kind === "finish" && (
             <>
               <input type="hidden" name="finishing" value="1" />
               <DialogHeader>
@@ -91,13 +93,14 @@ export function MoveConfirmation({
               ) : (
                 <p className="text-muted-foreground">{t("finish.none")}</p>
               )}
-              <FinishedOn />
+              <DateField label={t("finish.date")} />
               <OfferField
                 offers={asked.offers}
                 offerId={confirmation.offerId}
               />
             </>
-          ) : (
+          )}
+          {confirmation.kind === "reopen" && (
             <>
               <input type="hidden" name="confirmed" value="1" />
               <DialogHeader>
@@ -111,6 +114,38 @@ export function MoveConfirmation({
                         ),
                       })
                     : t("reopen.bodyNoCost")}
+                </DialogDescription>
+              </DialogHeader>
+            </>
+          )}
+          {confirmation.kind === "sell" && (
+            <>
+              <input type="hidden" name="selling" value="1" />
+              <DialogHeader>
+                <DialogTitle>{t("sell.title", { name })}</DialogTitle>
+                <DialogDescription>
+                  {confirmation.offer
+                    ? t("sell.introOffer", { offer: confirmation.offer.name })
+                    : t("sell.intro")}
+                </DialogDescription>
+              </DialogHeader>
+              <PriceField price={confirmation.price} currency={currency} />
+              <DateField label={t("sell.date")} />
+              <BuyerField buyer={confirmation.buyer} />
+            </>
+          )}
+          {confirmation.kind === "unsell" && (
+            <>
+              <input type="hidden" name="confirmed" value="1" />
+              <DialogHeader>
+                <DialogTitle>{t("unsell.title", { name })}</DialogTitle>
+                <DialogDescription>
+                  {t("unsell.body", {
+                    price: format.number(
+                      fromMinorUnits(confirmation.price, currency),
+                      moneyFormat(currency),
+                    ),
+                  })}
                 </DialogDescription>
               </DialogHeader>
             </>
@@ -168,14 +203,70 @@ function UsedField({ material }: { material: FinishMaterial }) {
   );
 }
 
-/** The day the project was finished: today, to start with. */
-function FinishedOn() {
-  const t = useTranslations("Projects.finish");
+/** The day the project was finished or sold: today, to start with. */
+function DateField({ label }: { label: string }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{t("date")}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <Input id={id} name="date" type="date" required defaultValue={today()} />
+    </div>
+  );
+}
+
+/**
+ * What the project sold for: its agreed price, or else its offer's listed
+ * price (in minor units), to start with; blank when it has neither.
+ */
+function PriceField({
+  price,
+  currency,
+}: {
+  price: number | null;
+  currency: Currency;
+}) {
+  const t = useTranslations("Projects.sell");
+  const locale = useLocale();
+  const id = useId();
+  const digits = minorUnitDigits(currency);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{t("price", { currency })}</Label>
+      <Input
+        id={id}
+        name="price"
+        inputMode="decimal"
+        required
+        defaultValue={
+          price === null
+            ? ""
+            : editableNumber(fromMinorUnits(price, currency), locale, {
+                min: digits,
+                max: digits,
+              })
+        }
+        aria-describedby={`${id}-hint`}
+      />
+      <span id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {t("priceHint")}
+      </span>
+    </div>
+  );
+}
+
+/** Who bought it, optional: the project's client, to start with. */
+function BuyerField({ buyer }: { buyer: string }) {
+  const t = useTranslations("Projects.sell");
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{t("buyer")}</Label>
+      <Input
+        id={id}
+        name="buyer"
+        defaultValue={buyer}
+        placeholder={t("buyerPlaceholder")}
+      />
     </div>
   );
 }

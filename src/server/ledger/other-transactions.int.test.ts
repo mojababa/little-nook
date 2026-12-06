@@ -30,6 +30,8 @@ describe("recordOtherExpense", () => {
         amount: -450,
         quantity: null,
         stock: null,
+        project: null,
+        buyer: null,
         note: "Shipping to Novi Sad",
       },
     ]);
@@ -107,6 +109,8 @@ describe("updateTransaction of an other expense or income", () => {
         amount: -1240,
         quantity: null,
         stock: null,
+        project: null,
+        buyer: null,
         note: "Courier",
       },
     ]);

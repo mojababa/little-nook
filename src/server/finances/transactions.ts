@@ -1,6 +1,12 @@
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 
-import { categories, items, transactions, variants } from "@/db/schema";
+import {
+  categories,
+  items,
+  projects,
+  transactions,
+  variants,
+} from "@/db/schema";
 import { minorUnitDigits } from "@/lib/currencies";
 import { isCalendarDate } from "@/lib/dates";
 import {
@@ -38,6 +44,10 @@ export type ListedTransaction = {
     categoryId: string;
     categoryName: string;
   } | null;
+  /** For a sale: the project sold, while it exists; null otherwise. */
+  project: { id: string; name: string } | null;
+  /** For a sale: who bought it; null when not given. */
+  buyer: string | null;
   note: string | null;
 };
 
@@ -73,6 +83,9 @@ export async function listTransactions(
       amount: transactions.amount,
       quantity: transactions.quantity,
       note: transactions.note,
+      buyer: transactions.buyer,
+      projectId: projects.id,
+      projectName: projects.name,
       variantId: variants.id,
       variantName: variants.name,
       itemId: items.id,
@@ -85,6 +98,13 @@ export async function listTransactions(
     .leftJoin(variants, eq(variants.id, transactions.variantId))
     .leftJoin(items, eq(items.id, variants.itemId))
     .leftJoin(categories, eq(categories.id, items.categoryId))
+    .leftJoin(
+      projects,
+      and(
+        eq(projects.id, transactions.projectId),
+        eq(transactions.type, "sale"),
+      ),
+    )
     .where(
       and(
         eq(transactions.workspaceId, ctx.workspaceId),
@@ -120,6 +140,11 @@ export async function listTransactions(
             categoryId: row.categoryId!,
             categoryName: row.categoryName!,
           },
+    project:
+      row.projectId === null
+        ? null
+        : { id: row.projectId, name: row.projectName! },
+    buyer: row.buyer,
     note: row.note,
   }));
 }

@@ -19,16 +19,17 @@ export function isProjectStatus(value: unknown): value is ProjectStatus {
 /**
  * The project state machine: where a project in each status may move.
  * Moves into and out of Done record and delete Consumption transactions,
- * so they are confirmed first. Sold records sales, which a later ticket
- * adds; until then it takes no moves.
+ * and moves into and out of Sold a Sale transaction, so they are confirmed
+ * first. Only a Done project can be sold, and a sale is undone by moving
+ * it back to Done.
  */
 const moves: Record<ProjectStatus, readonly ProjectStatus[]> = {
   wishlist: ["planned", "in_progress"],
   planned: ["wishlist", "in_progress"],
   in_progress: ["wishlist", "planned", "paused", "done"],
   paused: ["wishlist", "planned", "in_progress", "done"],
-  done: ["in_progress", "paused"],
-  sold: [],
+  done: ["in_progress", "paused", "sold"],
+  sold: ["done"],
 };
 
 /** Whether a project may move from `from` to `to`. */

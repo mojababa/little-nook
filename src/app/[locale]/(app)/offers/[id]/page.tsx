@@ -8,6 +8,7 @@ import { Suspense } from "react";
 import { StoredImage } from "@/components/app/stored-image";
 import { OfferPhotos } from "@/components/offers/offer-photos";
 import { OfferPricing } from "@/components/offers/offer-pricing";
+import { OfferSellButton } from "@/components/offers/offer-sell-button";
 import { buttonVariants } from "@/components/ui/button";
 import { fromMinorUnits, moneyFormat } from "@/lib/money";
 import { getWorkspace } from "@/server/accounts/workspaces";
@@ -149,6 +150,9 @@ async function OfferDetails({ params }: { params: Promise<{ id: string }> }) {
             {t("offer.piecesHint")}
           </p>
         </div>
+        {offer.finishedPieces.length > 0 && (
+          <OfferSellButton piece={offer.finishedPieces[0]} />
+        )}
         {offer.finishedPieces.length ? (
           <ul className="flex flex-col gap-1">
             {offer.finishedPieces.map((piece) => (
