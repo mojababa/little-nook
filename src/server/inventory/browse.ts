@@ -14,6 +14,7 @@ import {
 import { categories, categoryFields, items, variants } from "@/db/schema";
 import type { WorkspaceContext } from "@/server/context";
 import { stockOf } from "@/server/ledger/stock";
+import { containing } from "@/server/search";
 import { fromDecimal } from "@/server/typed-numbers";
 
 import { getCategory } from "./categories";
@@ -162,7 +163,7 @@ async function filterConditions(
 
   const search = filter.search?.trim();
   if (search) {
-    const pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+    const pattern = containing(search);
     conditions.push(
       or(ilike(items.name, pattern), ilike(variants.name, pattern))!,
     );

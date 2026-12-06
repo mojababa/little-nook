@@ -16,6 +16,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
 import { today } from "@/lib/dates";
 import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
 import { quantityDigits } from "@/lib/units";
@@ -26,7 +30,8 @@ import { supplyName } from "./supply-name";
 
 /**
  * Asks the user to confirm the move `state` holds back, if any: how much
- * of each material was used, for finishing a project, or that reopening
+ * of each material was used, and which offer it is a piece of, for
+ * finishing a project, or that reopening
  * it deletes that again. Confirming sends the move once more, through
  * `confirm`; a refusal shows here, and the dialog stays.
  */
@@ -87,6 +92,10 @@ export function MoveConfirmation({
                 <p className="text-muted-foreground">{t("finish.none")}</p>
               )}
               <FinishedOn />
+              <OfferField
+                offers={asked.offers}
+                offerId={confirmation.offerId}
+              />
             </>
           ) : (
             <>
@@ -167,6 +176,44 @@ function FinishedOn() {
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{t("date")}</Label>
       <Input id={id} name="date" type="date" required defaultValue={today()} />
+    </div>
+  );
+}
+
+/**
+ * The offer the finished piece belongs to, as finished stock: the one it
+ * is linked to, to start with. Not asked when there are no offers.
+ */
+function OfferField({
+  offers,
+  offerId,
+}: {
+  offers: { id: string; name: string }[];
+  offerId: string | null;
+}) {
+  const t = useTranslations("Projects.finish");
+  const id = useId();
+  if (!offers.length) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{t("offer")}</Label>
+      <NativeSelect
+        id={id}
+        name="offerId"
+        defaultValue={offerId ?? ""}
+        className="w-full [&_select]:h-9"
+        aria-describedby={`${id}-hint`}
+      >
+        <NativeSelectOption value="">{t("noOffer")}</NativeSelectOption>
+        {offers.map((offer) => (
+          <NativeSelectOption key={offer.id} value={offer.id}>
+            {offer.name}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+      <span id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {t("offerHint")}
+      </span>
     </div>
   );
 }

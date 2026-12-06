@@ -1,11 +1,9 @@
 import { describe, expect } from "vitest";
 
-import {
-  createWorkspace,
-  recordHistory,
-  test,
-} from "@tests/integration/fixtures";
+import { createWorkspace, test } from "@tests/integration/fixtures";
 import { createTestFileStore } from "@tests/integration/file-store";
+
+import { createOffer } from "@/server/offers/offers";
 
 import {
   archivePattern,
@@ -224,7 +222,12 @@ describe("archiving and deleting a pattern", () => {
   }) => {
     const created = await createPattern(ctx, bunny);
     if (!created.ok) throw new Error(created.error);
-    await recordHistory(ctx, { patternId: created.value.id });
+    await createOffer(ctx, {
+      name: "Sleepy bunny",
+      description: "",
+      patternId: created.value.id,
+      listedPrice: "",
+    });
 
     const deleted = await deletePattern(
       { ...ctx, files: store },

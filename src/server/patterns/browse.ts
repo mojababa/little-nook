@@ -26,6 +26,7 @@ import {
   type PatternContentType,
 } from "@/lib/patterns";
 import type { WorkspaceContext } from "@/server/context";
+import { containing } from "@/server/search";
 import { fromDecimal } from "@/server/typed-numbers";
 
 import type { Pattern } from "./patterns";
@@ -75,7 +76,7 @@ export async function browsePatterns(
   ];
   const search = filter.search?.trim();
   if (search) {
-    const likePattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+    const likePattern = containing(search);
     conditions.push(
       or(
         ilike(patterns.name, likePattern),

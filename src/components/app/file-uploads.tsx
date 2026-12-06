@@ -12,7 +12,7 @@ import type {
 import type { Result } from "@/server/result";
 
 /** Why the browser itself refused, or failed, an upload. */
-type BrowserUploadError =
+export type BrowserUploadError =
   "unsupported-file-type" | "file-too-large" | "upload-failed";
 
 /**

@@ -4,13 +4,13 @@ import { createTestFileStore } from "@tests/integration/file-store";
 import {
   addMember,
   createWorkspace,
-  recordHistory,
   test as base,
 } from "@tests/integration/fixtures";
 
 import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { StorageContext } from "@/server/files/files";
 import { fileDownloadUrl } from "@/server/files/files";
+import { createOffer } from "@/server/offers/offers";
 
 import {
   attachUpload,
@@ -184,7 +184,12 @@ describe("attachments", () => {
   }) => {
     const kept = await newPattern(ctx, "Kept");
     const keptFile = await attach(ctx, kept, "Kept.pdf", "pdf");
-    await recordHistory(ctx, { patternId: kept });
+    await createOffer(ctx, {
+      name: "Kept",
+      description: "",
+      patternId: kept,
+      listedPrice: "",
+    });
     expect(await deletePattern(ctx, kept)).toEqual({
       ok: false,
       error: "in-history",
