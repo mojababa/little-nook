@@ -474,7 +474,8 @@
       "variant-archived": "It is archived. Restore it to record stock.",
       "count-unchanged": "That is already the amount on hand, so there is nothing to correct.",
       "invalid-threshold": "Enter a low-stock threshold of 0 or more, with at most 3 decimals and no thousands separator, or leave it blank.",
-      "invalid-amount": "Enter an amount above 0, like 1500.50, without a thousands separator."
+      "invalid-amount": "Enter an amount above 0, like 1500.50, without a thousands separator.",
+      "from-project": "A project recorded this. Move the project back to In progress to undo it."
     },
     "perUnit": {
       "piece": "{cost} per piece",
@@ -518,13 +519,16 @@
       "removed": "−{quantity}",
       "types": {
         "purchase": "Purchase",
-        "adjustment": "Adjustment"
+        "adjustment": "Adjustment",
+        "consumption": "Consumption"
       },
       "typeNames": {
         "purchase": "purchase",
         "adjustment": "adjustment"
       },
-      "archivedNotice": "This variant, its item or its category is archived, so it takes no new stock. Restore it to restock. Its history can still be corrected."
+      "archivedNotice": "This variant, its item or its category is archived, so it takes no new stock. Restore it to restock. Its history can still be corrected.",
+      "usedFor": "Used for {project}",
+      "usedForDeleted": "Used for a deleted project"
     },
     "lowStock": "Low stock",
     "lowStockOnly": "Low stock only",
@@ -759,7 +763,7 @@
       "sold": "Sold"
     },
     "emptyColumn": "Nothing here.",
-    "comingSoonColumn": "Marking projects done and sold is on its way.",
+    "comingSoonColumn": "Selling projects is on its way.",
     "dragHint": "Drag a card to another column to move it. On a project's page you can also pick its column.",
     "cardDue": "Due {date}",
     "cardFor": "For {client}",
@@ -833,7 +837,11 @@
       "variant-not-found": "That supply is archived, no longer exists or isn't the kind this material takes. Reload the page and choose again.",
       "invalid-quantity": "Enter a quantity above 0, with at most 3 decimals and no thousands separator.",
       "variant-required": "An extra material needs a supply. Remove it instead.",
-      "from-pattern": "This material comes from the pattern, so it stays: clear its supply instead."
+      "from-pattern": "This material comes from the pattern, so it stays: clear its supply instead.",
+      "invalid-used-quantity": "Enter how much was used: 0 or more, with at most 3 decimals and no thousands separator.",
+      "materials-changed": "The project's materials changed meanwhile. Reload the page and try again.",
+      "project-finished": "The project is done, so its materials no longer change. Move it back to In progress to change them.",
+      "invalid-date": "Choose a date."
     },
     "dnd": {
       "instructions": "To move a project to another column, press space or enter on its grip. Use the left and right arrow keys to choose the column, then press space or enter to drop it there, or escape to cancel.",
@@ -945,12 +953,38 @@
       "saving": "Saving…",
       "cancel": "Cancel",
       "remove": "Remove",
-      "confirmRemove": "Remove this material from the project? What it reserves is released."
+      "confirmRemove": "Remove this material from the project? What it reserves is released.",
+      "finishedHint": "Recorded as used when the project was finished. Move it back to In progress to change them."
     },
     "shortfall": {
       "title": "Not enough in stock",
       "hint": "It's reserved all the same. Buy more before you need it.",
       "entry": "{name}: short by {quantity}"
+    },
+    "finish": {
+      "title": "Finish {name}",
+      "intro": "How much of each material was actually used? It's taken off your stock at today's average cost, and what's left goes back to Available.",
+      "none": "It has no materials to take off your stock.",
+      "used": "Used ({unit})",
+      "reserved": "Reserved: {quantity}",
+      "date": "Finished on",
+      "confirm": "Mark as done",
+      "confirming": "Saving…",
+      "cancel": "Cancel"
+    },
+    "reopen": {
+      "title": "Reopen {name}?",
+      "body": "Its consumption transactions ({cost} of materials) are deleted, so what it used is back in stock, and its materials are reserved again.",
+      "bodyNoCost": "Its consumption transactions are deleted, so what it used is back in stock, and its materials are reserved again.",
+      "confirm": "Reopen",
+      "confirming": "Reopening…",
+      "cancel": "Cancel"
+    },
+    "consumption": {
+      "title": "Materials used",
+      "total": "Actual material cost",
+      "each": "{price} each",
+      "none": "Nothing was taken from your inventory."
     }
   },
   "Workspace": {
@@ -980,7 +1014,8 @@
       "purchase": "Purchase",
       "adjustment": "Adjustment",
       "other_expense": "Other expense",
-      "other_income": "Other income"
+      "other_income": "Other income",
+      "consumption": "Consumption"
     },
     "typeNames": {
       "other_expense": "other expense",
@@ -1034,7 +1069,8 @@
       "invalid-date": "Choose a date.",
       "invalid-quantity": "Enter a quantity above 0, with at most 3 decimals and no thousands separator.",
       "invalid-price": "Enter the price as an amount of 0 or more, like 1500.50, without a thousands separator.",
-      "not-found": "It no longer exists. Reload the page."
+      "not-found": "It no longer exists. Reload the page.",
+      "from-project": "A project recorded this. Move the project back to In progress to undo it."
     }
   }
 }

@@ -30,7 +30,7 @@ import {
 
 import {
   moveProjectAction,
-  type FormState,
+  type MoveState,
 } from "@/app/[locale]/(app)/projects/actions";
 import { StoredImage } from "@/components/app/stored-image";
 import { startOfDay } from "@/lib/dates";
@@ -42,10 +42,11 @@ import {
 } from "@/lib/projects";
 import type { ProjectCard } from "@/server/projects/projects";
 
+import { MoveConfirmation } from "./move-confirmation";
 import { ProjectFormError } from "./project-form-error";
 import { ShortfallWarning } from "./shortfall-warning";
 
-const initialState: FormState = { error: null };
+const initialState: MoveState = { error: null };
 
 type Board = Record<ProjectStatus, ProjectCard[]>;
 type Move = { id: string; to: ProjectStatus };
@@ -100,11 +101,15 @@ const nextColumn: KeyboardCoordinateGetter = (
  * The project board: a fixed column per status, with each project's card
  * dragged to another column to move it (by mouse, by touch after a short
  * press, or by keyboard). Columns the project state machine doesn't allow
- * from the card's dim while it is dragged, and refuse it.
+ * from the card's dim while it is dragged, and refuse it. A move into or
+ * out of Done is confirmed in a dialog first.
  */
 export function ProjectBoard({ board }: { board: Board }) {
   const t = useTranslations("Projects");
-  const [state, action] = useActionState(moveProjectAction, initialState);
+  const [state, action, pending] = useActionState(
+    moveProjectAction,
+    initialState,
+  );
   const [shown, moveShown] = useOptimistic(board, moved);
   const [dragged, setDragged] = useState<ProjectCard>();
   const tDnd = useTranslations("Projects.dnd");
@@ -148,8 +153,15 @@ export function ProjectBoard({ board }: { board: Board }) {
     const form = new FormData();
     form.set("id", card.id);
     form.set("to", to);
+    send(form);
+  }
+
+  /** Sends the move `form` asks for, showing it made meanwhile. */
+  function send(form: FormData) {
+    const id = String(form.get("id"));
+    const to = form.get("to");
     startTransition(() => {
-      moveShown({ id: card.id, to });
+      if (isProjectStatus(to)) moveShown({ id, to });
       action(form);
     });
   }
@@ -166,8 +178,16 @@ export function ProjectBoard({ board }: { board: Board }) {
       onDragEnd={end}
       onDragCancel={() => setDragged(undefined)}
     >
-      <ProjectFormError code={state.error} />
+      {!state.confirm && <ProjectFormError code={state.error} />}
       <ShortfallWarning shortfalls={state.shortfalls} />
+      <MoveConfirmation
+        state={state}
+        name={
+          state.confirm ? (cardOn(board, state.confirm.id)?.name ?? "") : ""
+        }
+        pending={pending}
+        confirm={send}
+      />
       <div
         aria-label={t("boardLabel")}
         role="region"
@@ -188,8 +208,8 @@ export function ProjectBoard({ board }: { board: Board }) {
   );
 }
 
-/** Moves into and out of these record transactions, which aren't there yet. */
-const closedColumns: readonly ProjectStatus[] = ["done", "sold"];
+/** Moves into and out of Sold record sales, which aren't there yet. */
+const closedColumns: readonly ProjectStatus[] = ["sold"];
 
 function Column({
   status,
@@ -254,7 +274,7 @@ function DraggableCard({ card }: { card: ProjectCard }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } =
     useDraggable({
       id: card.id,
-      // Done and Sold projects can't move anywhere yet.
+      // Sold projects can't move anywhere yet.
       disabled: closedColumns.includes(card.status),
     });
   const { onKeyDown, ...pointer } = listeners ?? {};

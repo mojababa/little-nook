@@ -12,7 +12,7 @@ import {
 } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
-import { isCalendarDate } from "@/lib/dates";
+import { isCalendarDate, today } from "@/lib/dates";
 import { fileKindOf, type FileKind } from "@/lib/files";
 import {
   projectProgress,
@@ -44,6 +44,15 @@ import {
   usedVariants,
   type Shortfall,
 } from "./materials";
+import {
+  deleteConsumption,
+  finishMaterials,
+  getProjectConsumption,
+  recordConsumption,
+  type ConsumptionError,
+  type FinishMaterial,
+  type UsedInput,
+} from "./consumption";
 import { partProgress } from "./progress";
 
 import {
@@ -251,25 +260,77 @@ export async function createProject(
 const projectWith = (ctx: { workspaceId: string }, id: string) =>
   and(eq(projects.id, id), eq(projects.workspaceId, ctx.workspaceId))!;
 
+/** A move to make, as the board or the project's page asks for it. */
+export type MoveInput = {
+  id: string;
+  /** The board column to move to. */
+  to: string;
+  /**
+   * For a move that changes transactions (`changesTransactions`): that the
+   * user confirmed it. Finishing is confirmed by `used` instead.
+   */
+  confirmed?: boolean;
+  /** For finishing: how much of each of its materials was used. */
+  used?: UsedInput[];
+  /** For finishing: the day it was finished, `YYYY-MM-DD`; today if blank. */
+  date?: string;
+  /** The language the quantities were typed in. */
+  typedIn?: Locale;
+};
+
+/** What the user is asked before a move that changes transactions. */
+export type MoveConfirmation =
+  | {
+      /** How much of each material was used: they're prefilled as planned. */
+      kind: "finish";
+      materials: FinishMaterial[];
+    }
+  | {
+      /**
+       * That reopening deletes what the project used: its material cost
+       * (in minor units) goes, and its materials reserve again.
+       */
+      kind: "reopen";
+      materialCost: number;
+    };
+
+/**
+ * Either the move was made, with what it left the project short of, or
+ * nothing changed yet and the user has to confirm it first.
+ */
+export type MoveOutcome =
+  | { moved: true; shortfalls: Shortfall[] }
+  | { moved: false; confirm: MoveConfirmation };
+
+export type MoveError =
+  | "not-found"
+  | "invalid-status"
+  | "move-not-allowed"
+  | "invalid-date"
+  | ConsumptionError;
+
 /**
  * Moves the project to the board column `to`, as the project state
  * machine (`canMove`) allows. Moving to its own column changes nothing.
  * Starting work reserves its materials and moving back to Wishlist or
  * Planned releases them (`reserves`); a move that starts reserving warns
  * of what the project is short of.
+ *
+ * Finishing it (to Done) records what it used of each material as
+ * Consumption transactions (`recordConsumption`), releasing its
+ * reservations; reopening it (Done to In progress or Paused) deletes them
+ * and reserves its materials again. Either is only made once confirmed:
+ * until then the outcome says what to ask.
  */
 export async function moveProject(
   ctx: WorkspaceContext,
-  input: { id: string; to: string },
-): Promise<
-  Result<
-    { shortfalls: Shortfall[] },
-    "not-found" | "invalid-status" | "move-not-allowed"
-  >
-> {
+  input: MoveInput,
+): Promise<Result<MoveOutcome, MoveError>> {
   const { id, to } = input;
   if (!isProjectStatus(to)) return err("invalid-status");
   if (!isId(id)) return err("not-found");
+  const date = input.date?.trim() || today();
+  if (!isCalendarDate(date)) return err("invalid-date");
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const [project] = await tx
@@ -278,24 +339,66 @@ export async function moveProject(
       .where(projectWith(ctx, id))
       .for("update");
     if (!project) return err("not-found");
-    if (project.status === to) return ok({ reserving: false, shortfalls: [] });
-    if (!canMove(project.status, to)) return err("move-not-allowed");
+    const from = project.status;
+    if (from === to) {
+      return ok({
+        moved: true as const,
+        changed: [] as string[],
+        shortfalls: [],
+      });
+    }
+    if (!canMove(from, to)) return err("move-not-allowed");
+
+    let changed: string[] = [];
+    if (to === "done") {
+      const materials = await finishMaterials(scope, id);
+      if (!input.used) {
+        return ok({
+          moved: false as const,
+          confirm: { kind: "finish" as const, materials },
+        });
+      }
+      const consumed = await recordConsumption(scope, {
+        projectId: id,
+        materials,
+        used: input.used,
+        date,
+        typedIn: input.typedIn,
+      });
+      if (!consumed.ok) return consumed;
+      changed = consumed.value;
+    } else if (from === "done") {
+      if (!input.confirmed) {
+        const { total } = await getProjectConsumption(scope, id);
+        return ok({
+          moved: false as const,
+          confirm: { kind: "reopen" as const, materialCost: total },
+        });
+      }
+      changed = await deleteConsumption(scope, id);
+    }
+
     await tx
       .update(projects)
       .set({ status: to, movedAt: new Date() })
       .where(eq(projects.id, id));
-    const reserving = reserves(project.status) !== reserves(to);
+    if (reserves(from) !== reserves(to)) {
+      changed = [...changed, ...(await usedVariants(scope, id))];
+    }
     return ok({
-      reserving,
+      moved: true as const,
+      changed,
       // Only a move that reserves anew can leave the project short.
       shortfalls:
-        reserving && reserves(to) ? await projectShortfalls(scope, id) : [],
+        !reserves(from) && reserves(to)
+          ? await projectShortfalls(scope, id)
+          : [],
     });
   });
-  if (!result.ok) return result;
-  const { reserving, shortfalls } = result.value;
-  if (reserving) await refreshLowStock(ctx, await usedVariants(ctx, id));
-  return ok({ shortfalls });
+  if (!result.ok || !result.value.moved) return result;
+  const { changed, shortfalls } = result.value;
+  await refreshLowStock(ctx, [...new Set(changed)]);
+  return ok({ moved: true, shortfalls });
 }
 
 /** Changes a project's name, client details and notes. */

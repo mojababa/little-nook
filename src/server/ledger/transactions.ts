@@ -1,13 +1,22 @@
-import { and, desc, eq, lte, sql } from "drizzle-orm";
+import { and, desc, eq, lte, notInArray, sql } from "drizzle-orm";
 
 import type { Executor } from "@/db/client";
-import { categories, items, transactions, variants } from "@/db/schema";
+import {
+  categories,
+  items,
+  projects,
+  transactions,
+  variants,
+} from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
 import { isCalendarDate } from "@/lib/dates";
 import {
+  isFromProject,
   isOther,
+  projectTypes,
   type OtherType,
+  type ProjectType,
   type StockType,
 } from "@/lib/transaction-types";
 import { maxQuantity, parseMoney, parseQuantity } from "@/server/typed-numbers";
@@ -227,17 +236,25 @@ type TransactionEdit = Pick<StockChangeInput, "date" | "note" | "typedIn"> & {
  * Corrects a transaction's date and note, and its quantity and price (stock
  * changes) or amount (other expenses and income). On hand, the unit cost
  * and low-stock alerts follow, as they are derived from transactions.
+ * Refused for one a project recorded (`isFromProject`): moving the project
+ * changes that.
  */
 export async function updateTransaction(
   ctx: WorkspaceContext,
   input: TransactionEdit,
-): Promise<Result<undefined, StockChangeError | OtherError | "not-found">> {
+): Promise<
+  Result<
+    undefined,
+    StockChangeError | OtherError | "not-found" | "from-project"
+  >
+> {
   if (!isId(input.id)) return err("not-found");
   const [transaction] = await ctx.db
     .select({ type: transactions.type })
     .from(transactions)
     .where(theTransaction(ctx, input.id));
   if (!transaction) return err("not-found");
+  if (isFromProject(transaction.type)) return err("from-project");
   const change = isOther(transaction.type)
     ? await validateOther(ctx, { ...input, amount: input.amount ?? "" })
     : await validateStockChange(ctx, transaction.type, {
@@ -265,18 +282,31 @@ export async function updateTransaction(
 
 /**
  * Deletes a transaction recorded by mistake. On hand, the unit cost and
- * low-stock alerts follow, as they are derived from transactions.
+ * low-stock alerts follow, as they are derived from transactions. Refused
+ * for one a project recorded (`isFromProject`): moving the project deletes
+ * that.
  */
 export async function deleteTransaction(
   ctx: WorkspaceContext,
   id: string,
-): Promise<Result<undefined, "not-found">> {
+): Promise<Result<undefined, "not-found" | "from-project">> {
   if (!isId(id)) return err("not-found");
   const [deleted] = await ctx.db
     .delete(transactions)
-    .where(theTransaction(ctx, id))
+    .where(
+      and(
+        theTransaction(ctx, id),
+        notInArray(transactions.type, [...projectTypes]),
+      ),
+    )
     .returning({ variantId: transactions.variantId });
-  if (!deleted) return err("not-found");
+  if (!deleted) {
+    const [kept] = await ctx.db
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(theTransaction(ctx, id));
+    return err(kept ? "from-project" : "not-found");
+  }
   await refreshLowStock(ctx, deleted.variantId ? [deleted.variantId] : []);
   return ok();
 }
@@ -340,14 +370,19 @@ function validateDated(
 /** A change to a variant's stock. */
 export type Transaction = {
   id: string;
-  type: StockType;
+  type: StockType | ProjectType;
   /** The change to On hand, in the item's unit: negative for less stock. */
   quantity: number;
-  /** What was paid, in minor units of the workspace currency; null for none. */
+  /**
+   * What was paid (a purchase) or what the stock used cost (a
+   * consumption), in minor units of the workspace currency; null for none.
+   */
   amount: number | null;
   /** As `YYYY-MM-DD`. */
   date: string;
   note: string | null;
+  /** The project that recorded it, while it exists; null for none. */
+  project: { id: string; name: string } | null;
 };
 
 /** The variant's transactions, latest date first: where its stock went. */
@@ -364,8 +399,11 @@ export async function listVariantTransactions(
       amount: transactions.amount,
       date: transactions.date,
       note: transactions.note,
+      projectId: projects.id,
+      projectName: projects.name,
     })
     .from(transactions)
+    .leftJoin(projects, eq(projects.id, transactions.projectId))
     .where(
       and(
         eq(transactions.workspaceId, ctx.workspaceId),
@@ -377,11 +415,12 @@ export async function listVariantTransactions(
       desc(transactions.createdAt),
       desc(transactions.id),
     );
-  return rows.map((row) => ({
+  return rows.map(({ projectId, projectName, ...row }) => ({
     ...row,
     // Only stock changes refer to a variant (the table's checks).
-    type: row.type as StockType,
+    type: row.type as StockType | ProjectType,
     quantity: Number(row.quantity),
+    project: projectId === null ? null : { id: projectId, name: projectName! },
   }));
 }
 

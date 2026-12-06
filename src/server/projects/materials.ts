@@ -21,7 +21,7 @@ import {
 } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { plannedQuantity } from "@/lib/materials";
-import { reserves, type ProjectStatus } from "@/lib/projects";
+import { isFinished, reserves, type ProjectStatus } from "@/lib/projects";
 import type { ItemUnit } from "@/lib/units";
 import type { WorkspaceContext, WorkspaceScope } from "@/server/context";
 import { isId } from "@/server/inventory/values";
@@ -445,8 +445,8 @@ async function lockProject(ctx: WorkspaceScope, projectId: string) {
 }
 
 /**
- * The workspace's material `id`, with its project locked. Undefined when
- * there is no such material.
+ * The workspace's material `id`, with its project locked, and whether
+ * that project is finished. Undefined when there is no such material.
  */
 async function lockMaterial(ctx: WorkspaceScope, id: string) {
   if (!isId(id)) return undefined;
@@ -454,7 +454,9 @@ async function lockMaterial(ctx: WorkspaceScope, id: string) {
     .select({ projectId: projectMaterials.projectId })
     .from(projectMaterials)
     .where(materialWith(ctx, id));
-  if (!found || !(await lockProject(ctx, found.projectId))) return undefined;
+  if (!found) return undefined;
+  const project = await lockProject(ctx, found.projectId);
+  if (!project) return undefined;
   // Read again under the lock: it may have changed or gone meanwhile.
   const [material] = await ctx.db
     .select({
@@ -466,7 +468,7 @@ async function lockMaterial(ctx: WorkspaceScope, id: string) {
     })
     .from(projectMaterials)
     .where(materialWith(ctx, id));
-  return material;
+  return material && { ...material, finished: isFinished(project.status) };
 }
 
 /** The condition picking the workspace's material `id`. */
@@ -490,7 +492,10 @@ export async function setMaterialVariant(
   ctx: WorkspaceContext,
   input: VariantInput & { id: string },
 ): Promise<
-  Result<WithShortfalls, VariantError | "variant-required" | "not-found">
+  Result<
+    WithShortfalls,
+    VariantError | "variant-required" | "not-found" | "project-finished"
+  >
 > {
   const variantId = input.variantId.trim() || null;
   const quantity = variantId === null ? null : validQuantity(input);
@@ -500,6 +505,7 @@ export async function setMaterialVariant(
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const material = await lockMaterial(scope, input.id);
     if (!material) return err("not-found");
+    if (material.finished) return err("project-finished");
     if (variantId === null && material.categoryId === null) {
       return err("variant-required");
     }
@@ -543,7 +549,10 @@ export async function addExtraMaterial(
   ctx: WorkspaceContext,
   input: VariantInput & { projectId: string },
 ): Promise<
-  Result<{ id: string } & WithShortfalls, VariantError | "not-found">
+  Result<
+    { id: string } & WithShortfalls,
+    VariantError | "not-found" | "project-finished"
+  >
 > {
   const variantId = input.variantId.trim();
   const quantity = validQuantity(input);
@@ -552,7 +561,9 @@ export async function addExtraMaterial(
 
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
-    if (!(await lockProject(scope, input.projectId))) return err("not-found");
+    const project = await lockProject(scope, input.projectId);
+    if (!project) return err("not-found");
+    if (isFinished(project.status)) return err("project-finished");
     if (
       !(await usableVariant(scope, variantId, { kept: null, categoryId: null }))
     ) {
@@ -588,11 +599,14 @@ export async function addExtraMaterial(
 export async function removeMaterial(
   ctx: WorkspaceContext,
   id: string,
-): Promise<Result<undefined, "not-found" | "from-pattern">> {
+): Promise<
+  Result<undefined, "not-found" | "from-pattern" | "project-finished">
+> {
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const material = await lockMaterial(scope, id);
     if (!material) return err("not-found");
+    if (material.finished) return err("project-finished");
     if (material.categoryId !== null) return err("from-pattern");
     await tx.delete(projectMaterials).where(materialWith(scope, material.id));
     await tx

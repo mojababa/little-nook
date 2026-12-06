@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
         adjustment: t("types.adjustment"),
         other_expense: t("types.other_expense"),
         other_income: t("types.other_income"),
+        consumption: t("types.consumption"),
       },
       units: {
         piece: tInventory("unitNames.piece"),

@@ -59,18 +59,21 @@ function useSettledAction(
  * A project's materials: its pattern's slots, each with the supply chosen
  * for it, and extras. Each can be changed on the spot; while the project
  * reserves its materials (`reserving`), a change warns of what it's short
- * of. `choices` are the supplies in use.
+ * of. `choices` are the supplies in use. Once it is `finished`, they no
+ * longer change.
  */
 export function ProjectMaterials({
   projectId,
   materials,
   choices,
   reserving,
+  finished,
 }: {
   projectId: string;
   materials: ProjectMaterial[];
   choices: VariantChoice[];
   reserving: boolean;
+  finished: boolean;
 }) {
   const t = useTranslations("Projects.materials");
   const [shortfalls, setShortfalls] = useState<Shortfall[]>();
@@ -88,7 +91,11 @@ export function ProjectMaterials({
           {t("title")}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {reserving ? t("reservingHint") : t("plannedHint")}
+          {finished
+            ? t("finishedHint")
+            : reserving
+              ? t("reservingHint")
+              : t("plannedHint")}
         </p>
       </div>
       <ShortfallWarning shortfalls={shortfalls} />
@@ -100,6 +107,7 @@ export function ProjectMaterials({
               material={material}
               choices={choices}
               reserving={reserving}
+              finished={finished}
               onSaved={setShortfalls}
             />
           ))}
@@ -107,13 +115,15 @@ export function ProjectMaterials({
       ) : (
         <p className="text-muted-foreground">{t("none")}</p>
       )}
-      <div>
-        <MaterialDialog
-          target={{ projectId }}
-          choices={choices}
-          onSaved={setShortfalls}
-        />
-      </div>
+      {!finished && (
+        <div>
+          <MaterialDialog
+            target={{ projectId }}
+            choices={choices}
+            onSaved={setShortfalls}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -122,11 +132,13 @@ function MaterialItem({
   material,
   choices,
   reserving,
+  finished,
   onSaved,
 }: {
   material: ProjectMaterial;
   choices: VariantChoice[];
   reserving: boolean;
+  finished: boolean;
   onSaved: (shortfalls: Shortfall[] | undefined) => void;
 }) {
   const t = useTranslations("Projects.materials");
@@ -189,30 +201,32 @@ function MaterialItem({
         )}
         <ProjectFormError code={state.error} />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <MaterialDialog
-          target={{ material }}
-          choices={choices}
-          onSaved={onSaved}
-        />
-        {!slot && (
-          <form action={remove}>
-            <input type="hidden" name="id" value={material.id} />
-            <Button
-              type="submit"
-              variant="ghost"
-              disabled={removing}
-              onClick={(event) => {
-                if (!window.confirm(t("confirmRemove"))) {
-                  event.preventDefault();
-                }
-              }}
-            >
-              {t("remove")}
-            </Button>
-          </form>
-        )}
-      </div>
+      {!finished && (
+        <div className="flex flex-wrap gap-2">
+          <MaterialDialog
+            target={{ material }}
+            choices={choices}
+            onSaved={onSaved}
+          />
+          {!slot && (
+            <form action={remove}>
+              <input type="hidden" name="id" value={material.id} />
+              <Button
+                type="submit"
+                variant="ghost"
+                disabled={removing}
+                onClick={(event) => {
+                  if (!window.confirm(t("confirmRemove"))) {
+                    event.preventDefault();
+                  }
+                }}
+              >
+                {t("remove")}
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
     </li>
   );
 }

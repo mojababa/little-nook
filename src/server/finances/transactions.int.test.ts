@@ -260,6 +260,7 @@ describe("exportTransactionsCsv", () => {
       adjustment: "Adjustment",
       other_expense: "Other expense",
       other_income: "Other income",
+      consumption: "Consumption",
     },
     units: { piece: "pieces", skein: "skeins", gram: "grams", meter: "meters" },
   };
