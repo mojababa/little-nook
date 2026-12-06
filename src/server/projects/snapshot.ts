@@ -23,12 +23,17 @@ import {
 } from "@/server/files/files";
 import { lockPattern } from "@/server/patterns/pattern-lock";
 
+import {
+  patternMaterials,
+  writeMaterials,
+  type MaterialCopy,
+} from "./materials";
 import type { Project } from "./projects";
 
 // What a project copies from its pattern when it starts, and from another
 // project when it is duplicated: its overview, part instances with their
-// rows, links and attachments. The copies are the project's own, so later
-// edits to where they came from never reach it.
+// rows, links, attachments and materials. The copies are the project's
+// own, so later edits to where they came from never reach it.
 
 /** A storage context whose queries run in a transaction in progress. */
 export type TxStorage = Omit<StorageContext, "db"> & { db: Executor };
@@ -46,6 +51,8 @@ export type Snapshot = {
   links: { url: string; label: string }[];
   /** The ids of the files to copy, in display order. */
   attachments: { fileId: string; cover: boolean }[];
+  /** Its materials, in display order. */
+  materials: MaterialCopy[];
 };
 
 /**
@@ -127,11 +134,15 @@ export async function patternSnapshot(
     ),
     links,
     attachments,
+    materials: await patternMaterials(ctx, patternId),
   };
 }
 
-/** The content of `project`, to copy into another. */
-export function projectSnapshot(project: Project): Snapshot {
+/** The content of `project`, with its `materials`, to copy into another. */
+export function projectSnapshot(
+  project: Project,
+  materials: MaterialCopy[],
+): Snapshot {
   return {
     overview: project.overview,
     parts: project.parts.map(({ name, instance, rows }) => ({
@@ -148,6 +159,7 @@ export function projectSnapshot(project: Project): Snapshot {
       fileId: id,
       cover,
     })),
+    materials,
   };
 }
 
@@ -163,8 +175,9 @@ export async function rowsByPart<Row extends { partId: string }>(
 }
 
 /**
- * Gives the new project `projectId` the parts, rows, links and copies of
- * the attachments in `snapshot` (its overview is the caller's to save).
+ * Gives the new project `projectId` the parts, rows, links, materials and
+ * copies of the attachments in `snapshot` (its overview is the caller's
+ * to save).
  * Hands `discardOnRollback` how to delete the copies' stored bytes as soon
  * as they exist, for the caller to run should its transaction not commit.
  */
@@ -199,6 +212,7 @@ export async function writeSnapshot(
       })),
     );
   }
+  await writeMaterials(ctx, projectId, snapshot.materials);
 
   const copied = await copyFiles(
     ctx,

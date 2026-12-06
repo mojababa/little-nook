@@ -18,6 +18,7 @@ import { getWorkspace } from "@/server/accounts/workspaces";
 import { fieldValueOptions } from "@/server/inventory/browse";
 import { getItem, takesNewStock, type Item } from "@/server/inventory/items";
 import { listVariantTransactions } from "@/server/ledger/transactions";
+import { getReservations } from "@/server/projects/materials";
 import { requireWorkspaceContext } from "@/server/session";
 
 import { itemLifecycleAction, variantLifecycleAction } from "../../actions";
@@ -57,10 +58,11 @@ async function ItemDetails({ params }: { params: Promise<{ id: string }> }) {
   const [only] = item.variants;
   // An item without variations edits its details and stock as its own.
   const simple = item.variants.length === 1 && !only.name;
-  const [suggestions, workspace, history] = await Promise.all([
+  const [suggestions, workspace, history, reservations] = await Promise.all([
     fieldValueOptions(ctx, item.category.id),
     getWorkspace(ctx),
     simple ? listVariantTransactions(ctx, only.id) : [],
+    simple ? getReservations(ctx, only.id) : [],
   ]);
 
   return (
@@ -94,6 +96,7 @@ async function ItemDetails({ params }: { params: Promise<{ id: string }> }) {
             currency={workspace.currency}
             categoryDefault={item.category.defaultLowStockThreshold}
             active={takesNewStock(item, only)}
+            reservations={reservations}
             history={history}
           />
         </section>

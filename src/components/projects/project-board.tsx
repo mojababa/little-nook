@@ -43,6 +43,7 @@ import {
 import type { ProjectCard } from "@/server/projects/projects";
 
 import { ProjectFormError } from "./project-form-error";
+import { ShortfallWarning } from "./shortfall-warning";
 
 const initialState: FormState = { error: null };
 
@@ -166,6 +167,7 @@ export function ProjectBoard({ board }: { board: Board }) {
       onDragCancel={() => setDragged(undefined)}
     >
       <ProjectFormError code={state.error} />
+      <ShortfallWarning shortfalls={state.shortfalls} />
       <div
         aria-label={t("boardLabel")}
         role="region"

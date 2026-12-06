@@ -133,10 +133,10 @@ export const workspaceMembers = pgTable(
 // ── Inventory ─────────────────────────────────────────────────────────────────
 //
 // Category → Item → Variant. Records that history refers to (transactions,
-// reservations, patterns, projects) can only be archived, never deleted: the
-// tables holding that history reference them with the default `no action`
-// foreign keys, so the database refuses the delete and the inventory module
-// reports it (see docs/adr/0001-archive-vs-delete-by-foreign-keys.md).
+// patterns, projects and their materials) can only be archived, never
+// deleted: the tables holding that history reference them with the default
+// `no action` foreign keys, so the database refuses the delete and the
+// inventory module reports it (see docs/adr/0001-archive-vs-delete-by-foreign-keys.md).
 
 export const categoryFieldKind = pgEnum("category_field_kind", [
   "text",
@@ -699,6 +699,65 @@ export const projectRows = pgTable(
     ...timestamps,
   },
   (table) => [index().on(table.partId)],
+);
+
+/**
+ * What a project is made of: each of its pattern's material slots, copied
+ * when it starts (Color A – main, 100 grams), mapped to the variant used
+ * this time (Green) with the quantity planned; and extras the pattern
+ * doesn't list, which have a variant from the start.
+ *
+ * A material with a variant reserves that quantity of it while its project
+ * is in a reserving status (`reservingStatuses`): Reserved and Available
+ * are derived from these rows and the projects' statuses, so moving or
+ * deleting a project reserves and releases with nothing else to keep in
+ * step (docs/adr/0002). History to the inventory: it refers to its category
+ * and variant with `no action` foreign keys (docs/adr/0001), and belongs
+ * to the workspace directly so deleting the workspace removes it first.
+ */
+export const projectMaterials = pgTable(
+  "project_materials",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid()
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** The slot's label, e.g. Color A – main; empty for an extra. */
+    label: text().notNull().default(""),
+    /** The kind of supply the slot takes; null for an extra. */
+    categoryId: uuid().references(() => categories.id),
+    /** The slot's, e.g. DK cotton. */
+    description: text().notNull().default(""),
+    /** What the pattern asks for one piece, in `slotUnit`; null for an extra. */
+    slotQuantity: numeric({ precision: 14, scale: 3 }),
+    slotUnit: itemUnit(),
+    /** The variant used; null for a slot not mapped yet. */
+    variantId: uuid().references(() => variants.id),
+    /** Planned, in the variant's item's unit: set exactly with a variant. */
+    quantity: numeric({ precision: 14, scale: 3 }),
+    /** Display order within the project, from 0: slots first, then extras. */
+    position: integer().notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index().on(table.workspaceId),
+    index().on(table.projectId),
+    index().on(table.categoryId),
+    index().on(table.variantId),
+    check(
+      "project_materials_quantity_check",
+      sql`(${table.variantId} is null) = (${table.quantity} is null) and ${table.quantity} > 0`,
+    ),
+    check(
+      "project_materials_slot_check",
+      sql`(${table.categoryId} is null) = (${table.slotQuantity} is null)
+        and (${table.categoryId} is null) = (${table.slotUnit} is null)
+        and (${table.categoryId} is not null or ${table.variantId} is not null)`,
+    ),
+  ],
 );
 
 /**

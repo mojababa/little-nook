@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { FieldValues } from "@/components/inventory/field-values";
 import { LowStockBadge } from "@/components/inventory/low-stock-badge";
+import { StockLevels } from "@/components/inventory/stock-levels";
 import {
   InventoryFilters,
   type InventorySearchParams,
@@ -149,8 +150,6 @@ function InventoryItem({
   category: Category;
 }) {
   const t = useTranslations("Inventory");
-  const onHand = (quantity: number) =>
-    t("onHand", { quantity: t(`units.${item.unit}`, { count: quantity }) });
   const [only] = item.variants;
   // An item without variations shows its details as its own.
   const simple = !item.hasVariations;
@@ -174,7 +173,7 @@ function InventoryItem({
           <FieldValues fields={category.fields} values={only.fieldValues} />
           <span className="flex items-center gap-2 text-sm">
             {only.lowStock && <LowStockBadge />}
-            {onHand(only.onHand)}
+            <StockLevels stock={only} unit={item.unit} />
           </span>
         </div>
       ) : (
@@ -201,7 +200,7 @@ function InventoryItem({
               </div>
               <span className="flex items-center gap-2 text-sm">
                 {variant.lowStock && <LowStockBadge />}
-                {onHand(variant.onHand)}
+                <StockLevels stock={variant} unit={item.unit} />
               </span>
             </li>
           ))}

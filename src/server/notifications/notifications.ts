@@ -89,7 +89,7 @@ async function updateLowStock(ctx: WorkspaceContext, variantIds: string[]) {
     const low = rows
       .filter(
         (row) =>
-          lowStockOf(stock(row.id).onHand, {
+          lowStockOf(stock(row.id).available, {
             own: fromDecimal(row.own),
             categoryDefault: fromDecimal(row.categoryDefault),
           }).lowStock,
@@ -188,7 +188,7 @@ export async function listNotifications(
     rows.map((row) => row.variant.id),
   );
   return rows.map((row) => {
-    const available = stock(row.variant.id).onHand;
+    const { available } = stock(row.variant.id);
     return {
       id: row.id,
       kind: "low-stock",

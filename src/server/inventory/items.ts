@@ -223,8 +223,7 @@ export function variantWithStock(
   stock: Stock,
   thresholds: Thresholds,
 ): Variant {
-  // Available equals On hand until reservations exist.
-  return { ...variant, ...stock, ...lowStockOf(stock.onHand, thresholds) };
+  return { ...variant, ...stock, ...lowStockOf(stock.available, thresholds) };
 }
 
 /**

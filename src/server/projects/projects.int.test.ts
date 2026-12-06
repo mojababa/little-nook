@@ -359,7 +359,7 @@ describe("moving a project on the board", () => {
       "paused",
       "wishlist",
     ]) {
-      expect(await moveProject(ctx, { id, to })).toEqual({ ok: true });
+      expect(await moveProject(ctx, { id, to })).toMatchObject({ ok: true });
       expect(await statusOf(ctx, id)).toBe(to);
     }
   });
@@ -378,6 +378,7 @@ describe("moving a project on the board", () => {
     // Dropped back in its own column: nothing changes.
     expect(await moveProject(ctx, { id, to: "wishlist" })).toEqual({
       ok: true,
+      value: { shortfalls: [] },
     });
     expect(await moveProject(ctx, { id, to: "finished" })).toEqual({
       ok: false,

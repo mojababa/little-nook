@@ -367,6 +367,8 @@
     "archived": "Archived",
     "unnamed": "Unnamed",
     "onHand": "On hand: {quantity}",
+    "reserved": "Reserved: {quantity}",
+    "available": "Available: {quantity}",
     "units": {
       "piece": "{count, plural, one {# piece} other {# pieces}}",
       "skein": "{count, plural, one {# skein} other {# skeins}}",
@@ -534,6 +536,12 @@
       "hintNoDefault": "Leave blank for no alert: its category has no default.",
       "current": "You're alerted at {quantity} or less.",
       "none": "No low-stock alert is set."
+    },
+    "reservations": {
+      "title": "Reserved for",
+      "hint": "Projects in progress or paused keep what they plan to use, so it isn't available for anything else.",
+      "none": "No project reserves it.",
+      "entry": "{status} · {quantity}"
     }
   },
   "Patterns": {
@@ -821,7 +829,11 @@
       "unsupported-file-type": "Only JPEG, PNG, WebP or GIF images can be added as photos.",
       "file-too-large": "That photo is too big: it can be up to {imageMb} MB.",
       "upload-missing": "The upload didn't finish. Try again.",
-      "upload-failed": "The upload failed. Check your connection and try again."
+      "upload-failed": "The upload failed. Check your connection and try again.",
+      "variant-not-found": "That supply is archived, no longer exists or isn't the kind this material takes. Reload the page and choose again.",
+      "invalid-quantity": "Enter a quantity above 0, with at most 3 decimals and no thousands separator.",
+      "variant-required": "An extra material needs a supply. Remove it instead.",
+      "from-pattern": "This material comes from the pattern, so it stays: clear its supply instead."
     },
     "dnd": {
       "instructions": "To move a project to another column, press space or enter on its grip. Use the left and right arrow keys to choose the column, then press space or enter to drop it there, or escape to cancel.",
@@ -901,6 +913,44 @@
       "useAsCover": "Use as cover",
       "delete": "Delete photo",
       "confirmDelete": "Delete this photo? It's deleted for good."
+    },
+    "materials": {
+      "title": "Materials",
+      "reservingHint": "Reserved from your inventory while the project is in progress or paused.",
+      "plannedHint": "Reserved from your inventory once the project moves to In progress.",
+      "none": "No materials yet. Add what this piece uses, to reserve it from your inventory.",
+      "patternAmount": "Pattern: {quantity}",
+      "extra": "Extra",
+      "notChosen": "Not chosen yet",
+      "planned": "{quantity} planned",
+      "available": "Available: {quantity}",
+      "archived": "archived",
+      "short": "Short by {quantity}",
+      "choose": "Choose",
+      "change": "Change",
+      "chooseTitle": "{label}: what you use",
+      "chooseIntro": "Pick the supply you use this time and how much of it.",
+      "add": "Add a material",
+      "addTitle": "Add a material",
+      "addIntro": "Something the pattern doesn't list, like an extra colour or a button.",
+      "supply": "Supply",
+      "pickSupply": "Choose…",
+      "noSupply": "None yet",
+      "noSupplies": "Your inventory has nothing of this kind yet.",
+      "quantity": "Quantity",
+      "quantityIn": "Quantity ({unit})",
+      "quantityHint": "How much you plan to use.",
+      "availableNow": "Available now: {quantity}",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "confirmRemove": "Remove this material from the project? What it reserves is released."
+    },
+    "shortfall": {
+      "title": "Not enough in stock",
+      "hint": "It's reserved all the same. Buy more before you need it.",
+      "entry": "{name}: short by {quantity}"
     }
   },
   "Workspace": {

@@ -6,15 +6,18 @@ import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
 import { quantityDigits, type ItemUnit } from "@/lib/units";
 import type { Variant } from "@/server/inventory/items";
 import type { Transaction } from "@/server/ledger/transactions";
+import type { Reservation } from "@/server/projects/materials";
 
 import { LowStockBadge } from "./low-stock-badge";
 import { LowStockThreshold } from "./low-stock-threshold";
+import { StockLevels } from "./stock-levels";
+import { VariantReservations } from "./variant-reservations";
 import { StockDialog, type EditableTransaction } from "./stock-dialog";
 
 /**
- * A variant's On hand and average cost, with Restock and Correct count while
- * it takes new stock (`active`), its low-stock alert, and its transaction
- * history.
+ * A variant's On hand, Reserved, Available and average cost, with Restock
+ * and Correct count while it takes new stock (`active`), its low-stock
+ * alert, the projects reserving it and its transaction history.
  */
 export function VariantStock({
   variant,
@@ -22,6 +25,7 @@ export function VariantStock({
   currency,
   categoryDefault,
   active,
+  reservations,
   history,
 }: {
   variant: Variant;
@@ -30,6 +34,7 @@ export function VariantStock({
   /** The low-stock threshold of its category's variants by default. */
   categoryDefault: number | null;
   active: boolean;
+  reservations: Reservation[];
   history: Transaction[];
 }) {
   const t = useTranslations("Inventory");
@@ -79,6 +84,8 @@ export function VariantStock({
         </section>
       )}
 
+      <VariantReservations reservations={reservations} unit={unit} />
+
       <section className="flex flex-col gap-3">
         <h3 className="font-semibold tracking-tight">{t("stock.history")}</h3>
         {history.length ? (
@@ -103,7 +110,10 @@ export function VariantStock({
   );
 }
 
-/** "On hand: 3 skeins · Average cost: €3.20 per skein", and Low stock. */
+/**
+ * "On hand: 5 skeins · Reserved: 2 skeins · Available: 3 skeins", Low stock,
+ * and "Average cost: €3.20 per skein".
+ */
 export function StockSummary({
   variant,
   unit,
@@ -117,11 +127,7 @@ export function StockSummary({
   const format = useFormatter();
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <span className="font-medium">
-        {t("onHand", {
-          quantity: t(`units.${unit}`, { count: variant.onHand }),
-        })}
-      </span>
+      <StockLevels stock={variant} unit={unit} className="font-medium" />
       {variant.lowStock && <LowStockBadge />}
       <span className="text-muted-foreground">
         {variant.averageUnitCost === null
