@@ -8,6 +8,7 @@ import { OfferForm } from "@/components/offers/offer-form";
 import { OfferLifecycleButtons } from "@/components/offers/offer-lifecycle-buttons";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { getOffer } from "@/server/offers/offers";
+import { getOfferPricing } from "@/server/offers/pricing";
 import { browsePatterns } from "@/server/patterns/browse";
 import { requireWorkspaceContext } from "@/server/session";
 
@@ -34,12 +35,13 @@ async function EditOffer({ params }: { params: Promise<{ id: string }> }) {
     requireWorkspaceContext(),
     params,
   ]);
-  const [offer, patterns, workspace] = await Promise.all([
+  const [offer, pricing, patterns, workspace] = await Promise.all([
     getOffer(ctx, id),
+    getOfferPricing(ctx, id),
     browsePatterns(ctx),
     getWorkspace(ctx),
   ]);
-  if (!offer) notFound();
+  if (!offer || !pricing) notFound();
 
   return (
     <>
@@ -56,6 +58,7 @@ async function EditOffer({ params }: { params: Promise<{ id: string }> }) {
         offer={offer}
         patterns={patterns.map(({ id, name }) => ({ id, name }))}
         currency={workspace.currency}
+        pricing={pricing.inputs}
       />
       <section className="flex flex-col gap-3 border-t pt-6">
         <p className="text-sm text-muted-foreground">{t("lifecycle.hint")}</p>

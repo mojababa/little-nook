@@ -291,7 +291,14 @@
         "currencyLocked": "U tvom radnom prostoru su zabeležene transakcije u valuti {currency}, pa valuta više ne može da se promeni.",
         "changeCurrency": "Promeni valutu",
         "changingCurrency": "Menjamo…",
-        "currencyChanged": "Valuta je promenjena."
+        "currencyChanged": "Valuta je promenjena.",
+        "pricingTitle": "Cene",
+        "pricingHint": "Ponude iz ovoga računaju predloženu cenu.",
+        "hourlyRate": "Cena sata rada ({currency})",
+        "hourlyRateHint": "Koliko vredi sat tvog rada. Ostavi prazno dok ne odlučiš.",
+        "markup": "Marža na materijal (%)",
+        "markupHint": "Dodaje se na trošak materijala, npr. 25 za 25%. Ostavi prazno za bez marže.",
+        "savePricing": "Sačuvaj cene"
       },
       "security": {
         "title": "Lozinka i sesije",
@@ -323,6 +330,8 @@
         "name-required": "Unesi naziv.",
         "invalid-currency": "Izaberi valutu sa liste.",
         "currency-locked": "Transakcije su zabeležene u trenutnoj valuti, pa ona više ne može da se promeni.",
+        "invalid-hourly-rate": "Unesi cenu sata kao iznos od 0 ili više, npr. 15 ili 12,50, bez razdvajača hiljada, ili ostavi prazno.",
+        "invalid-markup": "Unesi maržu kao procenat od 0 ili više, npr. 25 ili 12,5, sa najviše 2 decimale, ili ostavi prazno.",
         "unsupported-file-type": "Izaberi sliku u formatu JPEG, PNG, WebP ili GIF.",
         "file-too-large": "Slika je prevelika: može imati do {imageMb} MB.",
         "upload-missing": "Otpremanje nije završeno. Pokušaj ponovo.",
@@ -1029,6 +1038,13 @@
       "noPatterns": "Još nemaš šema.",
       "listedPrice": "Cena u ponudi ({currency})",
       "listedPriceHint": "Koliko tražiš za jedan komad. Ostavi prazno dok ne odlučiš.",
+      "hourlyRate": "Cena sata rada ({currency})",
+      "hourlyRateHint": "Koliko vredi sat rada na ovoj ponudi. Ostavi prazno da važi cena iz radnog prostora.",
+      "estimatedHours": "Sati za jedan komad",
+      "estimatedHoursHint": "Ostavi prazno da važi procena: prosečno mereno vreme završenih projekata po njenoj šemi, a inače procena iz šeme.",
+      "suggestedPrice": "Predložena cena: {price}",
+      "noSuggestedPrice": "Još nema predložene cene: potrebni su sati za jedan komad i cena sata rada.",
+      "useSuggestedPrice": "Uzmi predloženu cenu",
       "create": "Dodaj ponudu",
       "creating": "Dodaje se…",
       "save": "Sačuvaj",
@@ -1044,6 +1060,42 @@
       "piecesHint": "Projekti povezani s ovom ponudom koji su završeni, a još nisu prodati. Projekat povežeš kad ga započneš ili kad ga označiš kao završen.",
       "noPieces": "Nijedan nije spreman: pravi se po porudžbini."
     },
+    "pricing": {
+      "title": "Cena",
+      "hint": "Procenjeno iz materijala sa šeme po prosečnoj nabavnoj ceni i vremena za jedan komad. Cenu u ponudi uvek određuješ ti.",
+      "materialCost": "Trošak materijala",
+      "hours": "Vreme izrade",
+      "hourlyRate": "Cena sata rada",
+      "markup": "Marža na materijal",
+      "costToMake": "Trošak izrade",
+      "suggestedPrice": "Predložena cena",
+      "hoursValue": "{hours, number} h",
+      "markupValue": "{markup, number}%",
+      "hoursFrom": {
+        "offer": "postavljeno na ovoj ponudi",
+        "projects": "prosek {count, plural, one {# merenog završenog projekta} few {# merena završena projekta} other {# merenih završenih projekata}}",
+        "pattern": "procena iz šeme"
+      },
+      "rateFrom": {
+        "offer": "postavljena na ovoj ponudi",
+        "workspace": "iz radnog prostora"
+      },
+      "noHours": "Nepoznato: dodaj procenu na šemu ili postavi sate na ovoj ponudi.",
+      "noRate": "Nije postavljena: postavi cenu sata u <link>Podešavanjima</link>.",
+      "needsHoursAndRate": "Potrebni su sati za jedan komad i cena sata rada.",
+      "materials": "Materijal",
+      "noPattern": "Nema šemu, pa se materijal ne računa.",
+      "noMaterials": "Njena šema ne navodi materijal.",
+      "slot": "{quantity}: {item}",
+      "itemVariant": "{item} · {variant}",
+      "typical": "{item} (prosek njegovih varijanti)",
+      "unboughtVariant": "Varijanta {variant} nikad nije kupljena, pa se računa prosek svih varijanti.",
+      "unpriced": {
+        "no-suggestion": "Ne računa se: šema za njega ne predlaže artikal.",
+        "units-differ": "Ne računa se: količina ne može da se pretvori u jedinicu predloženog artikla.",
+        "never-bought": "Ne računa se: nikad nije kupljen, pa nema cene."
+      }
+    },
     "photos": {
       "title": "Fotografije",
       "hint": "Fotografije proizvoda za tvoj katalog. Naslovna se prikazuje na spisku ponuda."
@@ -1058,6 +1110,8 @@
     "errors": {
       "name-required": "Unesi naziv.",
       "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 25 ili 25,50, bez razdvajača hiljada, ili ostavi prazno.",
+      "invalid-hourly-rate": "Unesi cenu sata kao iznos od 0 ili više, npr. 15 ili 12,50, bez razdvajača hiljada, ili ostavi prazno.",
+      "invalid-hours": "Unesi sate kao broj veći od 0, npr. 6,5, sa najviše 2 decimale i bez razdvajača hiljada, ili ostavi prazno.",
       "pattern-not-found": "Ta šema je arhivirana ili više ne postoji. Osveži stranicu i izaberi ponovo.",
       "not-found": "Ovo više ne postoji. Osveži stranicu.",
       "in-history": "S njom je povezan projekat, pa se ne može obrisati. Arhiviraj je.",

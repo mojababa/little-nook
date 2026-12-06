@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import { files, offerPhotos, offers, patterns, projects } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import { minorUnitDigits } from "@/lib/currencies";
+import { fromDecimal, parseHours, parseMoney } from "@/lib/typed-numbers";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext, WorkspaceScope } from "@/server/context";
 import {
@@ -13,7 +14,6 @@ import {
 import { deleteUnlessInHistory } from "@/server/history";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
-import { parseMoney } from "@/server/typed-numbers";
 
 // Offers: the catalogue of what the maker sells. A project linked to an
 // offer is a piece of it; its Done pieces are its finished stock.
@@ -26,12 +26,23 @@ export type OfferInput = {
   patternId: string;
   /** In the workspace currency; blank for none yet. */
   listedPrice: string;
-  /** The language the price was typed in. */
+  /**
+   * What an hour of work on it is worth, in the workspace currency; blank
+   * for the workspace's hourly rate.
+   */
+  hourlyRate: string;
+  /** How long one piece takes; blank for the estimate. */
+  estimatedHours: string;
+  /** The language the numbers were typed in. */
   typedIn?: Locale;
 };
 
 export type OfferDetailsError =
-  "name-required" | "invalid-price" | "pattern-not-found";
+  | "name-required"
+  | "invalid-price"
+  | "invalid-hourly-rate"
+  | "invalid-hours"
+  | "pattern-not-found";
 
 export type OfferPhoto = {
   /** The stored file's id. */
@@ -58,6 +69,10 @@ export type Offer = {
   pattern: { id: string; name: string; archived: boolean } | null;
   /** In minor units of the workspace currency; null until set. */
   listedPrice: number | null;
+  /** Its own hourly rate, in minor units; null for the workspace's. */
+  hourlyRate: number | null;
+  /** Its own hours to make a piece; null for the estimate. */
+  estimatedHours: number | null;
   archived: boolean;
   /** How many of its pieces are Done and not sold: 0 is made to order. */
   finishedStock: number;
@@ -72,6 +87,8 @@ type ValidOffer = {
   description: string;
   patternId: string | null;
   listedPrice: number | null;
+  hourlyRate: number | null;
+  estimatedHours: string | null;
 };
 
 /**
@@ -85,17 +102,20 @@ async function validateOffer(
 ): Promise<Result<ValidOffer, OfferDetailsError>> {
   const name = input.name.trim();
   if (!name) return err("name-required");
-  let listedPrice: number | null = null;
-  if (input.listedPrice.trim()) {
-    const { currency } = await getWorkspace(ctx);
-    const price = parseMoney(
-      input.listedPrice,
-      minorUnitDigits(currency),
-      input.typedIn,
-    );
-    if (price === undefined) return err("invalid-price");
-    listedPrice = price;
-  }
+  const { currency } = await getWorkspace(ctx);
+  /** The amount typed in `typed`: null when blank, undefined when invalid. */
+  const money = (typed: string) =>
+    typed.trim()
+      ? parseMoney(typed, minorUnitDigits(currency), input.typedIn)
+      : null;
+  const listedPrice = money(input.listedPrice);
+  if (listedPrice === undefined) return err("invalid-price");
+  const hourlyRate = money(input.hourlyRate);
+  if (hourlyRate === undefined) return err("invalid-hourly-rate");
+  const estimatedHours = input.estimatedHours.trim()
+    ? parseHours(input.estimatedHours, input.typedIn)
+    : null;
+  if (estimatedHours === undefined) return err("invalid-hours");
   const patternId = input.patternId.trim() || null;
   if (patternId !== null && patternId !== current?.patternId) {
     if (!isId(patternId)) return err("pattern-not-found");
@@ -116,6 +136,8 @@ async function validateOffer(
     description: input.description.replace(/^\s*\n|\s+$/g, ""),
     patternId,
     listedPrice,
+    hourlyRate,
+    estimatedHours,
   });
 }
 
@@ -221,6 +243,8 @@ export async function getOffer(
       archived: pattern.archivedAt !== null,
     },
     listedPrice: offer.listedPrice,
+    hourlyRate: offer.hourlyRate,
+    estimatedHours: fromDecimal(offer.estimatedHours),
     archived: offer.archivedAt !== null,
     finishedStock: finishedPieces.length,
     finishedPieces,

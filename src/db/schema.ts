@@ -101,14 +101,34 @@ export const verifications = pgTable(
 
 export const workspacePlan = pgEnum("workspace_plan", ["free"]);
 
-export const workspaces = pgTable("workspaces", {
-  id: uuid().primaryKey().defaultRandom(),
-  name: text().notNull(),
-  /** ISO 4217 code. All money in the workspace is in this currency. */
-  currency: text().$type<Currency>().notNull(),
-  plan: workspacePlan().notNull().default("free"),
-  ...timestamps,
-});
+export const workspaces = pgTable(
+  "workspaces",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    /** ISO 4217 code. All money in the workspace is in this currency. */
+    currency: text().$type<Currency>().notNull(),
+    plan: workspacePlan().notNull().default("free"),
+    /**
+     * What an hour of the maker's work is worth, in minor units of the
+     * currency: offers price their hours at it. Null until they set it.
+     */
+    hourlyRate: bigint({ mode: "number" }),
+    /**
+     * The percentage added to what materials cost in an offer's suggested
+     * price, e.g. 25 for 25%.
+     */
+    materialsMarkup: numeric({ precision: 6, scale: 2 }).notNull().default("0"),
+    ...timestamps,
+  },
+  (table) => [
+    check("workspaces_hourly_rate_check", sql`${table.hourlyRate} >= 0`),
+    check(
+      "workspaces_materials_markup_check",
+      sql`${table.materialsMarkup} >= 0`,
+    ),
+  ],
+);
 
 export const workspaceRole = pgEnum("workspace_role", ["owner"]);
 
@@ -852,6 +872,16 @@ export const offers = pgTable(
      * currency. Null until they set one.
      */
     listedPrice: bigint({ mode: "number" }),
+    /**
+     * The hourly rate its pieces are priced at instead of the workspace's,
+     * in minor units. Null to use the workspace's.
+     */
+    hourlyRate: bigint({ mode: "number" }),
+    /**
+     * How long one piece takes, instead of the estimate from its pattern
+     * and finished projects. Null to use the estimate.
+     */
+    estimatedHours: numeric({ precision: 8, scale: 2 }),
     /** Set while archived: hidden by default, kept for history. */
     archivedAt: timestamp({ withTimezone: true }),
     ...timestamps,
@@ -860,6 +890,8 @@ export const offers = pgTable(
     index().on(table.workspaceId),
     index().on(table.patternId),
     check("offers_listed_price_check", sql`${table.listedPrice} >= 0`),
+    check("offers_hourly_rate_check", sql`${table.hourlyRate} >= 0`),
+    check("offers_estimated_hours_check", sql`${table.estimatedHours} > 0`),
   ],
 );
 

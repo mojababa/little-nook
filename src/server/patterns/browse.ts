@@ -25,9 +25,9 @@ import {
   patternContentTypes,
   type PatternContentType,
 } from "@/lib/patterns";
+import { fromDecimal } from "@/lib/typed-numbers";
 import type { WorkspaceContext } from "@/server/context";
 import { containing } from "@/server/search";
-import { fromDecimal } from "@/server/typed-numbers";
 
 import type { Pattern } from "./patterns";
 

@@ -12,6 +12,7 @@ import {
 import {
   changeWorkspaceCurrency,
   renameWorkspace,
+  setWorkspacePricing,
 } from "@/server/accounts/workspaces";
 import type {
   PreparedUpload,
@@ -21,6 +22,7 @@ import type {
 import type { Result } from "@/server/result";
 import {
   requireProfileContext,
+  requireUser,
   requireWorkspaceContext,
 } from "@/server/session";
 
@@ -96,6 +98,22 @@ export async function changeCurrencyAction(
   const ctx = await requireWorkspaceContext();
   return settled(
     await changeWorkspaceCurrency(ctx, { currency: text(form, "currency") }),
+  );
+}
+
+/** The hourly rate and materials markup offers are priced at. */
+export async function setWorkspacePricingAction(
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
+  return settled(
+    await setWorkspacePricing(ctx, {
+      hourlyRate: text(form, "hourlyRate"),
+      materialsMarkup: text(form, "materialsMarkup"),
+      typedIn: locale,
+    }),
   );
 }
 

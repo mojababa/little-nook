@@ -37,6 +37,8 @@ async function newOffer(ctx: StorageContext, name = "Sleepy bunny") {
     description: "",
     patternId: "",
     listedPrice: "",
+    hourlyRate: "",
+    estimatedHours: "",
   });
   if (!created.ok) throw new Error(created.error);
   return created.value.id;

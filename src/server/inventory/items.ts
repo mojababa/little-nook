@@ -1,12 +1,12 @@
 import { and, asc, eq } from "drizzle-orm";
 
 import { categories, items, variants } from "@/db/schema";
+import { fromDecimal } from "@/lib/typed-numbers";
 import { isItemUnit, type ItemUnit } from "@/lib/units";
 import type { WorkspaceContext } from "@/server/context";
 import { refreshLowStock } from "@/server/notifications/notifications";
 import { stockOf, type Stock } from "@/server/ledger/stock";
 import { err, ok, type Result } from "@/server/result";
-import { fromDecimal } from "@/server/typed-numbers";
 
 import { getCategory, type Category } from "./categories";
 import { deleteUnlessInHistory } from "@/server/history";

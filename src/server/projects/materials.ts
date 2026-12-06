@@ -22,17 +22,13 @@ import {
 import type { Locale } from "@/i18n/config";
 import { plannedQuantity } from "@/lib/materials";
 import { isFinished, reserves, type ProjectStatus } from "@/lib/projects";
+import { fromDecimal, maxQuantity, parseQuantity } from "@/lib/typed-numbers";
 import type { ItemUnit } from "@/lib/units";
 import type { WorkspaceContext, WorkspaceScope } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { isReserving, stockOf, type Stock } from "@/server/ledger/stock";
 import { refreshLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
-import {
-  fromDecimal,
-  maxQuantity,
-  parseQuantity,
-} from "@/server/typed-numbers";
 
 // A project's materials: its pattern's material slots, each mapped to the
 // variant used this time with a planned quantity, and extras the pattern

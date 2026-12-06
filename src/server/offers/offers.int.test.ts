@@ -43,6 +43,8 @@ const bunny = {
   description: "A floppy-eared bunny, 20 cm tall.",
   patternId: "",
   listedPrice: "35.50",
+  hourlyRate: "",
+  estimatedHours: "",
 };
 
 describe("creating an offer", () => {
@@ -284,6 +286,8 @@ describe("editing an offer", () => {
       description: "",
       patternId: pattern,
       listedPrice: "",
+      hourlyRate: "",
+      estimatedHours: "",
     });
 
     expect(result).toEqual({ ok: true, value: undefined });

@@ -2,15 +2,11 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 
 import { items, projectMaterials, transactions, variants } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
+import { fromDecimal, maxQuantity, parseQuantity } from "@/lib/typed-numbers";
 import { quantityDigits } from "@/lib/units";
 import type { WorkspaceScope } from "@/server/context";
 import { stockOf } from "@/server/ledger/stock";
 import { err, ok, type Result } from "@/server/result";
-import {
-  fromDecimal,
-  maxQuantity,
-  parseQuantity,
-} from "@/server/typed-numbers";
 
 import type { Supply } from "./materials";
 

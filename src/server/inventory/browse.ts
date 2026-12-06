@@ -12,10 +12,10 @@ import {
 } from "drizzle-orm";
 
 import { categories, categoryFields, items, variants } from "@/db/schema";
+import { fromDecimal } from "@/lib/typed-numbers";
 import type { WorkspaceContext } from "@/server/context";
 import { stockOf } from "@/server/ledger/stock";
 import { containing } from "@/server/search";
-import { fromDecimal } from "@/server/typed-numbers";
 
 import { getCategory } from "./categories";
 import { variantWithStock, type Item, type Variant } from "./items";

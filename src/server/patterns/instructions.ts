@@ -2,10 +2,10 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { Tx } from "@/db/client";
 import { patternParts, patternRows, patterns } from "@/db/schema";
+import { parseCount } from "@/lib/typed-numbers";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { err, ok, type Result } from "@/server/result";
-import { parseCount } from "@/server/typed-numbers";
 
 import {
   clampedPosition,

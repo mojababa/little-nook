@@ -1,6 +1,6 @@
 import type { Locale } from "@/i18n/config";
+import { maxQuantity, parseQuantity } from "@/lib/typed-numbers";
 import { err, ok, type Result } from "@/server/result";
-import { maxQuantity, parseQuantity } from "@/server/typed-numbers";
 
 // A variant runs low when its Available quantity drops to or below its
 // threshold: its own, or else its category's default. Without either it

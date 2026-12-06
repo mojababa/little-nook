@@ -1,6 +1,11 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 
-import { projectMaterials, projects, transactions } from "@/db/schema";
+import {
+  projectMaterials,
+  projects,
+  transactions,
+  variants,
+} from "@/db/schema";
 
 import { reservingStatuses } from "@/lib/projects";
 import { quantityDigits } from "@/lib/units";
@@ -33,6 +38,11 @@ const noStock: Stock = {
 
 const isPurchase = sql`${transactions.type} = 'purchase'`;
 
+/** All purchases' total price over their total quantity, per group. */
+const averageCost = sql<string | null>`
+  sum(${transactions.amount}) filter (where ${isPurchase})
+  / nullif(sum(${transactions.quantity}) filter (where ${isPurchase}), 0)`;
+
 /**
  * Looks up the stock of `variantIds`, derived from their transactions and
  * the reservations of the workspace's projects: what `stock(variantId)`
@@ -48,9 +58,7 @@ export async function stockOf(
       .select({
         variantId: transactions.variantId,
         onHand: sql<string>`sum(${transactions.quantity})`,
-        averageUnitCost: sql<string | null>`
-          sum(${transactions.amount}) filter (where ${isPurchase})
-          / nullif(sum(${transactions.quantity}) filter (where ${isPurchase}), 0)`,
+        averageUnitCost: averageCost,
       })
       .from(transactions)
       .where(
@@ -80,6 +88,35 @@ export async function stockOf(
     const available = Math.round((onHand - reserved) * scale) / scale;
     return { onHand, reserved, available, averageUnitCost };
   };
+}
+
+/**
+ * What one unit of each of `itemIds` cost on average, across all its
+ * variants' purchases, as `Stock.averageUnitCost` is for one variant: the
+ * typical cost of the item, whichever variant is used. Items not bought
+ * yet are left out.
+ */
+export async function averageCostOfItems(
+  ctx: WorkspaceScope,
+  itemIds: string[],
+): Promise<Map<string, number>> {
+  if (!itemIds.length) return new Map();
+  const rows = await ctx.db
+    .select({ itemId: variants.itemId, averageUnitCost: averageCost })
+    .from(transactions)
+    .innerJoin(variants, eq(variants.id, transactions.variantId))
+    .where(
+      and(
+        eq(transactions.workspaceId, ctx.workspaceId),
+        inArray(variants.itemId, itemIds),
+      ),
+    )
+    .groupBy(variants.itemId);
+  return new Map(
+    rows
+      .filter((row) => row.averageUnitCost !== null)
+      .map((row) => [row.itemId, Number(row.averageUnitCost)]),
+  );
 }
 
 /**

@@ -291,7 +291,14 @@
         "currencyLocked": "Your workspace has transactions recorded in {currency}, so its currency can no longer change.",
         "changeCurrency": "Change currency",
         "changingCurrency": "Changing…",
-        "currencyChanged": "Currency changed."
+        "currencyChanged": "Currency changed.",
+        "pricingTitle": "Pricing",
+        "pricingHint": "Offers work out a suggested price from these.",
+        "hourlyRate": "Hourly rate ({currency})",
+        "hourlyRateHint": "What an hour of your work is worth. Leave it blank until you decide.",
+        "markup": "Materials markup (%)",
+        "markupHint": "Added on top of what materials cost, e.g. 25 for 25%. Leave it blank for none.",
+        "savePricing": "Save pricing"
       },
       "security": {
         "title": "Password and sessions",
@@ -323,6 +330,8 @@
         "name-required": "Enter a name.",
         "invalid-currency": "Choose a currency from the list.",
         "currency-locked": "Transactions are recorded in the current currency, so it can no longer change.",
+        "invalid-hourly-rate": "Enter the hourly rate as an amount of 0 or more, like 15 or 12.50, with no thousands separator, or leave it blank.",
+        "invalid-markup": "Enter the markup as a percentage of 0 or more, like 25 or 12.5, with at most 2 decimals, or leave it blank.",
         "unsupported-file-type": "Choose a JPEG, PNG, WebP or GIF picture.",
         "file-too-large": "That picture is too big: it can be up to {imageMb} MB.",
         "upload-missing": "The upload didn't finish. Try again.",
@@ -1029,6 +1038,13 @@
       "noPatterns": "You have no patterns yet.",
       "listedPrice": "Listed price ({currency})",
       "listedPriceHint": "What you ask for one piece. Leave it blank until you decide.",
+      "hourlyRate": "Hourly rate ({currency})",
+      "hourlyRateHint": "What an hour of work on this offer is worth. Leave it blank to use your workspace's rate.",
+      "estimatedHours": "Hours to make one",
+      "estimatedHoursHint": "Leave it blank to use the estimate: the average time timed on finished projects from its pattern, or else the pattern's estimate.",
+      "suggestedPrice": "Suggested price: {price}",
+      "noSuggestedPrice": "No suggested price yet: it needs the hours to make one and an hourly rate.",
+      "useSuggestedPrice": "Use suggested price",
       "create": "Add offer",
       "creating": "Adding…",
       "save": "Save",
@@ -1044,6 +1060,42 @@
       "piecesHint": "Projects linked to this offer that are done and not sold yet. Link a project when you start it or when you mark it done.",
       "noPieces": "None ready: it's made to order."
     },
+    "pricing": {
+      "title": "Pricing",
+      "hint": "Estimated from the pattern's materials at what you paid for them on average, and the time one piece takes. The listed price is always yours to set.",
+      "materialCost": "Material cost",
+      "hours": "Hours to make",
+      "hourlyRate": "Hourly rate",
+      "markup": "Materials markup",
+      "costToMake": "Cost to make",
+      "suggestedPrice": "Suggested price",
+      "hoursValue": "{hours, number} h",
+      "markupValue": "{markup, number}%",
+      "hoursFrom": {
+        "offer": "set on this offer",
+        "projects": "average of {count, plural, one {# timed finished project} other {# timed finished projects}}",
+        "pattern": "the pattern's estimate"
+      },
+      "rateFrom": {
+        "offer": "set on this offer",
+        "workspace": "your workspace's"
+      },
+      "noHours": "Unknown: give the pattern an estimate, or set the hours on this offer.",
+      "noRate": "Not set: set your hourly rate in <link>Settings</link>.",
+      "needsHoursAndRate": "Needs the hours to make one and an hourly rate.",
+      "materials": "Materials",
+      "noPattern": "It has no pattern, so no materials are counted.",
+      "noMaterials": "Its pattern lists no materials.",
+      "slot": "{quantity} of {item}",
+      "itemVariant": "{item} · {variant}",
+      "typical": "{item} (average of its variants)",
+      "unboughtVariant": "{variant} was never bought, so this uses the average across the item's variants.",
+      "unpriced": {
+        "no-suggestion": "Not counted: the pattern suggests no item for it.",
+        "units-differ": "Not counted: its amount doesn't convert to the suggested item's unit.",
+        "never-bought": "Not counted: never bought, so there's no cost to go by."
+      }
+    },
     "photos": {
       "title": "Photos",
       "hint": "Pictures of the product for your catalogue. The cover shows in your list of offers."
@@ -1058,6 +1110,8 @@
     "errors": {
       "name-required": "Enter a name.",
       "invalid-price": "Enter the price as an amount of 0 or more, like 25 or 25.50, with no thousands separator, or leave it blank.",
+      "invalid-hourly-rate": "Enter the hourly rate as an amount of 0 or more, like 15 or 12.50, with no thousands separator, or leave it blank.",
+      "invalid-hours": "Enter the hours as a number above 0, like 6.5, with at most 2 decimals and no thousands separator, or leave it blank.",
       "pattern-not-found": "That pattern is archived or no longer exists. Reload the page and choose again.",
       "not-found": "It no longer exists. Reload the page.",
       "in-history": "A project is linked to it, so it can't be deleted. Archive it instead.",

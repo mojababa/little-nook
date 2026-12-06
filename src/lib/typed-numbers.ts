@@ -1,6 +1,8 @@
 import type { Locale } from "@/i18n/config";
-import { hoursDigits } from "@/lib/patterns";
-import { quantityDigits } from "@/lib/units";
+
+import { hoursDigits } from "./patterns";
+import { markupDigits } from "./pricing";
+import { quantityDigits } from "./units";
 
 // Numbers as users type them in forms, in their language.
 
@@ -57,6 +59,24 @@ export function parseHours(
   if (!decimal || decimal.negative) return undefined;
   const hours = `${decimal.whole}${decimal.fraction && `.${decimal.fraction}`}`;
   return Number(hours) > 0 ? hours : undefined;
+}
+
+/**
+ * The percentage typed in `input`, e.g. a markup, as stored. Undefined
+ * unless it is a plain number of 0 or more below 10 000, exact to
+ * `markupDigits` decimals.
+ */
+export function parsePercent(
+  input: string,
+  typedIn?: Locale,
+): string | undefined {
+  const decimal = parseExactDecimal(input, {
+    wholeDigits: 4,
+    digits: markupDigits,
+    typedIn,
+  });
+  if (!decimal || decimal.negative) return undefined;
+  return `${decimal.whole}${decimal.fraction && `.${decimal.fraction}`}`;
 }
 
 /** Counts of things, like stitches or pieces to make, are kept below this. */

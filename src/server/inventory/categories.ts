@@ -2,10 +2,10 @@ import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { categories, categoryFields, items, variants } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
+import { fromDecimal } from "@/lib/typed-numbers";
 import type { WorkspaceContext } from "@/server/context";
 import { refreshCategoryLowStock } from "@/server/notifications/notifications";
 import { err, ok, type Result } from "@/server/result";
-import { fromDecimal } from "@/server/typed-numbers";
 
 import { deleteUnlessInHistory } from "@/server/history";
 import { parseThreshold } from "./low-stock";

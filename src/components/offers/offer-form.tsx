@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useActionState, useId, useState } from "react";
 
 import {
@@ -17,7 +17,10 @@ import {
 } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { minorUnitDigits, type Currency } from "@/lib/currencies";
-import { editableNumber, fromMinorUnits } from "@/lib/money";
+import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
+import { hoursDigits } from "@/lib/patterns";
+import { priceOffer, type PricingInputs } from "@/lib/pricing";
+import { parseHours, parseMoney } from "@/lib/typed-numbers";
 import type { Offer } from "@/server/offers/offers";
 
 import { OfferFormError } from "./offer-form-error";
@@ -25,20 +28,33 @@ import { OfferFormError } from "./offer-form-error";
 const initialState: FormState = { error: null };
 
 /**
- * An offer's name, description, pattern and listed price: to add one, or
- * to edit `offer`'s. `patterns` are those it can be made from.
+ * An offer's name, description, pattern, listed price and its own hours
+ * and hourly rate: to add one, or to edit `offer`'s. `patterns` are those
+ * it can be made from. With `pricing`, the offer's saved price estimate,
+ * it suggests a price as the hours and rate are typed.
  */
 export function OfferForm({
   offer,
   patterns,
   currency,
+  pricing,
 }: {
   offer?: Offer;
   patterns: { id: string; name: string }[];
   currency: Currency;
+  pricing?: PricingInputs;
 }) {
   const t = useTranslations("Offers.offer");
   const locale = useLocale();
+  const format = useFormatter();
+  const digits = minorUnitDigits(currency);
+  /** `amount`, in minor units, as its field shows it. */
+  const editableMoney = (amount: number | null) =>
+    amount === null
+      ? ""
+      : editableNumber(fromMinorUnits(amount, currency), locale, {
+          max: digits,
+        });
   const [state, action, pending] = useActionState(
     offer ? updateOfferAction : createOfferAction,
     initialState,
@@ -54,17 +70,35 @@ export function OfferForm({
     name: offer?.name ?? "",
     description: offer?.description ?? "",
     patternId: offer?.pattern?.id ?? "",
-    listedPrice:
-      offer?.listedPrice == null
+    listedPrice: editableMoney(offer?.listedPrice ?? null),
+    hourlyRate: editableMoney(offer?.hourlyRate ?? null),
+    estimatedHours:
+      offer?.estimatedHours == null
         ? ""
-        : editableNumber(fromMinorUnits(offer.listedPrice, currency), locale, {
-            max: minorUnitDigits(currency),
-          }),
+        : editableNumber(offer.estimatedHours, locale, { max: hoursDigits }),
   }));
   const change =
     (name: keyof typeof details) => (event: { target: { value: string } }) =>
       setDetails({ ...details, [name]: event.target.value });
   const ids = { pattern: useId(), description: useId() };
+  // Worked out again as the hours and rate change, but only for the saved
+  // pattern: another one's materials and hours aren't known here. Read as
+  // the save reads them, so nothing is suggested for what it would refuse.
+  const typedRate = typed(details.hourlyRate, (text) =>
+    parseMoney(text, digits, locale),
+  );
+  const typedHours = typed(details.estimatedHours, (text) => {
+    const hours = parseHours(text, locale);
+    return hours === undefined ? undefined : Number(hours);
+  });
+  const suggestedPrice =
+    pricing &&
+    details.patternId === (offer?.pattern?.id ?? "") &&
+    typedRate !== undefined &&
+    typedHours !== undefined
+      ? priceOffer({ ...pricing, offerHours: typedHours, offerRate: typedRate })
+          .suggestedPrice
+      : undefined;
 
   return (
     <form action={action} className="flex flex-col gap-6">
@@ -110,14 +144,69 @@ export function OfferForm({
         </p>
       </div>
       <Field
-        label={t("listedPrice", { currency })}
-        hint={t("listedPriceHint")}
-        name="listedPrice"
+        label={t("estimatedHours")}
+        hint={t("estimatedHoursHint")}
+        name="estimatedHours"
         inputMode="decimal"
         autoComplete="off"
-        value={details.listedPrice}
-        onChange={change("listedPrice")}
+        value={details.estimatedHours}
+        onChange={change("estimatedHours")}
       />
+      <Field
+        label={t("hourlyRate", { currency })}
+        hint={t("hourlyRateHint")}
+        name="hourlyRate"
+        inputMode="decimal"
+        autoComplete="off"
+        value={details.hourlyRate}
+        onChange={change("hourlyRate")}
+      />
+      <div className="flex flex-col gap-2">
+        <Field
+          label={t("listedPrice", { currency })}
+          hint={t("listedPriceHint")}
+          name="listedPrice"
+          inputMode="decimal"
+          autoComplete="off"
+          value={details.listedPrice}
+          onChange={change("listedPrice")}
+        />
+        {/* Always there, so a change to the suggestion is announced. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p
+            className={
+              typeof suggestedPrice === "number"
+                ? "text-sm"
+                : "text-sm text-muted-foreground"
+            }
+            aria-live="polite"
+          >
+            {suggestedPrice === null && t("noSuggestedPrice")}
+            {typeof suggestedPrice === "number" &&
+              t("suggestedPrice", {
+                price: format.number(
+                  fromMinorUnits(suggestedPrice, currency),
+                  moneyFormat(currency),
+                ),
+              })}
+          </p>
+          {typeof suggestedPrice === "number" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setDetails({
+                  ...details,
+                  listedPrice: editableMoney(suggestedPrice),
+                })
+              }
+            >
+              {t("useSuggestedPrice")}
+            </Button>
+          )}
+        </div>
+      </div>
       <OfferFormError code={state.error} />
       <div>
         <Button type="submit" size="lg" className="h-10" disabled={pending}>
@@ -132,4 +221,15 @@ export function OfferForm({
       </div>
     </form>
   );
+}
+
+/**
+ * What a field holds, read by `parse`: null when it's blank, for none of
+ * the offer's own, and undefined when `parse` refuses it.
+ */
+function typed<T>(
+  text: string,
+  parse: (text: string) => T | undefined,
+): T | null | undefined {
+  return text.trim() ? parse(text) : null;
 }
