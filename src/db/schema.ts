@@ -283,11 +283,18 @@ export const transactions = pgTable(
     date: date({ mode: "string" }).notNull(),
     note: text(),
     /**
-     * For a consumption: the project that used the material. `set null`:
-     * a deleted project's materials were still used, so they stay off On
-     * hand.
+     * For a consumption: the project that used the material; for a sale,
+     * the project sold. `set null`: a deleted project's materials were
+     * still used, so they stay off On hand, and its sale still earned.
      */
     projectId: uuid().references(() => projects.id, { onDelete: "set null" }),
+    /**
+     * For a sale: the offer the project sold was a piece of, if any. `no
+     * action`, so an offer with sales can only be archived (docs/adr/0001).
+     */
+    offerId: uuid().references(() => offers.id),
+    /** For a sale: who bought it; null when not given. */
+    buyer: text(),
     /**
      * For a consumption: the variant's average unit cost when the project
      * was finished, in minor units (may have a fraction), frozen so later
@@ -300,6 +307,7 @@ export const transactions = pgTable(
     index().on(table.workspaceId),
     index().on(table.variantId),
     index().on(table.projectId),
+    index().on(table.offerId),
     check(
       "ledger_transactions_purchase_check",
       sql`${table.type} <> 'purchase' or (${table.variantId} is not null and ${table.quantity} > 0 and ${table.amount} >= 0)`,
@@ -322,6 +330,15 @@ export const transactions = pgTable(
     check(
       "ledger_transactions_unit_cost_check",
       sql`${table.type}::text = 'consumption' or ${table.unitCost} is null`,
+    ),
+    check(
+      "ledger_transactions_sale_check",
+      sql`${table.type}::text <> 'sale' or (${table.variantId} is null and ${table.quantity} is null and ${table.amount} is not null and ${table.amount} >= 0)`,
+    ),
+    // Only a sale has an offer and a buyer.
+    check(
+      "ledger_transactions_sale_fields_check",
+      sql`${table.type}::text = 'sale' or (${table.offerId} is null and ${table.buyer} is null)`,
     ),
   ],
 );

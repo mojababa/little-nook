@@ -36,6 +36,7 @@ import {
 } from "@/server/projects/materials";
 import { getProjectConsumption } from "@/server/projects/consumption";
 import { getProject } from "@/server/projects/projects";
+import { getProjectSale } from "@/server/projects/sales";
 import { getWorkTime, runningTimer } from "@/server/projects/work-sessions";
 import { requireWorkspaceContext } from "@/server/session";
 
@@ -80,6 +81,7 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
     materials,
     choices,
     consumption,
+    sale,
   ] = await Promise.all([
     getProject(ctx, id),
     getWorkspace(ctx),
@@ -89,6 +91,7 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
     getProjectMaterials(ctx, id),
     getVariantChoices(ctx),
     getProjectConsumption(ctx, id),
+    getProjectSale(ctx, id),
   ]);
   if (!project || !workTime) notFound();
   // The maker's own cover photo, else the pattern's cover.
@@ -114,6 +117,20 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
         moneyFormat(workspace.currency),
       ),
     },
+    sale && {
+      term: t("project.sold"),
+      value: t("project.soldValue", {
+        price: format.number(
+          fromMinorUnits(sale.amount, workspace.currency),
+          moneyFormat(workspace.currency),
+        ),
+        date: format.dateTime(startOfDay(sale.date), {
+          dateStyle: "long",
+          timeZone: "UTC",
+        }),
+      }),
+    },
+    sale?.buyer && { term: t("project.soldTo"), value: sale.buyer },
   ].filter((fact) => !!fact);
 
   return (

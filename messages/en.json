@@ -772,7 +772,6 @@
       "sold": "Sold"
     },
     "emptyColumn": "Nothing here.",
-    "comingSoonColumn": "Selling projects is on its way.",
     "dragHint": "Drag a card to another column to move it. On a project's page you can also pick its column.",
     "cardDue": "Due {date}",
     "cardFor": "For {client}",
@@ -816,6 +815,9 @@
       "client": "Client",
       "due": "Due",
       "price": "Agreed price",
+      "sold": "Sold",
+      "soldValue": "{price} on {date}",
+      "soldTo": "Bought by",
       "noNotes": "No notes yet.",
       "overview": "Overview",
       "instructions": "Instructions",
@@ -833,6 +835,7 @@
       "offer-not-found": "That offer is archived or no longer exists. Reload the page and choose again.",
       "invalid-due-date": "Enter the due date as a date, or leave it blank.",
       "invalid-price": "Enter the price as an amount of 0 or more, like 25 or 25.50, with no thousands separator, or leave it blank.",
+      "invalid-sale-price": "Enter the price it sold for: an amount of 0 or more, like 25 or 25.50, with no thousands separator.",
       "invalid-status": "That column doesn't exist. Reload the page.",
       "move-not-allowed": "A project can't move there from its column.",
       "not-found": "It no longer exists. Reload the page.",
@@ -984,6 +987,26 @@
       "confirming": "Reopening…",
       "cancel": "Cancel"
     },
+    "sell": {
+      "title": "Sell {name}",
+      "intro": "Record what it sold for: it's added to your income as a sale.",
+      "introOffer": "Record what it sold for: it's added to your income as a sale, and leaves the finished stock of {offer}.",
+      "price": "Price ({currency})",
+      "priceHint": "Filled in with the price agreed with the client, or else the offer's listed price.",
+      "date": "Sold on",
+      "buyer": "Buyer",
+      "buyerPlaceholder": "Optional: who bought it",
+      "confirm": "Mark as sold",
+      "confirming": "Saving…",
+      "cancel": "Cancel"
+    },
+    "unsell": {
+      "title": "Move {name} back to Done?",
+      "body": "Its sale ({price}) is deleted from your income, and it's Done again.",
+      "confirm": "Move back",
+      "confirming": "Moving…",
+      "cancel": "Cancel"
+    },
     "consumption": {
       "title": "Materials used",
       "total": "Actual material cost",
@@ -1055,6 +1078,8 @@
       "archivedPattern": "archived",
       "noDescription": "No description yet.",
       "startProject": "Start a project",
+      "sell": "Sell a piece",
+      "sellHint": "Selling takes the piece in stock longest: {name}.",
       "archivedNotice": "This offer is archived: it's hidden from your offers and takes no new pieces, but it's kept for the projects linked to it.",
       "pieces": "Finished pieces",
       "piecesHint": "Projects linked to this offer that are done and not sold yet. Link a project when you start it or when you mark it done.",
@@ -1105,7 +1130,7 @@
       "restore": "Restore",
       "delete": "Delete",
       "confirmDelete": "Delete this offer with its photos? This can't be undone.",
-      "hint": "Archive hides it but keeps it for the projects linked to it. Delete removes it for good, and only works for offers no project is linked to."
+      "hint": "Archive hides it but keeps it for the projects and sales linked to it. Delete removes it for good, and only works for offers no project or sale is linked to."
     },
     "errors": {
       "name-required": "Enter a name.",
@@ -1114,7 +1139,7 @@
       "invalid-hours": "Enter the hours as a number above 0, like 6.5, with at most 2 decimals and no thousands separator, or leave it blank.",
       "pattern-not-found": "That pattern is archived or no longer exists. Reload the page and choose again.",
       "not-found": "It no longer exists. Reload the page.",
-      "in-history": "A project is linked to it, so it can't be deleted. Archive it instead.",
+      "in-history": "A project or sale is linked to it, so it can't be deleted. Archive it instead.",
       "unsupported-file-type": "Only JPEG, PNG, WebP or GIF images can be added as photos.",
       "file-too-large": "That photo is too big: it can be up to {imageMb} MB.",
       "upload-missing": "The upload didn't finish. Try again.",
@@ -1149,7 +1174,8 @@
       "adjustment": "Adjustment",
       "other_expense": "Other expense",
       "other_income": "Other income",
-      "consumption": "Consumption"
+      "consumption": "Consumption",
+      "sale": "Sale"
     },
     "typeNames": {
       "other_expense": "other expense",
@@ -1169,6 +1195,7 @@
     "empty": "Nothing recorded yet. Restocks from Inventory and the expenses and income you add show up here.",
     "noMatches": "No transactions match these filters.",
     "edit": "Edit",
+    "boughtBy": "Bought by {buyer}",
     "other": {
       "expenseIntro": "Money paid for anything but supplies, like shipping or a market fee. Record yarn and other supplies you buy as a restock in Inventory.",
       "incomeIntro": "Money received for anything but a sale, like a tip.",
@@ -1204,7 +1231,7 @@
       "invalid-quantity": "Enter a quantity above 0, with at most 3 decimals and no thousands separator.",
       "invalid-price": "Enter the price as an amount of 0 or more, like 1500.50, without a thousands separator.",
       "not-found": "It no longer exists. Reload the page.",
-      "from-project": "A project recorded this. Move the project back to In progress to undo it."
+      "from-project": "A project recorded this. Move the project back to undo it: to In progress for what it used, or to Done for its sale."
     }
   }
 }

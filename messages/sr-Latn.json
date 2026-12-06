@@ -772,7 +772,6 @@
       "sold": "Prodato"
     },
     "emptyColumn": "Ovde nema ničega.",
-    "comingSoonColumn": "Prodaja projekata stiže uskoro.",
     "dragHint": "Prevuci karticu u drugu kolonu da je pomeriš. Kolonu možeš izabrati i na stranici projekta.",
     "cardDue": "Rok {date}",
     "cardFor": "Za: {client}",
@@ -816,6 +815,9 @@
       "client": "Klijent",
       "due": "Rok",
       "price": "Dogovorena cena",
+      "sold": "Prodat",
+      "soldValue": "{price}, {date}",
+      "soldTo": "Kupac",
       "noNotes": "Još nema beleški.",
       "overview": "Pregled",
       "instructions": "Uputstvo",
@@ -833,6 +835,7 @@
       "offer-not-found": "Ta ponuda je arhivirana ili više ne postoji. Osveži stranicu i izaberi ponovo.",
       "invalid-due-date": "Unesi rok kao datum, ili ostavi prazno.",
       "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 25 ili 25,50, bez razdvajača hiljada, ili ostavi prazno.",
+      "invalid-sale-price": "Unesi cenu po kojoj je prodat: iznos od 0 ili više, npr. 25 ili 25,50, bez razdvajača hiljada.",
       "invalid-status": "Ta kolona ne postoji. Osveži stranicu.",
       "move-not-allowed": "Projekat ne može da pređe tamo iz svoje kolone.",
       "not-found": "Ovo više ne postoji. Osveži stranicu.",
@@ -984,6 +987,26 @@
       "confirming": "Otvara se…",
       "cancel": "Otkaži"
     },
+    "sell": {
+      "title": "Prodaja: {name}",
+      "intro": "Zabeleži po kojoj ceni je prodat: dodaje se u prihode kao prodaja.",
+      "introOffer": "Zabeleži po kojoj ceni je prodat: dodaje se u prihode kao prodaja i izlazi iz gotovih komada ponude {offer}.",
+      "price": "Cena ({currency})",
+      "priceHint": "Popunjeno cenom dogovorenom s klijentom, ili cenom iz ponude.",
+      "date": "Datum prodaje",
+      "buyer": "Kupac",
+      "buyerPlaceholder": "Opciono: ko ga je kupio",
+      "confirm": "Označi kao prodato",
+      "confirming": "Čuva se…",
+      "cancel": "Otkaži"
+    },
+    "unsell": {
+      "title": "Vratiti {name} među završene?",
+      "body": "Njegova prodaja ({price}) briše se iz prihoda, a projekat je ponovo završen.",
+      "confirm": "Vrati",
+      "confirming": "Vraća se…",
+      "cancel": "Otkaži"
+    },
     "consumption": {
       "title": "Iskorišćen materijal",
       "total": "Stvarni trošak materijala",
@@ -1055,6 +1078,8 @@
       "archivedPattern": "arhivirana",
       "noDescription": "Još nema opisa.",
       "startProject": "Započni projekat",
+      "sell": "Prodaj komad",
+      "sellHint": "Prodaje se komad koji je najduže među gotovima: {name}.",
       "archivedNotice": "Ova ponuda je arhivirana: skrivena je iz ponuda i ne prima nove komade, ali ostaje za projekte povezane s njom.",
       "pieces": "Gotovi komadi",
       "piecesHint": "Projekti povezani s ovom ponudom koji su završeni, a još nisu prodati. Projekat povežeš kad ga započneš ili kad ga označiš kao završen.",
@@ -1105,7 +1130,7 @@
       "restore": "Vrati",
       "delete": "Obriši",
       "confirmDelete": "Obrisati ovu ponudu sa njenim fotografijama? Ovo se ne može poništiti.",
-      "hint": "Arhiviranje je skriva, ali je čuva za projekte povezane s njom. Brisanje je uklanja zauvek i radi samo za ponude s kojima nije povezan nijedan projekat."
+      "hint": "Arhiviranje je skriva, ali je čuva za projekte i prodaje povezane s njom. Brisanje je uklanja zauvek i radi samo za ponude s kojima nije povezan nijedan projekat ni prodaja."
     },
     "errors": {
       "name-required": "Unesi naziv.",
@@ -1114,7 +1139,7 @@
       "invalid-hours": "Unesi sate kao broj veći od 0, npr. 6,5, sa najviše 2 decimale i bez razdvajača hiljada, ili ostavi prazno.",
       "pattern-not-found": "Ta šema je arhivirana ili više ne postoji. Osveži stranicu i izaberi ponovo.",
       "not-found": "Ovo više ne postoji. Osveži stranicu.",
-      "in-history": "S njom je povezan projekat, pa se ne može obrisati. Arhiviraj je.",
+      "in-history": "S njom je povezan projekat ili prodaja, pa se ne može obrisati. Arhiviraj je.",
       "unsupported-file-type": "Kao fotografiju možeš dodati samo sliku u formatu JPEG, PNG, WebP ili GIF.",
       "file-too-large": "Fotografija je prevelika: može imati do {imageMb} MB.",
       "upload-missing": "Otpremanje nije završeno. Pokušaj ponovo.",
@@ -1149,7 +1174,8 @@
       "adjustment": "Ispravka",
       "other_expense": "Ostali trošak",
       "other_income": "Ostali prihod",
-      "consumption": "Potrošnja"
+      "consumption": "Potrošnja",
+      "sale": "Prodaja"
     },
     "typeNames": {
       "other_expense": "ostali trošak",
@@ -1169,6 +1195,7 @@
     "empty": "Još ništa nije zabeleženo. Ovde se pojavljuju nabavke iz zaliha i troškovi i prihodi koje dodaš.",
     "noMatches": "Nijedna transakcija ne odgovara ovim filterima.",
     "edit": "Izmeni",
+    "boughtBy": "Kupac: {buyer}",
     "other": {
       "expenseIntro": "Novac plaćen za bilo šta osim materijala, npr. poštarina ili kotizacija za sajam. Kupljenu vunu i ostali materijal zabeleži kao dopunu u zalihama.",
       "incomeIntro": "Novac primljen za bilo šta osim prodaje, npr. bakšiš.",
@@ -1204,7 +1231,7 @@
       "invalid-quantity": "Unesi količinu veću od 0, sa najviše 3 decimale i bez tačke za hiljade.",
       "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 1500,50, bez tačke za hiljade.",
       "not-found": "Ovo više ne postoji. Osveži stranicu.",
-      "from-project": "Ovo je zabeležio projekat. Vrati projekat u izradu da ga poništiš."
+      "from-project": "Ovo je zabeležio projekat. Vrati projekat nazad da ga poništiš: u izradu za ono što je iskoristio, ili među završene za prodaju."
     }
   }
 }

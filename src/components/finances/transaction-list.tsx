@@ -41,7 +41,7 @@ function TransactionEntry({
 }) {
   const t = useTranslations();
   const format = useFormatter();
-  const { stock, quantity, amount, note } = transaction;
+  const { stock, quantity, amount, project, buyer, note } = transaction;
   const date = format.dateTime(startOfDay(transaction.date), {
     dateStyle: "medium",
     timeZone: "UTC",
@@ -66,6 +66,17 @@ function TransactionEntry({
               </Link>
             </>
           )}
+          {project && (
+            <>
+              {" · "}
+              <Link
+                href={`/projects/${project.id}`}
+                className="underline-offset-4 hover:underline"
+              >
+                {project.name}
+              </Link>
+            </>
+          )}
         </span>
         {stock && quantity !== null && (
           <span
@@ -86,6 +97,7 @@ function TransactionEntry({
         <span className="text-xs text-muted-foreground">
           {date}
           {stock && ` · ${stock.categoryName}`}
+          {buyer && ` · ${t("Finances.boughtBy", { buyer })}`}
           {note && ` · ${note}`}
         </span>
       </div>

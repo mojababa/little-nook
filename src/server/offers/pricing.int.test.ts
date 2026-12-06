@@ -1,4 +1,3 @@
-import { eq } from "drizzle-orm";
 import { describe, expect } from "vitest";
 
 import { createTestFileStore } from "@tests/integration/file-store";
@@ -8,7 +7,6 @@ import {
   test as base,
 } from "@tests/integration/fixtures";
 
-import { projects } from "@/db/schema";
 import type { MemberContext } from "@/server/accounts/workspace-context";
 import { setWorkspacePricing } from "@/server/accounts/workspaces";
 import type { StorageContext } from "@/server/files/files";
@@ -518,11 +516,14 @@ describe("the hours an offer's piece takes", () => {
     ]);
     await finish(ctx, first);
     await finish(ctx, second);
-    // Sold pieces count too; selling isn't built yet, so set it directly.
-    await ctx.db
-      .update(projects)
-      .set({ status: "sold" })
-      .where(eq(projects.id, second));
+    // Sold pieces count too.
+    expect(
+      await moveProject(ctx, {
+        id: second,
+        to: "sold",
+        sale: { price: "40", buyer: "" },
+      }),
+    ).toMatchObject({ ok: true, value: { moved: true } });
     // Other patterns' projects don't.
     const other = await timedProject(ctx, await newPattern(ctx), [
       ["15:00", "20:00"],

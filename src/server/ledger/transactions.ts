@@ -16,7 +16,6 @@ import {
   isOther,
   projectTypes,
   type OtherType,
-  type ProjectType,
   type StockType,
 } from "@/lib/transaction-types";
 import { maxQuantity, parseMoney, parseQuantity } from "@/lib/typed-numbers";
@@ -370,7 +369,8 @@ function validateDated(
 /** A change to a variant's stock. */
 export type Transaction = {
   id: string;
-  type: StockType | ProjectType;
+  /** A sale changes no stock, so never shows here. */
+  type: StockType | "consumption";
   /** The change to On hand, in the item's unit: negative for less stock. */
   quantity: number;
   /**
@@ -418,7 +418,7 @@ export async function listVariantTransactions(
   return rows.map(({ projectId, projectName, ...row }) => ({
     ...row,
     // Only stock changes refer to a variant (the table's checks).
-    type: row.type as StockType | ProjectType,
+    type: row.type as StockType | "consumption",
     quantity: Number(row.quantity),
     project: projectId === null ? null : { id: projectId, name: projectName! },
   }));

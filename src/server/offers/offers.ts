@@ -302,7 +302,8 @@ async function setOfferArchived(
 
 /**
  * Deletes the offer with its photos. Refused when history (a project
- * linked to it) refers to it: archive it instead.
+ * linked to it, or a sale of one of its pieces) refers to it: archive it
+ * instead.
  */
 export function deleteOffer(ctx: StorageContext, id: string) {
   return deleteUnlessInHistory(

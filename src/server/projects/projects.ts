@@ -56,6 +56,17 @@ import {
   type UsedInput,
 } from "./consumption";
 import { partProgress } from "./progress";
+import {
+  deleteSale,
+  getProjectSale,
+  recordSale,
+  saleTerms,
+  validateSale,
+  type SaleError,
+  type SaleInput,
+  type SaleTerms,
+  type ValidSale,
+} from "./sales";
 
 import {
   patternSnapshot,
@@ -286,20 +297,26 @@ export type MoveInput = {
   /** The board column to move to. */
   to: string;
   /**
-   * For reopening a finished project: that the user confirmed it.
-   * Finishing is confirmed by `used` instead.
+   * For reopening a finished project, or taking back a sale: that the user
+   * confirmed it. Finishing is confirmed by `used` instead, and selling by
+   * `sale`.
    */
   confirmed?: boolean;
   /** For finishing: how much of each of its materials was used. */
   used?: UsedInput[];
-  /** For finishing: the day it was finished, `YYYY-MM-DD`; today if blank. */
+  /**
+   * For finishing or selling: the day it was finished or sold,
+   * `YYYY-MM-DD`; today if blank.
+   */
   date?: string;
+  /** For selling: its price and buyer. */
+  sale?: SaleInput;
   /**
    * For finishing: the offer it is a piece of, blank for none. Left out,
    * it stays linked as it is.
    */
   offerId?: string;
-  /** The language the quantities were typed in. */
+  /** The language the quantities and price were typed in. */
   typedIn?: Locale;
 };
 
@@ -319,6 +336,18 @@ export type MoveConfirmation =
        */
       kind: "reopen";
       materialCost: number;
+    }
+  | ({
+      /** Its price, date and buyer, prefilled from its terms. */
+      kind: "sell";
+    } & SaleTerms)
+  | {
+      /**
+       * That moving it back to Done deletes its sale: its price (in minor
+       * units) is no longer earned, and it is back in its offer's stock.
+       */
+      kind: "unsell";
+      price: number;
     };
 
 /**
@@ -335,7 +364,8 @@ export type MoveError =
   | "move-not-allowed"
   | "invalid-date"
   | "offer-not-found"
-  | ConsumptionError;
+  | ConsumptionError
+  | SaleError;
 
 /**
  * Moves the project to the board column `to`, as the project state
@@ -351,6 +381,10 @@ export type MoveError =
  * confirmed: until then the outcome says what to ask. Finishing may also
  * link it to the offer it is a piece of, or unlink it: a Done piece counts
  * as its offer's finished stock.
+ *
+ * Selling it (Done to Sold) records a Sale transaction for the price
+ * confirmed, linked to it and its offer, so it leaves the offer's finished
+ * stock; moving it back to Done deletes the sale. Both are confirmed too.
  */
 export async function moveProject(
   ctx: WorkspaceContext,
@@ -360,7 +394,15 @@ export async function moveProject(
   if (!isProjectStatus(to)) return err("invalid-status");
   if (!isId(id)) return err("not-found");
   const date = input.date?.trim() || today();
-  if (to === "done" && !isCalendarDate(date)) return err("invalid-date");
+  if ((to === "done" || to === "sold") && !isCalendarDate(date)) {
+    return err("invalid-date");
+  }
+  let sale: ValidSale | undefined;
+  if (to === "sold" && input.sale) {
+    const valid = await validateSale(ctx, input.sale, input.typedIn);
+    if (!valid.ok) return valid;
+    sale = valid.value;
+  }
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const [project] = await tx
@@ -380,7 +422,32 @@ export async function moveProject(
     if (!canMove(from, to)) return err("move-not-allowed");
 
     let changed: string[] = [];
-    if (to === "done") {
+    if (to === "sold") {
+      if (!sale) {
+        return ok({
+          moved: false as const,
+          confirm: {
+            kind: "sell" as const,
+            ...(await saleTerms(scope, id)),
+          },
+        });
+      }
+      await recordSale(scope, {
+        projectId: id,
+        offerId: project.offerId,
+        sale,
+        date,
+      });
+    } else if (from === "sold") {
+      if (!input.confirmed) {
+        const recorded = await getProjectSale(scope, id);
+        return ok({
+          moved: false as const,
+          confirm: { kind: "unsell" as const, price: recorded?.amount ?? 0 },
+        });
+      }
+      await deleteSale(scope, id);
+    } else if (to === "done") {
       const materials = await finishMaterials(scope, id);
       if (!input.used) {
         return ok({
