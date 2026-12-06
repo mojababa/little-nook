@@ -3,6 +3,8 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import type { Currency } from "@/lib/currencies";
+import { getWorkspace } from "@/server/accounts/workspaces";
 import type {
   PreparedUpload,
   Upload,
@@ -28,6 +30,7 @@ import {
   duplicateProject,
   moveProject,
   updateProjectDetails,
+  type MoveConfirmation,
 } from "@/server/projects/projects";
 import {
   addWorkSession,
@@ -117,17 +120,65 @@ export async function updateProjectAction(
   redirect(`/projects/${id}`);
 }
 
-/** Moves the project `id` to the board column `to`. */
+export type MoveState = FormState & {
+  /** A move asked for that the user has to confirm first: what to ask. */
+  confirm?: {
+    id: string;
+    to: string;
+    confirmation: MoveConfirmation;
+    currency: Currency;
+  };
+};
+
+/**
+ * Moves the project `id` to the board column `to`. A move that changes
+ * transactions comes back to be confirmed first: then `confirmed` is sent,
+ * or, for finishing, `finishing` with `used.<material id>` for each of its
+ * materials and the `date`. A confirmation refused stays to be confirmed.
+ */
 export async function moveProjectAction(
-  _previous: FormState,
+  previous: MoveState,
   form: FormData,
-): Promise<FormState> {
+): Promise<MoveState> {
   const ctx = await requireWorkspaceContext();
+  const { locale } = await requireUser();
+  const id = text(form, "id");
+  const to = text(form, "to");
+  const finishing = form.has("finishing");
+  const confirming = finishing || form.get("confirmed") === "1";
+  const used = finishing
+    ? [...form.entries()].flatMap(([name, quantity]) =>
+        name.startsWith("used.")
+          ? [
+              {
+                materialId: name.slice("used.".length),
+                quantity: String(quantity),
+              },
+            ]
+          : [],
+      )
+    : undefined;
   const result = await moveProject(ctx, {
-    id: text(form, "id"),
-    to: text(form, "to"),
+    id,
+    to,
+    confirmed: confirming,
+    used,
+    date: text(form, "date"),
+    typedIn: locale,
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) {
+    return {
+      error: result.error,
+      confirm: confirming ? previous.confirm : undefined,
+    };
+  }
+  if (!result.value.moved) {
+    const { currency } = await getWorkspace(ctx);
+    return {
+      error: null,
+      confirm: { id, to, confirmation: result.value.confirm, currency },
+    };
+  }
   refresh();
   return { error: null, shortfalls: result.value.shortfalls };
 }

@@ -7,6 +7,6 @@ We considered creating reservation rows on the move to In progress and deleting 
 **Consequences**
 
 - Services still act on the change: moving a project in or out of the reserving statuses, changing a material, or deleting a project refreshes the low-stock alerts of the variants involved, and reports shortfalls (`projectShortfalls`) as a warning in its result. Over-reserving is never refused, so Available may be below 0.
-- Marking a project Done (a later ticket) releases its reservations simply by leaving the reserving statuses; its Consumption transactions then lower On hand instead. Moving it back re-reserves the same way.
+- Marking a project Done releases its reservations simply by leaving the reserving statuses; its Consumption transactions (`src/server/projects/consumption.ts`) then lower On hand instead. Moving it back deletes them and re-reserves the same way. A finished project's materials can't change, so reopening it reserves exactly what it did before.
 - Project materials are history to the inventory (docs/adr/0001): they refer to their slot's category and their variant with `no action` foreign keys and belong to the workspace directly.
 - There is no reservation history: once released, a reservation leaves no trace beyond the project material itself.

@@ -292,6 +292,7 @@ describe("listVariantTransactions", () => {
         amount: null,
         date: "2026-11-20",
         note: null,
+        project: null,
       },
       {
         id: expect.any(String),
@@ -300,6 +301,7 @@ describe("listVariantTransactions", () => {
         amount: 350,
         date: "2026-11-01",
         note: null,
+        project: null,
       },
       {
         id: expect.any(String),
@@ -308,6 +310,7 @@ describe("listVariantTransactions", () => {
         amount: 640,
         date: "2026-10-05",
         note: "Market stall",
+        project: null,
       },
     ]);
   });
@@ -350,6 +353,7 @@ describe("updateTransaction", () => {
       amount: 600,
       date: "2026-10-30",
       note: "Two bags, not one",
+      project: null,
     });
   });
 
@@ -535,6 +539,7 @@ describe("recordCount", () => {
       amount: null,
       date: "2026-11-20",
       note: "Counted the drawer",
+      project: null,
     });
   });
 

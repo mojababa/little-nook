@@ -367,8 +367,8 @@ describe("moving a project on the board", () => {
   test("refuses moves the state machine doesn't allow", async ({ ctx }) => {
     const id = await newProject(ctx, { name: "Scarf" });
 
-    // Paused is only reached from In progress; Done and Sold record
-    // transactions, which aren't there yet.
+    // Paused and Done are only reached once work has started; Sold only
+    // from Done.
     for (const to of ["paused", "done", "sold"]) {
       expect(await moveProject(ctx, { id, to })).toEqual({
         ok: false,
@@ -378,7 +378,7 @@ describe("moving a project on the board", () => {
     // Dropped back in its own column: nothing changes.
     expect(await moveProject(ctx, { id, to: "wishlist" })).toEqual({
       ok: true,
-      value: { shortfalls: [] },
+      value: { moved: true, shortfalls: [] },
     });
     expect(await moveProject(ctx, { id, to: "finished" })).toEqual({
       ok: false,

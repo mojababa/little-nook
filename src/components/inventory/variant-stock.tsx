@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
 import { startOfDay } from "@/lib/dates";
 import { minorUnitDigits, type Currency } from "@/lib/currencies";
 import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
+import { isFromProject, type StockType } from "@/lib/transaction-types";
 import { quantityDigits, type ItemUnit } from "@/lib/units";
 import type { Variant } from "@/server/inventory/items";
 import type { Transaction } from "@/server/ledger/transactions";
@@ -96,7 +98,16 @@ export function VariantStock({
                 transaction={transaction}
                 unit={unit}
                 currency={currency}
-                editable={toEditable(transaction, currency, locale)}
+                editable={
+                  // A project changes what it recorded, by moving.
+                  isFromProject(transaction.type)
+                    ? null
+                    : toEditable(
+                        { ...transaction, type: transaction.type },
+                        currency,
+                        locale,
+                      )
+                }
               />
             ))}
           </ul>
@@ -154,7 +165,8 @@ function HistoryEntry({
   transaction: Transaction;
   unit: ItemUnit;
   currency: Currency;
-  editable: EditableTransaction;
+  /** Null for one a project recorded, which isn't edited here. */
+  editable: EditableTransaction | null;
 }) {
   const t = useTranslations("Inventory");
   const format = useFormatter();
@@ -188,21 +200,37 @@ function HistoryEntry({
           })}
           {transaction.note && ` · ${transaction.note}`}
         </span>
+        {isFromProject(transaction.type) && (
+          <span className="text-xs text-muted-foreground">
+            {transaction.project ? (
+              <Link
+                href={`/projects/${transaction.project.id}`}
+                className="underline underline-offset-4"
+              >
+                {t("stock.usedFor", { project: transaction.project.name })}
+              </Link>
+            ) : (
+              t("stock.usedForDeleted")
+            )}
+          </span>
+        )}
       </div>
-      <StockDialog
-        target={{ edit: editable }}
-        unit={unit}
-        currency={currency}
-        label={t("stock.edit")}
-        variant="ghost"
-      />
+      {editable && (
+        <StockDialog
+          target={{ edit: editable }}
+          unit={unit}
+          currency={currency}
+          label={t("stock.edit")}
+          variant="ghost"
+        />
+      )}
     </li>
   );
 }
 
 /** What the edit form starts from: numbers as typed in `locale`. */
 export function toEditable(
-  transaction: Transaction,
+  transaction: Omit<Transaction, "type" | "project"> & { type: StockType },
   currency: Currency,
   locale: string,
 ): EditableTransaction {

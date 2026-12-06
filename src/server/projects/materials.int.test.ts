@@ -428,9 +428,12 @@ async function buy(ctx: StorageContext, variantId: string, quantity: string) {
   );
 }
 
-/** Moves the project, expecting the move to go through. */
+/** Moves the project, expecting the move to go through: its shortfalls. */
 async function move(ctx: StorageContext, id: string, to: string) {
-  return value(await moveProject(ctx, { id, to }));
+  const outcome = value(await moveProject(ctx, { id, to }));
+  if (!outcome.moved)
+    throw new Error(`Asks to confirm: ${outcome.confirm.kind}`);
+  return { shortfalls: outcome.shortfalls };
 }
 
 /**

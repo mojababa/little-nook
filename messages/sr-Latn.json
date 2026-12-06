@@ -474,7 +474,8 @@
       "variant-archived": "Arhivirano je. Vrati ga, pa beleži stanje.",
       "count-unchanged": "Toliko je već na stanju, pa nema šta da se ispravi.",
       "invalid-threshold": "Unesi prag niskog stanja od 0 ili više, sa najviše 3 decimale i bez tačke za hiljade, ili ga ostavi prazno.",
-      "invalid-amount": "Unesi iznos veći od 0, npr. 1500,50, bez tačke za hiljade."
+      "invalid-amount": "Unesi iznos veći od 0, npr. 1500,50, bez tačke za hiljade.",
+      "from-project": "Ovo je zabeležio projekat. Vrati projekat u izradu da ga poništiš."
     },
     "perUnit": {
       "piece": "{cost} po komadu",
@@ -518,13 +519,16 @@
       "removed": "−{quantity}",
       "types": {
         "purchase": "Nabavka",
-        "adjustment": "Ispravka"
+        "adjustment": "Ispravka",
+        "consumption": "Potrošnja"
       },
       "typeNames": {
         "purchase": "nabavka",
         "adjustment": "ispravka"
       },
-      "archivedNotice": "Ova varijanta, njena stavka ili kategorija je arhivirana, pa ne prima novo stanje. Vrati je, pa je dopuni. Istorija se i dalje može ispraviti."
+      "archivedNotice": "Ova varijanta, njena stavka ili kategorija je arhivirana, pa ne prima novo stanje. Vrati je, pa je dopuni. Istorija se i dalje može ispraviti.",
+      "usedFor": "Iskorišćeno za {project}",
+      "usedForDeleted": "Iskorišćeno za obrisan projekat"
     },
     "lowStock": "Nisko stanje",
     "lowStockOnly": "Samo nisko stanje",
@@ -759,7 +763,7 @@
       "sold": "Prodato"
     },
     "emptyColumn": "Ovde nema ničega.",
-    "comingSoonColumn": "Označavanje projekata kao završenih i prodatih stiže uskoro.",
+    "comingSoonColumn": "Prodaja projekata stiže uskoro.",
     "dragHint": "Prevuci karticu u drugu kolonu da je pomeriš. Kolonu možeš izabrati i na stranici projekta.",
     "cardDue": "Rok {date}",
     "cardFor": "Za: {client}",
@@ -833,7 +837,11 @@
       "variant-not-found": "Taj materijal je arhiviran, više ne postoji ili nije vrste koja je ovde potrebna. Osveži stranicu i izaberi ponovo.",
       "invalid-quantity": "Unesi količinu veću od 0, sa najviše 3 decimale i bez tačke za hiljade.",
       "variant-required": "Dodatni materijal mora imati izabranu stavku iz inventara. Umesto toga ga ukloni.",
-      "from-pattern": "Ovaj materijal potiče iz šeme, pa ostaje: umesto toga poništi izbor."
+      "from-pattern": "Ovaj materijal potiče iz šeme, pa ostaje: umesto toga poništi izbor.",
+      "invalid-used-quantity": "Unesi koliko je iskorišćeno: 0 ili više, sa najviše 3 decimale i bez tačke za hiljade.",
+      "materials-changed": "Materijal projekta se u međuvremenu promenio. Osveži stranicu i pokušaj ponovo.",
+      "project-finished": "Projekat je završen, pa se njegov materijal više ne menja. Vrati ga u izradu da ga promeniš.",
+      "invalid-date": "Izaberi datum."
     },
     "dnd": {
       "instructions": "Da pomeriš projekat u drugu kolonu, pritisni razmak ili Enter na njegovoj ručici. Strelicama levo i desno izaberi kolonu, pa pritisni razmak ili Enter da ga spustiš tamo, ili Escape da odustaneš.",
@@ -945,12 +953,38 @@
       "saving": "Čuva se…",
       "cancel": "Otkaži",
       "remove": "Ukloni",
-      "confirmRemove": "Ukloniti ovaj materijal iz projekta? Ono što rezerviše biće oslobođeno."
+      "confirmRemove": "Ukloniti ovaj materijal iz projekta? Ono što rezerviše biće oslobođeno.",
+      "finishedHint": "Evidentirano kao potrošeno kada je projekat završen. Vrati ga u izradu da ga promeniš."
     },
     "shortfall": {
       "title": "Nema dovoljno na stanju",
       "hint": "Svejedno je rezervisano. Dokupi pre nego što ti zatreba.",
       "entry": "{name}: nedostaje {quantity}"
+    },
+    "finish": {
+      "title": "Završi: {name}",
+      "intro": "Koliko je stvarno iskorišćeno od svakog materijala? Skida se sa stanja po današnjoj prosečnoj ceni, a ostatak se vraća u dostupno.",
+      "none": "Nema materijala koji bi se skinuo sa stanja.",
+      "used": "Iskorišćeno ({unit})",
+      "reserved": "Rezervisano: {quantity}",
+      "date": "Završeno",
+      "confirm": "Označi kao završeno",
+      "confirming": "Čuva se…",
+      "cancel": "Otkaži"
+    },
+    "reopen": {
+      "title": "Ponovo otvoriti: {name}?",
+      "body": "Brišu se njegove transakcije potrošnje ({cost} materijala), pa se iskorišćeno vraća na stanje, a materijal se ponovo rezerviše.",
+      "bodyNoCost": "Brišu se njegove transakcije potrošnje, pa se iskorišćeno vraća na stanje, a materijal se ponovo rezerviše.",
+      "confirm": "Ponovo otvori",
+      "confirming": "Otvara se…",
+      "cancel": "Otkaži"
+    },
+    "consumption": {
+      "title": "Iskorišćen materijal",
+      "total": "Stvarni trošak materijala",
+      "each": "{price} po jedinici",
+      "none": "Ništa nije uzeto iz inventara."
     }
   },
   "Workspace": {
@@ -980,7 +1014,8 @@
       "purchase": "Nabavka",
       "adjustment": "Ispravka",
       "other_expense": "Ostali trošak",
-      "other_income": "Ostali prihod"
+      "other_income": "Ostali prihod",
+      "consumption": "Potrošnja"
     },
     "typeNames": {
       "other_expense": "ostali trošak",
@@ -1034,7 +1069,8 @@
       "invalid-date": "Izaberi datum.",
       "invalid-quantity": "Unesi količinu veću od 0, sa najviše 3 decimale i bez tačke za hiljade.",
       "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 1500,50, bez tačke za hiljade.",
-      "not-found": "Ovo više ne postoji. Osveži stranicu."
+      "not-found": "Ovo više ne postoji. Osveži stranicu.",
+      "from-project": "Ovo je zabeležio projekat. Vrati projekat u izradu da ga poništiš."
     }
   }
 }

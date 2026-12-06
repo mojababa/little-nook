@@ -134,6 +134,13 @@
       "when": 1796512500743,
       "tag": "0018_project_materials",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796572028337,
+      "tag": "0019_project_consumption",
+      "breakpoints": true
     }
   ]
 }

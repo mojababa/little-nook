@@ -15,6 +15,7 @@ import {
   ProgressTracker,
   RowCounter,
 } from "@/components/projects/progress-tracker";
+import { ProjectConsumption } from "@/components/projects/project-consumption";
 import { ProjectMaterials } from "@/components/projects/project-materials";
 import { ProjectPhotos } from "@/components/projects/project-photos";
 import {
@@ -26,13 +27,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { startOfDay } from "@/lib/dates";
 import { embedUrl, linkSite } from "@/lib/pattern-links";
 import { fromMinorUnits, moneyFormat } from "@/lib/money";
-import { reserves } from "@/lib/projects";
+import { isFinished, reserves } from "@/lib/projects";
 import { getStitchTerminology } from "@/server/accounts/preferences";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import {
   getProjectMaterials,
   getVariantChoices,
 } from "@/server/projects/materials";
+import { getProjectConsumption } from "@/server/projects/consumption";
 import { getProject } from "@/server/projects/projects";
 import { getWorkTime, runningTimer } from "@/server/projects/work-sessions";
 import { requireWorkspaceContext } from "@/server/session";
@@ -77,6 +79,7 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
     running,
     materials,
     choices,
+    consumption,
   ] = await Promise.all([
     getProject(ctx, id),
     getWorkspace(ctx),
@@ -85,6 +88,7 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
     runningTimer(ctx),
     getProjectMaterials(ctx, id),
     getVariantChoices(ctx),
+    getProjectConsumption(ctx, id),
   ]);
   if (!project || !workTime) notFound();
   // The maker's own cover photo, else the pattern's cover.
@@ -160,7 +164,11 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
           {t("project.edit")}
         </Link>
       </div>
-      <ProjectMove id={project.id} status={project.status} />
+      <ProjectMove
+        id={project.id}
+        name={project.name}
+        status={project.status}
+      />
       {project.progress.rows === 0 && (
         <RowCounter projectId={project.id} count={project.rowCounter} />
       )}
@@ -185,7 +193,14 @@ async function ProjectDetails({ params }: { params: Promise<{ id: string }> }) {
         materials={materials}
         choices={choices}
         reserving={reserves(project.status)}
+        finished={isFinished(project.status)}
       />
+      {isFinished(project.status) && (
+        <ProjectConsumption
+          consumption={consumption}
+          currency={workspace.currency}
+        />
+      )}
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold tracking-tight">
           {t("project.notes")}

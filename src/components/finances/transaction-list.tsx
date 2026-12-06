@@ -7,7 +7,7 @@ import { startOfDay } from "@/lib/dates";
 import { minorUnitDigits, type Currency } from "@/lib/currencies";
 import { editableNumber, fromMinorUnits, moneyFormat } from "@/lib/money";
 import type { ListedTransaction } from "@/server/finances/transactions";
-import { isOther } from "@/lib/transaction-types";
+import { isFromProject, isOther } from "@/lib/transaction-types";
 
 import { OtherTransactionDialog } from "./other-transaction-dialog";
 
@@ -139,7 +139,8 @@ function EditTransaction({
       />
     );
   }
-  if (!stock || quantity === null) return null;
+  // A project changes what it recorded, by moving.
+  if (isFromProject(type) || !stock || quantity === null) return null;
   return (
     <StockDialog
       target={{

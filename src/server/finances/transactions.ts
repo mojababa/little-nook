@@ -21,7 +21,8 @@ export type ListedTransaction = {
   date: string;
   /**
    * Money received (positive) or paid (negative), in minor units of the
-   * workspace currency; null for none.
+   * workspace currency; null for none. A consumption has none: the stock
+   * it used was paid for when it was bought.
    */
   amount: number | null;
   /** The change to On hand, in the item's unit; null for no stock. */
@@ -102,7 +103,10 @@ export async function listTransactions(
     id: row.id,
     type: row.type,
     date: row.date,
-    amount: row.amount === null ? null : signedAmount(row.type, row.amount),
+    amount:
+      row.amount === null || row.type === "consumption"
+        ? null
+        : signedAmount(row.type, row.amount),
     quantity: row.quantity === null ? null : Number(row.quantity),
     stock:
       row.variantId === null

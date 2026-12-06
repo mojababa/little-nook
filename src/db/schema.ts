@@ -262,11 +262,24 @@ export const transactions = pgTable(
     /** When it happened, as the user dates it. */
     date: date({ mode: "string" }).notNull(),
     note: text(),
+    /**
+     * For a consumption: the project that used the material. `set null`:
+     * a deleted project's materials were still used, so they stay off On
+     * hand.
+     */
+    projectId: uuid().references(() => projects.id, { onDelete: "set null" }),
+    /**
+     * For a consumption: the variant's average unit cost when the project
+     * was finished, in minor units (may have a fraction), frozen so later
+     * purchases don't change what the project cost. `amount` is the total.
+     */
+    unitCost: numeric({ precision: 20, scale: 6 }),
     ...timestamps,
   },
   (table) => [
     index().on(table.workspaceId),
     index().on(table.variantId),
+    index().on(table.projectId),
     check(
       "ledger_transactions_purchase_check",
       sql`${table.type} <> 'purchase' or (${table.variantId} is not null and ${table.quantity} > 0 and ${table.amount} >= 0)`,
@@ -280,6 +293,15 @@ export const transactions = pgTable(
     check(
       "ledger_transactions_other_check",
       sql`${table.type}::text not in ('other_expense', 'other_income') or (${table.variantId} is null and ${table.quantity} is null and ${table.amount} > 0)`,
+    ),
+    check(
+      "ledger_transactions_consumption_check",
+      sql`${table.type}::text <> 'consumption' or (${table.variantId} is not null and ${table.quantity} < 0 and ${table.amount} >= 0 and ${table.unitCost} >= 0)`,
+    ),
+    // Only a consumption has a unit cost; a project or none.
+    check(
+      "ledger_transactions_unit_cost_check",
+      sql`${table.type}::text = 'consumption' or ${table.unitCost} is null`,
     ),
   ],
 );
