@@ -22,8 +22,8 @@ export function addDays(day: string, days: number): string {
 }
 
 /**
- * Today in the user's time zone, as `YYYY-MM-DD`: the day of `now` where
- * this runs, which on the server is the server's.
+ * The day of `now` in the local time zone, as `YYYY-MM-DD`: the user's in
+ * the browser, the server's (UTC on Vercel) on the server.
  */
 export function today(now = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, "0");

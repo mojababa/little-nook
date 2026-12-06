@@ -86,7 +86,7 @@ export async function refreshLowStock(
   ctx: WorkspaceContext,
   variantIds: string[],
 ): Promise<void> {
-  await bestEffort(() => updateLowStock(ctx, variantIds));
+  await bestEffort("low-stock", () => updateLowStock(ctx, variantIds));
 }
 
 async function updateLowStock(ctx: WorkspaceContext, variantIds: string[]) {
@@ -162,7 +162,7 @@ export async function refreshCategoryLowStock(
   ctx: WorkspaceContext,
   categoryId: string,
 ): Promise<void> {
-  await bestEffort(async () => {
+  await bestEffort("low-stock", async () => {
     const rows = await ctx.db
       .select({ id: variants.id })
       .from(variants)
@@ -180,12 +180,18 @@ export async function refreshCategoryLowStock(
   });
 }
 
-/** Runs `update`, logging instead of throwing when it fails. */
-async function bestEffort(update: () => Promise<void>): Promise<void> {
+/**
+ * Runs `update` of the `kind` notifications, logging instead of throwing
+ * when it fails.
+ */
+export async function bestEffort(
+  kind: string,
+  update: () => Promise<void>,
+): Promise<void> {
   try {
     await update();
   } catch (error) {
-    console.error("Updating low-stock notifications failed", error);
+    console.error(`Updating ${kind} notifications failed`, error);
   }
 }
 

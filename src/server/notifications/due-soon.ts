@@ -15,8 +15,10 @@ import { addDays, today } from "@/lib/dates";
 import { dueSoonDays, dueSoonStatuses, isDueSoon } from "@/lib/projects";
 import type { WorkspaceContext } from "@/server/context";
 
+import { bestEffort } from "./notifications";
+
 // Due-soon notifications remind the maker of client orders coming due: a
-// project that is Planned or In progress, due within 3 days or overdue
+// project that is Planned or In progress, due within `dueSoonDays` or overdue
 // (`isDueSoon`). There is at most one open per project, raised for its
 // due date then: it resolves once the project moves on (to Paused, Done,
 // or back to Wishlist) or its due date changes, when it is raised anew
@@ -50,21 +52,22 @@ export async function refreshProjectsDueSoon(
   projectIds: string[],
 ): Promise<void> {
   if (!projectIds.length) return;
-  try {
-    await updateDueSoon(
+  await bestEffort("due-soon", () =>
+    updateDueSoon(
       ctx.db,
       and(
         eq(projects.workspaceId, ctx.workspaceId),
         inArray(projects.id, projectIds),
       ),
       new Date(),
-    );
-  } catch (error) {
-    console.error("Updating due-soon notifications failed", error);
-  }
+    ),
+  );
 }
 
-/** Brings the due-soon notifications of the projects `scope` picks up to `now`. */
+/**
+ * Brings the due-soon notifications of the projects `scope` picks up to
+ * `now`; with no `scope`, of every workspace's.
+ */
 async function updateDueSoon(db: Db, scope: SQL | undefined, now: Date) {
   const day = today(now);
   await db.transaction(async (tx) => {
@@ -107,9 +110,9 @@ async function updateDueSoon(db: Db, scope: SQL | undefined, now: Date) {
     const raise: typeof rows = [];
     for (const row of rows) {
       const due = isDueSoon(row.status, row.dueDate, day);
-      const current = row.open?.dueDate === row.dueDate;
-      if (row.open && !(due && current)) resolve.push(row.open.id);
-      if (due && !current) raise.push(row);
+      const forItsDueDate = row.open?.dueDate === row.dueDate;
+      if (row.open && !(due && forItsDueDate)) resolve.push(row.open.id);
+      if (due && !forItsDueDate) raise.push(row);
     }
 
     if (resolve.length) {
