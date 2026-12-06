@@ -83,7 +83,7 @@ export type ConsumptionError = "invalid-used-quantity" | "materials-changed";
  * says: one Consumption per material used, at its variant's average unit
  * cost now, dated `date`. `used` names each of `materials` once; when it
  * doesn't, they changed since the user was asked. Returns the variants
- * whose stock changed.
+ * whose stock changed, a variant once per material.
  */
 export async function recordConsumption(
   ctx: WorkspaceScope,
@@ -147,12 +147,13 @@ export async function recordConsumption(
       }),
     );
   }
-  return ok([...new Set(consumed.map((material) => material.supply.id))]);
+  return ok(consumed.map((material) => material.supply.id));
 }
 
 /**
  * Deletes the Consumption transactions of the project `projectId`, so what
- * it used is back on hand. Returns the variants whose stock changed.
+ * it used is back on hand. Returns the variants whose stock changed, a
+ * variant once per transaction.
  */
 export async function deleteConsumption(
   ctx: WorkspaceScope,
@@ -162,7 +163,7 @@ export async function deleteConsumption(
     .delete(transactions)
     .where(consumptionOf(ctx, projectId))
     .returning({ variantId: transactions.variantId });
-  return [...new Set(deleted.map((row) => row.variantId!))];
+  return deleted.map((row) => row.variantId!);
 }
 
 /** The condition picking the Consumption transactions of `projectId`. */

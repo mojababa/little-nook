@@ -18,9 +18,9 @@ export function isProjectStatus(value: unknown): value is ProjectStatus {
 
 /**
  * The project state machine: where a project in each status may move.
- * Moves into and out of Done record and delete Consumption transactions
- * (`changesTransactions`). Sold records sales, which a later ticket adds;
- * until then it takes no moves.
+ * Moves into and out of Done record and delete Consumption transactions,
+ * so they are confirmed first. Sold records sales, which a later ticket
+ * adds; until then it takes no moves.
  */
 const moves: Record<ProjectStatus, readonly ProjectStatus[]> = {
   wishlist: ["planned", "in_progress"],
@@ -34,18 +34,6 @@ const moves: Record<ProjectStatus, readonly ProjectStatus[]> = {
 /** Whether a project may move from `from` to `to`. */
 export function canMove(from: ProjectStatus, to: ProjectStatus): boolean {
   return moves[from].includes(to);
-}
-
-/**
- * Whether the move from `from` to `to` records or deletes transactions, so
- * it is confirmed before it is made: finishing records what was used,
- * reopening a finished project deletes that again.
- */
-export function changesTransactions(
-  from: ProjectStatus,
-  to: ProjectStatus,
-): boolean {
-  return from !== to && (from === "done" || to === "done");
 }
 
 /**

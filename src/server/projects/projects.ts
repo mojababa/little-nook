@@ -266,8 +266,8 @@ export type MoveInput = {
   /** The board column to move to. */
   to: string;
   /**
-   * For a move that changes transactions (`changesTransactions`): that the
-   * user confirmed it. Finishing is confirmed by `used` instead.
+   * For reopening a finished project: that the user confirmed it.
+   * Finishing is confirmed by `used` instead.
    */
   confirmed?: boolean;
   /** For finishing: how much of each of its materials was used. */
@@ -330,7 +330,7 @@ export async function moveProject(
   if (!isProjectStatus(to)) return err("invalid-status");
   if (!isId(id)) return err("not-found");
   const date = input.date?.trim() || today();
-  if (!isCalendarDate(date)) return err("invalid-date");
+  if (to === "done" && !isCalendarDate(date)) return err("invalid-date");
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const [project] = await tx
@@ -397,6 +397,7 @@ export async function moveProject(
   });
   if (!result.ok || !result.value.moved) return result;
   const { changed, shortfalls } = result.value;
+  // A variant once, though it was both consumed and reserved.
   await refreshLowStock(ctx, [...new Set(changed)]);
   return ok({ moved: true, shortfalls });
 }

@@ -200,7 +200,7 @@ function HistoryEntry({
           })}
           {transaction.note && ` · ${transaction.note}`}
         </span>
-        {transaction.type === "consumption" && (
+        {isFromProject(transaction.type) && (
           <span className="text-xs text-muted-foreground">
             {transaction.project ? (
               <Link
