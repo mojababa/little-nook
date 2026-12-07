@@ -13,9 +13,21 @@ const actionDone = (page: Page, url: string) =>
       response.request().method() === "POST" && response.url().startsWith(url),
   );
 
+/** Opens a section of the app from its navigation: the tab bar on a phone. */
+async function openSection(page: Page, name: string) {
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name })
+    .click();
+}
+
+/** The figure a term of the page's totals stands for. */
+const figure = (page: Page, term: string) =>
+  page.getByRole("main").locator(`dt:text-is("${term}") + dd`);
+
 /** Moves the open project to the board column `to`. */
 async function moveTo(page: Page, to: string) {
-  await page.getByLabel("Column").selectOption({ label: to });
+  await page.getByRole("main").getByLabel("Column").selectOption({ label: to });
   await page.getByRole("button", { name: "Move", exact: true }).click();
 }
 
@@ -33,30 +45,32 @@ test("maker stocks yarn, makes a pattern, sells it and sees the profit", async (
 
   // A yarn counted in 50 g skeins, in a Mint colourway: 3 skeins bought for
   // 900, so 300 a skein.
-  await page.goto("/inventory/items/new");
+  await openSection(page, "Inventory");
+  await main.getByRole("link", { name: "New item" }).click();
   await page.getByRole("link", { name: "Yarn" }).click();
-  await page.getByLabel("Name").fill("Cotton DK");
-  await page.getByLabel("Counted in").selectOption({ label: "Skeins" });
-  await page.getByLabel("Grams per skein").fill("50");
+  await main.getByLabel("Name").fill("Cotton DK");
+  await main.getByLabel("Counted in").selectOption({ label: "Skeins" });
+  await main.getByLabel("Grams per skein").fill("50");
   await page.getByRole("button", { name: "Add item" }).click();
   await expect(page).toHaveURL(/\/inventory\/items\/[0-9a-f-]{36}$/);
-  await page.getByLabel("Variant name").fill("Mint");
+  await main.getByLabel("Variant name").fill("Mint");
   await page.getByRole("button", { name: "Add a variant" }).click();
   const mint = main.getByRole("listitem").filter({ hasText: "Mint" });
   await mint.getByRole("link", { name: "Stock and history" }).click();
   await expect(page).toHaveURL(/\/inventory\/variants\/[0-9a-f-]{36}$/);
-  const variant = page.url();
+  const variantUrl = page.url();
   await page.getByRole("button", { name: "Restock" }).click();
   const restock = page.getByRole("dialog");
   await restock.getByLabel(/Quantity/).fill("3");
   await restock.getByLabel(/Total price paid/).fill("900");
   await restock.getByRole("button", { name: "Save" }).click();
   await expect(restock).toBeHidden();
-  await expect(page.getByText("On hand: 3 skeins").first()).toBeVisible();
+  await expect(main.getByText("On hand: 3 skeins").first()).toBeVisible();
 
   // A bunny pattern: a Body of two rows, needing 100 g of yarn.
-  await page.goto("/patterns/new");
-  await page.getByLabel("Name").fill("Sleepy bunny");
+  await openSection(page, "Patterns");
+  await main.getByRole("link", { name: "New pattern" }).click();
+  await main.getByLabel("Name").fill("Sleepy bunny");
   await page.getByRole("button", { name: "Add pattern" }).click();
   await page.getByRole("link", { name: "Write instructions" }).click();
   const addPart = region(page, "Add part");
@@ -86,7 +100,7 @@ test("maker stocks yarn, makes a pattern, sells it and sees the profit", async (
   await page.getByRole("link", { name: "Start a project" }).click();
   await page.getByRole("button", { name: "Start project" }).click();
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}#materials$/);
-  const project = page.url().replace(/#.*/, "");
+  const projectUrl = page.url().replace(/#.*/, "");
   const materials = region(page, "Materials");
   const slot = materials
     .getByRole("listitem")
@@ -101,30 +115,30 @@ test("maker stocks yarn, makes a pattern, sells it and sees the profit", async (
   // In progress reserves it.
   await moveTo(page, "In progress");
   await expect(slot).toContainText("Available: 1 skein");
-  await page.goto(variant);
-  await expect(page.getByText("Reserved: 2 skeins").first()).toBeVisible();
+  await page.goto(variantUrl);
+  await expect(main.getByText("Reserved: 2 skeins").first()).toBeVisible();
   await page.getByRole("link", { name: "Sleepy bunny" }).click();
-  await expect(page).toHaveURL(project);
+  await expect(page).toHaveURL(projectUrl);
 
   // Work it: tick the first row, stop at the third increase of the second.
-  const tracked = region(page, "Body");
-  let saved = actionDone(page, project);
-  await tracked.getByLabel("Row 1 done").check();
+  let saved = actionDone(page, projectUrl);
+  await body.getByLabel("Row 1 done").check();
   await saved;
-  const bookmark = tracked.getByRole("button", {
+  const bookmark = body.getByRole("button", {
     name: "Bookmark stitch 3 of row 2: inc",
   });
-  saved = actionDone(page, project);
+  saved = actionDone(page, projectUrl);
   await bookmark.click();
   await saved;
   await page.reload();
   await expect(bookmark).toHaveAttribute("aria-current", "step");
-  await expect(tracked.getByLabel("Row 1 done")).toBeChecked();
+  await expect(body.getByLabel("Row 1 done")).toBeChecked();
   await expect(main.getByText("0 of 1 part done · 1 of 2 rows")).toBeVisible();
-  saved = actionDone(page, project);
-  await tracked.getByLabel("Row 2 done").check();
+  saved = actionDone(page, projectUrl);
+  await body.getByLabel("Row 2 done").check();
   await saved;
-  await expect(tracked).toContainText("Done");
+  await expect(body).toContainText("Done");
+  await expect(main.getByText("1 of 1 part done · 2 of 2 rows")).toBeVisible();
 
   // Done takes what it used off the stock: both skeins, 600 of yarn.
   await moveTo(page, "Done");
@@ -135,33 +149,34 @@ test("maker stocks yarn, makes a pattern, sells it and sees the profit", async (
   await expect(region(page, "Materials used")).toContainText(
     /Actual material cost\s*RSD\s*600\.00/,
   );
-  await page.goto(variant);
+  await page.goto(variantUrl);
   await expect(
-    page.getByText("On hand: 1 skein · Reserved: 0 skeins").first(),
+    main.getByText("On hand: 1 skein · Reserved: 0 skeins").first(),
   ).toBeVisible();
 
   // Sell it.
-  await page.goto(project);
+  await page.getByRole("link", { name: "Used for Sleepy bunny" }).click();
+  await expect(page).toHaveURL(projectUrl);
   await moveTo(page, "Sold");
   const sell = page.getByRole("dialog", { name: "Sell Sleepy bunny" });
   await sell.getByLabel(/Price/).fill("3000");
   await sell.getByLabel("Buyer").fill("Mila");
   await sell.getByRole("button", { name: "Mark as sold" }).click();
   await expect(sell).toBeHidden();
-  await expect(page.getByLabel("Column")).toHaveValue("sold");
+  await expect(main.getByLabel("Column")).toHaveValue("sold");
 
   // Finances: the sale, the yarn bought, and what the bunny earned over it.
-  await page.goto("/finances");
-  await expect(page.getByRole("definition").first()).toHaveText(
-    /\+RSD\s*2,100\.00/,
-  );
+  await openSection(page, "Finances");
+  await expect(figure(page, "Sales")).toHaveText(/RSD\s*3,000\.00/);
+  await expect(figure(page, "Material purchases")).toHaveText(/RSD\s*900\.00/);
+  await expect(figure(page, "Profit")).toHaveText(/\+RSD\s*2,100\.00/);
   const sold = main.getByRole("row").filter({ hasText: "Sleepy bunny" });
   await expect(sold.getByRole("cell")).toHaveText([
     /Sleepy bunny/,
     /RSD\s*3,000\.00/,
     /RSD\s*600\.00/,
     /\+RSD\s*2,400\.00/,
-    /.*/,
-    /.*/,
+    "None tracked",
+    "—",
   ]);
 });

@@ -6,6 +6,8 @@ import { e2eOutboxDir } from "./e2e/support/outbox-dir";
 
 const port = 3100;
 const baseURL = `http://localhost:${port}`;
+/** Specs run on a phone rather than a desktop browser. */
+const phoneJourneys = /journey\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,13 +23,13 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: /journey\.spec\.ts/,
+      testIgnore: phoneJourneys,
     },
     // The critical journey runs where makers mostly are: on a phone.
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },
-      testMatch: /journey\.spec\.ts/,
+      testMatch: phoneJourneys,
     },
   ],
   // E2E always runs against a production build, never `next dev`.
