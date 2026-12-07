@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import { FinanceTotals } from "@/components/finances/finance-totals";
+import { MonthlyChart } from "@/components/finances/monthly-chart";
 import { OtherTransactionDialog } from "@/components/finances/other-transaction-dialog";
-import { TransactionFilters } from "@/components/finances/transaction-filters";
-import { TransactionList } from "@/components/finances/transaction-list";
+import { PeriodPicker } from "@/components/finances/period-picker";
+import { ProjectMargins } from "@/components/finances/project-margins";
 import { buttonVariants } from "@/components/ui/button";
+import { startOfDay, today } from "@/lib/dates";
+import { resolvePeriod } from "@/lib/periods";
 import { getWorkspace } from "@/server/accounts/workspaces";
-import { listTransactions } from "@/server/finances/transactions";
-import { listCategories } from "@/server/inventory/categories";
+import { getFinanceReport } from "@/server/finances/reports";
 import { requireWorkspaceContext } from "@/server/session";
 
-import {
-  readTransactionSearchParams,
-  transactionFilters,
-} from "./search-params";
+import { readPeriodSearchParams } from "./search-params";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("AppPages.finances");
@@ -49,24 +50,30 @@ async function Finances({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const [t, ctx] = await Promise.all([
+  const [t, format, ctx] = await Promise.all([
     getTranslations("Finances"),
+    getFormatter(),
     requireWorkspaceContext(),
   ]);
   const params = await searchParams;
-  const current = readTransactionSearchParams((name) =>
-    firstValue(params, name),
+  const period = resolvePeriod(
+    readPeriodSearchParams((name) => firstValue(params, name)),
+    today(),
   );
-  const [workspace, transactions, active, archived] = await Promise.all([
+  const [workspace, report] = await Promise.all([
     getWorkspace(ctx),
-    listTransactions(ctx, transactionFilters(current)),
-    listCategories(ctx),
-    listCategories(ctx, { archived: true }),
+    getFinanceReport(ctx, period),
   ]);
-  const filtered = Object.values(current).some(Boolean);
-  const exportQuery = new URLSearchParams(
-    Object.entries(current).filter(([, value]) => value),
-  ).toString();
+  // The transaction list and its export, narrowed to the period.
+  const periodQuery = new URLSearchParams({
+    from: period.from,
+    to: period.to,
+  }).toString();
+  const days = format.dateTimeRange(
+    startOfDay(period.from),
+    startOfDay(period.to),
+    { dateStyle: "medium", timeZone: "UTC" },
+  );
 
   return (
     <>
@@ -84,37 +91,52 @@ async function Finances({
         />
       </div>
 
+      <PeriodPicker key={JSON.stringify(period)} current={period} />
+
       <section className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold tracking-tight">
-            {t("transactions")}
-          </h2>
-          <a
-            href={`/api/finances/export${exportQuery && `?${exportQuery}`}`}
-            download
-            title={t("exportHint")}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            {t("exportCsv")}
-          </a>
+          <h2 className="text-lg font-semibold tracking-tight">{days}</h2>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/finances/transactions?${periodQuery}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("reports.seeTransactions")}
+            </Link>
+            <a
+              href={`/api/finances/export?${periodQuery}`}
+              download
+              title={t("reports.exportHint")}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("exportCsv")}
+            </a>
+          </div>
         </div>
-        <TransactionFilters
-          key={JSON.stringify(current)}
-          current={current}
-          // History refers to archived categories too.
-          categories={[...active, ...archived].sort((a, b) =>
-            a.name.localeCompare(b.name),
-          )}
-        />
-        {transactions.length ? (
-          <TransactionList
-            transactions={transactions}
+        <FinanceTotals totals={report.totals} currency={workspace.currency} />
+        <p className="text-xs text-muted-foreground">
+          {t("reports.cashBasis")}
+        </p>
+      </section>
+
+      <MonthlyChart months={report.months} currency={workspace.currency} />
+
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold tracking-tight">
+            {t("reports.projects")}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {t("reports.projectsHint")}
+          </p>
+        </div>
+        {report.projects.length ? (
+          <ProjectMargins
+            projects={report.projects}
             currency={workspace.currency}
           />
         ) : (
-          <p className="text-muted-foreground">
-            {filtered ? t("noMatches") : t("empty")}
-          </p>
+          <p className="text-muted-foreground">{t("reports.noProjects")}</p>
         )}
       </section>
     </>

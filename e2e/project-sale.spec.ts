@@ -43,7 +43,7 @@ test("maker sells an offer's finished piece, then takes the sale back", async ({
   await expect(page.getByText("Made to order").first()).toBeVisible();
 
   // It's income now, linked to the project.
-  await page.goto("/finances");
+  await page.goto("/finances/transactions");
   const sale = page.getByRole("listitem").filter({ hasText: "Bought by Ana" });
   await expect(sale).toContainText("Sale");
   await expect(sale).toContainText(/\+RSD\s*3,200\.00/);
@@ -63,6 +63,6 @@ test("maker sells an offer's finished piece, then takes the sale back", async ({
   await expect(page.getByLabel("Column")).toHaveValue("done");
   await page.goto(offer);
   await expect(page.getByText("1 ready to sell")).toBeVisible();
-  await page.goto("/finances");
+  await page.goto("/finances/transactions");
   await expect(sale).toHaveCount(0);
 });

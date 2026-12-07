@@ -1,8 +1,9 @@
+import type { PeriodSearchParams } from "@/lib/periods";
 import type { TransactionFilters } from "@/server/finances/transactions";
 
 /**
- * The transaction list's filters, as the URL holds them: on the Finances
- * page and the CSV export alike, so an export follows the filtered view.
+ * The transaction list's filters, as the URL holds them: on the list
+ * and the CSV export alike, so an export follows the filtered view.
  */
 export type TransactionSearchParams = {
   type: string;
@@ -32,5 +33,16 @@ export function transactionFilters(
     from: params.from,
     to: params.to,
     categoryId: params.category,
+  };
+}
+
+/** The reports' period, as the URL holds it (blank when one isn't there). */
+export function readPeriodSearchParams(
+  get: (name: keyof PeriodSearchParams) => string | null | undefined,
+): PeriodSearchParams {
+  return {
+    period: get("period") ?? "",
+    from: get("from") ?? "",
+    to: get("to") ?? "",
   };
 }

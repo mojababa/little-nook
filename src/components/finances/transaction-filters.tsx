@@ -30,7 +30,7 @@ export function TransactionFilters({
 
   return (
     <Form
-      action="/finances"
+      action="/finances/transactions"
       role="search"
       className="flex flex-col gap-4 rounded-lg border p-4"
     >
@@ -98,7 +98,7 @@ export function TransactionFilters({
         <Button type="submit">{t("filters.filter")}</Button>
         {filtered && (
           <Link
-            href="/finances"
+            href="/finances/transactions"
             className="text-sm underline-offset-4 hover:underline"
           >
             {t("filters.clear")}
