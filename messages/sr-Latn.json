@@ -205,7 +205,6 @@
     "logOut": "Odjavi se"
   },
   "AppPages": {
-    "comingSoon": "Ovaj deo stiže uskoro.",
     "home": {
       "title": "Početna",
       "greeting": "Zdravo, {name}!",
@@ -1164,6 +1163,35 @@
     "new": "Novo",
     "markRead": "Označi kao pročitano",
     "markAllRead": "Označi sve kao pročitano"
+  },
+  "Home": {
+    "continue": "Nastavi",
+    "continueTitle": "Nastavi od obeleživača",
+    "continueIntro": "Više delova ima obeleživač. Na kom radiš?",
+    "part": "{project} · {part}",
+    "atStitch": "Red {row}, bod {stitch}",
+    "afterRow": "Posle reda {row}",
+    "timer": "Tajmer radi",
+    "stop": "Zaustavi",
+    "stopping": "Zaustavlja se…",
+    "inProgress": "U izradi",
+    "noneInProgress": "Ništa nije u izradi.",
+    "startProject": "Započni projekat",
+    "dueSoon": "Uskoro ističe rok",
+    "noneDueSoon": "Nema porudžbina kojima rok ističe {days, plural, one {sutra} few {u naredna # dana} other {u narednih # dana}}.",
+    "due": "Rok: {date}",
+    "overdue": "Rok je istekao {date}",
+    "forClient": "za: {client}",
+    "lowStock": "Pri kraju",
+    "noneLow": "Ništa nije pri kraju.",
+    "noInventory": "Dodaj svoj materijal da dobiješ upozorenje kad je pri kraju.",
+    "getStarted": "Prvi koraci",
+    "getStartedIntro": "Nekoliko koraka da urediš svoj kutak.",
+    "addInventory": "Dodaj materijal",
+    "addInventoryHint": "Pređa, heklice, sigurnosne oči i ostalo, sa količinom koju imaš.",
+    "createPattern": "Ispiši šemu",
+    "createPatternHint": "Redovi, materijali, PDF-ovi i linkovi za rad koji praviš.",
+    "stepDone": "Gotovo"
   },
   "Finances": {
     "transactions": "Transakcije",

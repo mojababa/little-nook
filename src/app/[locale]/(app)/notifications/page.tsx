@@ -3,8 +3,12 @@ import { useFormatter, useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 
+import {
+  StockLeft,
+  useDueDate,
+  variantLabel,
+} from "@/components/app/alert-parts";
 import { Button } from "@/components/ui/button";
-import { startOfDay } from "@/lib/dates";
 import {
   listNotifications,
   type DueSoonNotification,
@@ -124,10 +128,7 @@ function LowStockTitle({
   notification: LowStockNotification;
 }) {
   const t = useTranslations("Notifications");
-  const name = variant.name
-    ? `${variant.itemName} · ${variant.name}`
-    : variant.itemName;
-  return t("lowStock", { name });
+  return t("lowStock", { name: variantLabel(variant) });
 }
 
 /** How much of the variant is left, and at what it alerts. */
@@ -136,17 +137,9 @@ function LowStockDetails({
 }: {
   notification: LowStockNotification;
 }) {
-  const t = useTranslations();
-  const quantity = (count: number) =>
-    t(`Inventory.units.${variant.unit}`, { count });
   return (
     <span className="text-sm">
-      {variant.threshold === null
-        ? t("Inventory.available", { quantity: quantity(variant.available) })
-        : t("Notifications.left", {
-            quantity: quantity(variant.available),
-            threshold: quantity(variant.threshold),
-          })}
+      <StockLeft variant={variant} />
     </span>
   );
 }
@@ -157,14 +150,8 @@ function DueSoonTitle({
   notification: DueSoonNotification;
 }) {
   const t = useTranslations("Notifications");
-  const format = useFormatter();
-  return t("dueSoon", {
-    name: project.name,
-    date: format.dateTime(startOfDay(project.dueDate), {
-      dateStyle: "medium",
-      timeZone: "UTC",
-    }),
-  });
+  const dueDate = useDueDate();
+  return t("dueSoon", { name: project.name, date: dueDate(project.dueDate) });
 }
 
 /** Who the project is for, when it's for someone. */

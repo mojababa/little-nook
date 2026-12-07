@@ -28,6 +28,17 @@ import { bestEffort } from "./notifications";
 // status or due date refresh its own at once.
 
 /**
+ * The condition picking the projects due soon on `day` (YYYY-MM-DD), as
+ * `isDueSoon` has it.
+ */
+export function dueSoonOn(day: string): SQL {
+  return and(
+    inArray(projects.status, dueSoonStatuses),
+    lte(projects.dueDate, addDays(day, dueSoonDays)),
+  )!;
+}
+
+/**
  * Raises and resolves the due-soon notifications of every workspace as of
  * `now`: the daily job.
  */
@@ -94,13 +105,7 @@ async function updateDueSoon(db: Db, scope: SQL | undefined, now: Date) {
         and(
           scope,
           // Those that may be due soon, and those said to be.
-          or(
-            and(
-              inArray(projects.status, dueSoonStatuses),
-              lte(projects.dueDate, addDays(day, dueSoonDays)),
-            ),
-            isNotNull(notifications.id),
-          ),
+          or(dueSoonOn(day), isNotNull(notifications.id)),
         ),
       )
       .orderBy(projects.id)
