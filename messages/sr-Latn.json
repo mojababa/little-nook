@@ -1272,6 +1272,7 @@
       "hourlyRate": "Po satu",
       "soldOn": "Prodato {date}",
       "noTimeWorked": "Nije beleženo",
+      "noHourlyRate": "—",
       "perHour": "{amount}/h"
     }
   }

@@ -16,19 +16,15 @@ import { getWorkspace } from "@/server/accounts/workspaces";
 import { getFinanceReport } from "@/server/finances/reports";
 import { requireWorkspaceContext } from "@/server/session";
 
-import { readPeriodSearchParams } from "./search-params";
+import {
+  firstValue,
+  readPeriodSearchParams,
+  type SearchParams,
+} from "./search-params";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("AppPages.finances");
   return { title: t("title") };
-}
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-/** The first value of the search param `name`, if any. */
-function firstValue(params: SearchParams, name: string) {
-  const value = params[name];
-  return Array.isArray(value) ? value[0] : value;
 }
 
 export default function FinancesPage({

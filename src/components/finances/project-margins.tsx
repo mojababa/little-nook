@@ -71,7 +71,7 @@ export function ProjectMargins({
               </td>
               <td className="p-3 text-right">
                 {project.hourlyRate === null
-                  ? "—"
+                  ? t("noHourlyRate")
                   : t("perHour", {
                       amount: money(project.hourlyRate, true),
                     })}

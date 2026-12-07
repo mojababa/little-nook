@@ -29,3 +29,12 @@ export function today(now = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
+
+/** The month `months` after `month` (before, if negative), both `YYYY-MM`. */
+export function addMonths(month: string, months: number): string {
+  const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+  const shifted = index + months;
+  const pad = (value: number, width: number) =>
+    String(value).padStart(width, "0");
+  return `${pad(Math.floor(shifted / 12), 4)}-${pad((shifted % 12) + 1, 2)}`;
+}

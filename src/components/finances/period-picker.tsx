@@ -11,17 +11,17 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
-import { periodChoices, type Period, type PeriodChoice } from "@/lib/periods";
+import {
+  periodChoices,
+  type PeriodChoice,
+  type ResolvedPeriod,
+} from "@/lib/periods";
 
 /**
  * The reports' period, as a GET form: the URL holds it, so a report can be
  * bookmarked. A custom range starts from the days shown.
  */
-export function PeriodPicker({
-  current,
-}: {
-  current: Period & { choice: PeriodChoice };
-}) {
+export function PeriodPicker({ current }: { current: ResolvedPeriod }) {
   const t = useTranslations("Finances.reports");
   const [choice, setChoice] = useState(current.choice);
 

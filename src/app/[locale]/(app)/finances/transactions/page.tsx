@@ -14,21 +14,15 @@ import { listCategories } from "@/server/inventory/categories";
 import { requireWorkspaceContext } from "@/server/session";
 
 import {
+  firstValue,
   readTransactionSearchParams,
   transactionFilters,
+  type SearchParams,
 } from "../search-params";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Finances");
   return { title: t("transactions") };
-}
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-/** The first value of the search param `name`, if any. */
-function firstValue(params: SearchParams, name: string) {
-  const value = params[name];
-  return Array.isArray(value) ? value[0] : value;
 }
 
 export default function TransactionsPage({
@@ -47,13 +41,13 @@ export default function TransactionsPage({
         {t("transactions")}
       </h1>
       <Suspense>
-        <Finances searchParams={searchParams} />
+        <Transactions searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Finances({
+async function Transactions({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;

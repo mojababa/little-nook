@@ -1,4 +1,4 @@
-import { addDays, isCalendarDate } from "./dates";
+import { addDays, addMonths, isCalendarDate } from "./dates";
 
 /** The days a report covers, both included, as `YYYY-MM-DD`. */
 export type Period = { from: string; to: string };
@@ -7,6 +7,9 @@ export type Period = { from: string; to: string };
 export const periodChoices = ["month", "year", "custom"] as const;
 
 export type PeriodChoice = (typeof periodChoices)[number];
+
+/** A period, with which of the choices it is. */
+export type ResolvedPeriod = Period & { choice: PeriodChoice };
 
 /** The period chosen, as the URL holds it (blank when not there). */
 export type PeriodSearchParams = { period: string; from: string; to: string };
@@ -20,7 +23,7 @@ export type PeriodSearchParams = { period: string; from: string; to: string };
 export function resolvePeriod(
   params: PeriodSearchParams,
   today: string,
-): Period & { choice: PeriodChoice } {
+): ResolvedPeriod {
   const year = today.slice(0, 4);
   if (params.period === "year") {
     return { choice: "year", from: `${year}-01-01`, to: `${year}-12-31` };
@@ -39,15 +42,6 @@ export function resolvePeriod(
   return {
     choice: "month",
     from: `${month}-01`,
-    to: addDays(`${nextMonth(month)}-01`, -1),
+    to: addDays(`${addMonths(month, 1)}-01`, -1),
   };
-}
-
-/** The month after `YYYY-MM`, likewise. */
-function nextMonth(month: string): string {
-  const year = Number(month.slice(0, 4));
-  const next = Number(month.slice(5, 7)) + 1;
-  return next > 12
-    ? `${year + 1}-01`
-    : `${year}-${String(next).padStart(2, "0")}`;
 }

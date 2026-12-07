@@ -17,7 +17,11 @@ import {
   recordPurchase,
 } from "@/server/ledger/transactions";
 import { addExtraMaterial } from "@/server/projects/materials";
-import { createProject, moveProject } from "@/server/projects/projects";
+import {
+  createProject,
+  deleteProject,
+  moveProject,
+} from "@/server/projects/projects";
 import { addWorkSession, startTimer } from "@/server/projects/work-sessions";
 
 import { getFinanceReport } from "./reports";
@@ -360,5 +364,35 @@ describe("getFinanceReport projects", () => {
         hourlyRate: -500,
       }),
     ]);
+  });
+});
+
+describe("getFinanceReport deleted and other workspaces' projects", () => {
+  test("counts a deleted project's sale as income, but doesn't list it", async ({
+    ctx,
+  }) => {
+    const id = await soldProject(ctx, "2026-11-12", "45");
+    value(await deleteProject(ctx, id));
+
+    const report = await getFinanceReport(ctx, {
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
+
+    expect(report.totals.sales).toBe(4500);
+    expect(report.projects).toEqual([]);
+  });
+
+  test("leaves out other workspaces' months and projects", async ({ ctx }) => {
+    const other = { ...(await createWorkspace()), files: ctx.files };
+    await soldProject(other, "2026-11-12", "45");
+
+    const report = await getFinanceReport(ctx, {
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
+
+    expect(report.months.every((month) => !month.income)).toBe(true);
+    expect(report.projects).toEqual([]);
   });
 });

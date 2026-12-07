@@ -46,3 +46,12 @@ export function readPeriodSearchParams(
     to: get("to") ?? "",
   };
 }
+
+/** A page's search params, as Next.js hands them over. */
+export type SearchParams = Record<string, string | string[] | undefined>;
+
+/** The first value of the search param `name`, if any. */
+export function firstValue(params: SearchParams, name: string) {
+  const value = params[name];
+  return Array.isArray(value) ? value[0] : value;
+}

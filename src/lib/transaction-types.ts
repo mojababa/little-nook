@@ -55,6 +55,12 @@ export function isOther(type: unknown): type is OtherType {
   return (otherTypes as readonly unknown[]).includes(type);
 }
 
+/** The types whose amount is money received, rather than paid. */
+export const moneyInTypes: readonly TransactionType[] = [
+  "sale",
+  "other_income",
+];
+
 /** The types whose amount is money paid, rather than received. */
 export const moneyOutTypes: readonly TransactionType[] = [
   "purchase",

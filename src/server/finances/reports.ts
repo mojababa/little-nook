@@ -12,7 +12,12 @@ import {
 
 import { projects, transactions, workSessions } from "@/db/schema";
 import type { Period } from "@/lib/periods";
-import type { TransactionType } from "@/lib/transaction-types";
+import { addMonths } from "@/lib/dates";
+import {
+  moneyInTypes,
+  moneyOutTypes,
+  type TransactionType,
+} from "@/lib/transaction-types";
 import type { WorkspaceContext } from "@/server/context";
 
 // The Finances section's reports, on a cash basis: money counts on the day
@@ -129,15 +134,14 @@ async function periodTotals(
   };
 }
 
-const incomeTypes: TransactionType[] = ["sale", "other_income"];
-const expenseTypes: TransactionType[] = ["purchase", "other_expense"];
-
 async function monthTotals(
   ctx: WorkspaceContext,
   period: Period,
 ): Promise<MonthTotals[]> {
-  const last = monthIndex(period.to);
-  const first = Math.min(monthIndex(period.from), last - 11);
+  const last = period.to.slice(0, 7);
+  const yearBefore = addMonths(last, -11);
+  const periodStart = period.from.slice(0, 7);
+  const first = periodStart < yearBefore ? periodStart : yearBefore;
   const month = sql<string>`to_char(${transactions.date}, 'YYYY-MM')`;
   const rows = await ctx.db
     .select({
@@ -149,36 +153,23 @@ async function monthTotals(
     .where(
       and(
         eq(transactions.workspaceId, ctx.workspaceId),
-        gte(transactions.date, `${monthName(first)}-01`),
+        gte(transactions.date, `${first}-01`),
         // Before the first day of the month after the last.
-        lt(transactions.date, `${monthName(last + 1)}-01`),
+        lt(transactions.date, `${addMonths(last, 1)}-01`),
       ),
     )
     .groupBy(month, transactions.type);
 
   const byMonth = new Map<string, MonthTotals>();
-  for (let index = first; index <= last; index++) {
-    const name = monthName(index);
-    byMonth.set(name, { month: name, income: 0, expenses: 0 });
+  for (let month = first; month <= last; month = addMonths(month, 1)) {
+    byMonth.set(month, { month, income: 0, expenses: 0 });
   }
   for (const row of rows) {
     const entry = byMonth.get(row.month)!;
-    if (incomeTypes.includes(row.type)) entry.income += Number(row.amount);
-    if (expenseTypes.includes(row.type)) entry.expenses += Number(row.amount);
+    if (moneyInTypes.includes(row.type)) entry.income += Number(row.amount);
+    if (moneyOutTypes.includes(row.type)) entry.expenses += Number(row.amount);
   }
   return [...byMonth.values()];
-}
-
-/** The month of the day `YYYY-MM-DD`, counted from year 0. */
-function monthIndex(day: string): number {
-  return Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
-}
-
-/** The month `monthIndex` counted to, as `YYYY-MM`. */
-function monthName(index: number): string {
-  const year = Math.floor(index / 12);
-  const month = (index % 12) + 1;
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
 }
 
 const msPerHour = 3_600_000;
