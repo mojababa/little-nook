@@ -46,8 +46,9 @@ export type Home = {
    */
   lowStock: LowStockNotification["variant"][];
   /**
-   * The bookmarks in projects In progress, to continue from: by project as
-   * `inProgress` lists them, then by part.
+   * The bookmarks to continue from, in projects In progress (as
+   * `inProgress` lists them) and then Paused ones (the latest paused
+   * first), each by part.
    */
   bookmarks: ContinuePoint[];
   /** What the workspace has, to guide a new user to set it up. */
@@ -112,22 +113,24 @@ export async function getHome(
 
 /**
  * The workspace's projects In progress, the latest started first, and the
- * bookmarks in them.
+ * bookmarks in them and in its Paused projects.
  */
 async function workInProgress(
   ctx: WorkspaceContext,
 ): Promise<Pick<Home, "inProgress" | "bookmarks">> {
   const rows = await ctx.db
-    .select({ id: projects.id, name: projects.name })
+    .select({ id: projects.id, name: projects.name, status: projects.status })
     .from(projects)
     .where(
       and(
         eq(projects.workspaceId, ctx.workspaceId),
-        eq(projects.status, "in_progress"),
+        inArray(projects.status, ["in_progress", "paused"]),
       ),
     )
     .orderBy(desc(projects.movedAt), asc(projects.id));
   if (!rows.length) return { inProgress: [], bookmarks: [] };
+  const working = rows.filter((row) => row.status === "in_progress");
+  const paused = rows.filter((row) => row.status === "paused");
   const parts = await ctx.db
     .select({
       id: projectParts.id,
@@ -154,11 +157,12 @@ async function workInProgress(
       .filter((part) => part.projectId === projectId)
       .map((part) => ({ ...part, progress: partProgress(part) }));
   return {
-    inProgress: rows.map((row) => ({
-      ...row,
-      progress: projectProgress(partsOf(row.id)),
+    inProgress: working.map(({ id, name }) => ({
+      id,
+      name,
+      progress: projectProgress(partsOf(id)),
     })),
-    bookmarks: rows.flatMap((row) =>
+    bookmarks: [...working, ...paused].flatMap((row) =>
       partsOf(row.id).flatMap(({ progress: { bookmark }, ...part }) =>
         bookmark
           ? [

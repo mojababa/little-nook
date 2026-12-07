@@ -272,7 +272,7 @@ describe("Home", () => {
     ]);
   });
 
-  test("lists the bookmarks to continue from, in projects in progress", async ({
+  test("lists the bookmarks to continue from, in projects in progress, then paused ones", async ({
     maker,
   }) => {
     const patternId = await bearPattern(maker);
@@ -280,7 +280,15 @@ describe("Home", () => {
     value(
       await setBookmark(maker, { partId: paused.parts[0], row: 0, stitch: 1 }),
     );
-    value(await moveProject(maker, { id: paused.id, to: "paused" }));
+    const finished = await project(maker, { name: "Done bear", patternId });
+    value(
+      await setBookmark(maker, {
+        partId: finished.parts[0],
+        row: 0,
+        stitch: 1,
+      }),
+    );
+    value(await moveProject(maker, { id: finished.id, to: "done", used: [] }));
     const bear = await project(maker, { name: "Bear", patternId });
     const [body, arm1, arm2] = bear.parts;
     value(await setBookmark(maker, { partId: body, row: 1, stitch: 2 }));
@@ -291,6 +299,8 @@ describe("Home", () => {
     value(
       await setBookmark(maker, { partId: bunny.parts[2], row: 1, stitch: 0 }),
     );
+    // Paused last, yet listed after the projects still in progress.
+    value(await moveProject(maker, { id: paused.id, to: "paused" }));
 
     expect((await getHome(maker)).bookmarks).toEqual([
       {
@@ -316,6 +326,14 @@ describe("Home", () => {
         partName: "Arm",
         instance: 1,
         bookmark: { row: 0, stitch: null },
+      },
+      {
+        projectId: paused.id,
+        projectName: "Old bear",
+        partId: paused.parts[0],
+        partName: "Body",
+        instance: null,
+        bookmark: { row: 0, stitch: 1 },
       },
     ]);
   });
