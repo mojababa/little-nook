@@ -1171,6 +1171,7 @@
     "addIncome": "Add income",
     "exportCsv": "Export CSV",
     "exportHint": "Exports the transactions these filters show, for a spreadsheet.",
+    "backToFinances": "← Finances",
     "types": {
       "purchase": "Purchase",
       "adjustment": "Adjustment",
@@ -1234,6 +1235,45 @@
       "invalid-price": "Enter the price as an amount of 0 or more, like 1500.50, without a thousands separator.",
       "not-found": "It no longer exists. Reload the page.",
       "from-project": "A project recorded this. Move the project back to undo it: to In progress for what it used, or to Done for its sale."
+    },
+    "reports": {
+      "period": "Period",
+      "periods": {
+        "month": "This month",
+        "year": "This year",
+        "custom": "Custom range"
+      },
+      "from": "From",
+      "to": "To",
+      "show": "Show",
+      "seeTransactions": "See these transactions",
+      "exportHint": "Exports this period's transactions, for a spreadsheet.",
+      "profit": "Profit",
+      "profitHint": "Income less expenses",
+      "income": "Income",
+      "expenses": "Expenses",
+      "sales": "Sales",
+      "otherIncome": "Other income",
+      "materialPurchases": "Material purchases",
+      "otherExpenses": "Other expenses",
+      "cashBasis": "Money counts on the day it was paid or received. Material a project used counts when it was bought, not when it was used.",
+      "byMonth": "Income and expenses by month",
+      "month": "Month",
+      "monthSummary": "{month}: income {income}, expenses {expenses}",
+      "showTable": "Show as a table",
+      "projects": "Projects sold",
+      "projectsHint": "What each project sold in this period earned over what its materials cost, and per hour of time tracked on it.",
+      "noProjects": "No projects were sold in this period.",
+      "project": "Project",
+      "price": "Sold for",
+      "materialCost": "Material cost",
+      "margin": "Margin",
+      "timeWorked": "Time worked",
+      "hourlyRate": "Per hour",
+      "soldOn": "Sold {date}",
+      "noTimeWorked": "None tracked",
+      "noHourlyRate": "—",
+      "perHour": "{amount}/h"
     }
   }
 }

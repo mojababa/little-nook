@@ -1171,6 +1171,7 @@
     "addIncome": "Dodaj prihod",
     "exportCsv": "Izvezi CSV",
     "exportHint": "Izvozi transakcije koje ovi filteri prikazuju, za tabelu.",
+    "backToFinances": "← Finansije",
     "types": {
       "purchase": "Nabavka",
       "adjustment": "Ispravka",
@@ -1234,6 +1235,45 @@
       "invalid-price": "Unesi cenu kao iznos od 0 ili više, npr. 1500,50, bez tačke za hiljade.",
       "not-found": "Ovo više ne postoji. Osveži stranicu.",
       "from-project": "Ovo je zabeležio projekat. Vrati projekat nazad da ga poništiš: u izradu za ono što je iskoristio, ili među završene za prodaju."
+    },
+    "reports": {
+      "period": "Period",
+      "periods": {
+        "month": "Ovaj mesec",
+        "year": "Ova godina",
+        "custom": "Proizvoljan period"
+      },
+      "from": "Od",
+      "to": "Do",
+      "show": "Prikaži",
+      "seeTransactions": "Pogledaj ove transakcije",
+      "exportHint": "Izvozi transakcije iz ovog perioda, za tabelu.",
+      "profit": "Dobit",
+      "profitHint": "Prihodi umanjeni za troškove",
+      "income": "Prihodi",
+      "expenses": "Troškovi",
+      "sales": "Prodaja",
+      "otherIncome": "Ostali prihodi",
+      "materialPurchases": "Nabavka materijala",
+      "otherExpenses": "Ostali troškovi",
+      "cashBasis": "Novac se računa na dan kad je plaćen ili primljen. Materijal koji je projekat potrošio računa se kad je kupljen, a ne kad je potrošen.",
+      "byMonth": "Prihodi i troškovi po mesecima",
+      "month": "Mesec",
+      "monthSummary": "{month}: prihodi {income}, troškovi {expenses}",
+      "showTable": "Prikaži kao tabelu",
+      "projects": "Prodati projekti",
+      "projectsHint": "Koliko je svaki projekat prodat u ovom periodu zaradio preko cene materijala i po satu rada zabeleženog na njemu.",
+      "noProjects": "U ovom periodu nije prodat nijedan projekat.",
+      "project": "Projekat",
+      "price": "Prodato za",
+      "materialCost": "Trošak materijala",
+      "margin": "Marža",
+      "timeWorked": "Vreme rada",
+      "hourlyRate": "Po satu",
+      "soldOn": "Prodato {date}",
+      "noTimeWorked": "Nije beleženo",
+      "noHourlyRate": "—",
+      "perHour": "{amount}/h"
     }
   }
 }
