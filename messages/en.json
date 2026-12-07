@@ -205,7 +205,6 @@
     "logOut": "Log out"
   },
   "AppPages": {
-    "comingSoon": "This section is on its way.",
     "home": {
       "title": "Home",
       "greeting": "Hi, {name}!",
@@ -1164,6 +1163,35 @@
     "new": "New",
     "markRead": "Mark as read",
     "markAllRead": "Mark all as read"
+  },
+  "Home": {
+    "continue": "Continue",
+    "continueTitle": "Continue from a bookmark",
+    "continueIntro": "Several parts have a bookmark. Which one are you working on?",
+    "part": "{project} · {part}",
+    "atStitch": "Row {row}, stitch {stitch}",
+    "afterRow": "After row {row}",
+    "timer": "Timer running",
+    "stop": "Stop",
+    "stopping": "Stopping…",
+    "inProgress": "In progress",
+    "noneInProgress": "Nothing in progress.",
+    "startProject": "Start a project",
+    "dueSoon": "Due soon",
+    "noneDueSoon": "No client orders due in the next {days, plural, one {day} other {# days}}.",
+    "due": "Due {date}",
+    "overdue": "Overdue since {date}",
+    "forClient": "for {client}",
+    "lowStock": "Low stock",
+    "noneLow": "Nothing is running low.",
+    "noInventory": "Add your supplies to be told when they run low.",
+    "getStarted": "Get started",
+    "getStartedIntro": "A few steps to set up your nook.",
+    "addInventory": "Add your supplies",
+    "addInventoryHint": "Yarn, hooks, safety eyes and the rest, with how much you have.",
+    "createPattern": "Write up a pattern",
+    "createPatternHint": "Rows, materials, PDFs and links for a piece you make.",
+    "stepDone": "Done"
   },
   "Finances": {
     "transactions": "Transactions",

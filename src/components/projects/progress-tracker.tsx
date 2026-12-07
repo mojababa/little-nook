@@ -3,7 +3,14 @@
 import { cn } from "cn";
 import { Bookmark, Minus, Plus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { startTransition, useId, useOptimistic, useState } from "react";
+import {
+  startTransition,
+  useEffect,
+  useId,
+  useOptimistic,
+  useRef,
+  useState,
+} from "react";
 
 import {
   countRowAction,
@@ -23,6 +30,7 @@ import {
   type PartProgress,
 } from "@/lib/progress";
 
+import { bookmarkAnchor, isBookmarkAnchor } from "./bookmark-link";
 import { ProjectFormError } from "./project-form-error";
 
 /** A row as the tracker shows it. */
@@ -72,9 +80,11 @@ function applyChange(parts: TrackedPart[], change: Change): TrackedPart[] {
  * The project's part instances, row by row, to follow while working: each
  * row's stitches can be tapped to bookmark where work stopped, and each
  * row ticked once done. Shows every change at once, before it is saved.
+ * Opened at a bookmark's anchor (`bookmarkHref`), it scrolls to it.
  */
 export function ProgressTracker({ parts }: { parts: TrackedPart[] }) {
   const t = useTranslations("Projects.progress");
+  useScrollToBookmark(parts);
   const [shown, showChange] = useOptimistic(parts, applyChange);
   const [error, setError] = useState<{
     partId: string;
@@ -116,6 +126,42 @@ export function ProgressTracker({ parts }: { parts: TrackedPart[] }) {
       ))}
     </div>
   );
+}
+
+/**
+ * Scrolls to the bookmark the page was opened at, once it shows. Neither
+ * the browser nor the router finds it reliably: a page visited before
+ * comes back as it was, the bookmark perhaps elsewhere or not there yet,
+ * until its `parts` arrive afresh.
+ */
+function useScrollToBookmark(parts: TrackedPart[]) {
+  // The anchor scrolled to on this visit: working on moves the bookmark,
+  // and that shouldn't scroll again.
+  const scrolledTo = useRef<string | null>(null);
+  useEffect(() => {
+    const id = bookmarkInUrl();
+    if (!id || scrolledTo.current === id) return;
+    const row = document.getElementById(id);
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    scrolledTo.current = id;
+  }, [parts]);
+  // Hidden on leaving, the page may come back to the same bookmark.
+  useEffect(
+    () => () => {
+      scrolledTo.current = null;
+    },
+    [],
+  );
+}
+
+/**
+ * The bookmark anchor the page's URL ends in, if any. A page visited
+ * before may come back with its old anchor still in front of the new one.
+ */
+function bookmarkInUrl(): string | null {
+  const id = decodeURIComponent(window.location.hash.split("#").pop() ?? "");
+  return isBookmarkAnchor(id) ? id : null;
 }
 
 function ProgressBar({ done, total }: { done: number; total: number }) {
@@ -248,9 +294,14 @@ function RowTracker({
   const stitches = stitchesDone(progress, index, row.tokens.length);
   const bookmark =
     !done && progress.bookmark?.row === index ? progress.bookmark.stitch : null;
+  // Where work stopped: on this row, or at its end.
+  const bookmarked = !progress.done && progress.bookmark?.row === index;
 
   return (
-    <li className="flex gap-3">
+    <li
+      id={bookmarked ? bookmarkAnchor(partId) : undefined}
+      className="flex scroll-mt-20 gap-3"
+    >
       <input
         type="checkbox"
         checked={done}
