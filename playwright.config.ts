@@ -17,7 +17,19 @@ export default defineConfig({
     baseURL,
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: /journey\.spec\.ts/,
+    },
+    // The critical journey runs where makers mostly are: on a phone.
+    {
+      name: "mobile",
+      use: { ...devices["Pixel 7"] },
+      testMatch: /journey\.spec\.ts/,
+    },
+  ],
   // E2E always runs against a production build, never `next dev`.
   webServer: {
     command: `pnpm build && pnpm start --port ${port}`,
