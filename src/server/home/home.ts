@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import {
   categories,
@@ -18,20 +8,20 @@ import {
   projectRows,
   projects,
 } from "@/db/schema";
-import { partProgress } from "@/server/projects/progress";
-import { addDays, today } from "@/lib/dates";
+import { today } from "@/lib/dates";
 import {
   projectProgress,
   type Bookmark,
   type ProjectProgress,
 } from "@/lib/progress";
-import { dueSoonDays, dueSoonStatuses } from "@/lib/projects";
 import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
+import { dueSoonOn } from "@/server/notifications/due-soon";
 import {
   listNotifications,
   type LowStockNotification,
 } from "@/server/notifications/notifications";
+import { partProgress } from "@/server/projects/progress";
 import {
   runningTimer,
   type RunningTimer,
@@ -79,6 +69,8 @@ export type DueProject = {
   clientName: string;
   /** YYYY-MM-DD. */
   dueDate: string;
+  /** Whether its due date has passed. */
+  overdue: boolean;
 };
 
 /** A bookmark to continue work from: where work on a part stopped. */
@@ -203,17 +195,10 @@ async function projectsDueSoon(
       dueDate: projects.dueDate,
     })
     .from(projects)
-    .where(
-      and(
-        eq(projects.workspaceId, ctx.workspaceId),
-        inArray(projects.status, dueSoonStatuses),
-        isNotNull(projects.dueDate),
-        lte(projects.dueDate, addDays(day, dueSoonDays)),
-      ),
-    )
+    .where(and(eq(projects.workspaceId, ctx.workspaceId), dueSoonOn(day)))
     .orderBy(asc(projects.dueDate), asc(projects.name), asc(projects.id));
   return rows.flatMap(({ dueDate, ...row }) =>
-    dueDate === null ? [] : [{ ...row, dueDate }],
+    dueDate === null ? [] : [{ ...row, dueDate, overdue: dueDate < day }],
   );
 }
 

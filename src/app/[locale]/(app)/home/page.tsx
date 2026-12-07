@@ -1,15 +1,19 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { Suspense, type ReactNode } from "react";
 
+import {
+  StockLeft,
+  useDueDate,
+  variantLabel,
+} from "@/components/app/alert-parts";
 import { ContinueButton } from "@/components/home/continue-button";
 import { HomeTimer } from "@/components/home/home-timer";
 import { LowStockBadge } from "@/components/inventory/low-stock-badge";
 import { currencyName } from "@/lib/currencies";
-import { startOfDay, today } from "@/lib/dates";
 import { dueSoonDays } from "@/lib/projects";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import {
@@ -218,8 +222,7 @@ function InProgress({ projects }: { projects: HomeProject[] }) {
 
 function DueSoon({ projects }: { projects: DueProject[] }) {
   const t = useTranslations("Home");
-  const format = useFormatter();
-  const day = today();
+  const dueDate = useDueDate();
   return (
     <Section id="due-soon" title={t("dueSoon")}>
       {projects.length === 0 ? (
@@ -227,11 +230,8 @@ function DueSoon({ projects }: { projects: DueProject[] }) {
       ) : (
         <ul className={listStyle}>
           {projects.map((project) => {
-            const date = format.dateTime(startOfDay(project.dueDate), {
-              dateStyle: "medium",
-              timeZone: "UTC",
-            });
-            const overdue = project.dueDate < day;
+            const date = dueDate(project.dueDate);
+            const { overdue } = project;
             return (
               <li key={project.id} className="flex flex-col gap-0.5 px-4 py-3">
                 <Link
@@ -272,38 +272,25 @@ function LowStock({
     <Section id="low-stock" title={t("Home.lowStock")}>
       {lowStock.length > 0 ? (
         <ul className={listStyle}>
-          {lowStock.map((variant) => {
-            const quantity = (count: number) =>
-              t(`Inventory.units.${variant.unit}`, { count });
-            return (
-              <li
-                key={variant.id}
-                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <Link
-                    href={`/inventory/variants/${variant.id}`}
-                    className="font-medium break-words underline-offset-4 hover:underline"
-                  >
-                    {variant.name
-                      ? `${variant.itemName} · ${variant.name}`
-                      : variant.itemName}
-                  </Link>
-                  <span className="text-sm">
-                    {variant.threshold === null
-                      ? t("Inventory.available", {
-                          quantity: quantity(variant.available),
-                        })
-                      : t("Notifications.left", {
-                          quantity: quantity(variant.available),
-                          threshold: quantity(variant.threshold),
-                        })}
-                  </span>
-                </div>
-                <LowStockBadge />
-              </li>
-            );
-          })}
+          {lowStock.map((variant) => (
+            <li
+              key={variant.id}
+              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3"
+            >
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <Link
+                  href={`/inventory/variants/${variant.id}`}
+                  className="font-medium break-words underline-offset-4 hover:underline"
+                >
+                  {variantLabel(variant)}
+                </Link>
+                <span className="text-sm">
+                  <StockLeft variant={variant} />
+                </span>
+              </div>
+              <LowStockBadge />
+            </li>
+          ))}
         </ul>
       ) : hasInventory ? (
         <Empty>{t("Home.noneLow")}</Empty>

@@ -294,12 +294,13 @@ function RowTracker({
   const stitches = stitchesDone(progress, index, row.tokens.length);
   const bookmark =
     !done && progress.bookmark?.row === index ? progress.bookmark.stitch : null;
-  // Where work stopped: on this row, or at its end.
-  const bookmarked = !progress.done && progress.bookmark?.row === index;
+  // Whether work on the part stopped on this row, or at its end: Continue
+  // links here.
+  const holdsBookmark = !progress.done && progress.bookmark?.row === index;
 
   return (
     <li
-      id={bookmarked ? bookmarkAnchor(partId) : undefined}
+      id={holdsBookmark ? bookmarkAnchor(partId) : undefined}
       className="flex scroll-mt-20 gap-3"
     >
       <input

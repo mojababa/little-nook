@@ -7,6 +7,7 @@ import {
   test as base,
 } from "@tests/integration/fixtures";
 
+import type { ProjectStatus } from "@/lib/projects";
 import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { StorageContext } from "@/server/files/files";
 import { createCategory } from "@/server/inventory/categories";
@@ -22,7 +23,6 @@ import {
   moveProject,
 } from "@/server/projects/projects";
 import { startTimer, stopTimer } from "@/server/projects/work-sessions";
-import type { ProjectStatus } from "@/lib/projects";
 
 import { getHome } from "./home";
 
@@ -231,8 +231,20 @@ describe("Home", () => {
     const home = await getHome(maker, new Date(2031, 2, 10, 12));
 
     expect(home.dueSoon).toEqual([
-      { id: overdue.id, name: "Owl", clientName: "Ana", dueDate: "2031-03-01" },
-      { id: soon.id, name: "Bunny", clientName: "Ana", dueDate: "2031-03-13" },
+      {
+        id: overdue.id,
+        name: "Owl",
+        clientName: "Ana",
+        dueDate: "2031-03-01",
+        overdue: true,
+      },
+      {
+        id: soon.id,
+        name: "Bunny",
+        clientName: "Ana",
+        dueDate: "2031-03-13",
+        overdue: false,
+      },
     ]);
   });
 
