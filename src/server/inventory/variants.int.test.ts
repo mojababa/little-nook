@@ -8,17 +8,22 @@ import { createCategory, getCategory, updateCategory } from "./categories";
 import { createItem, getItem } from "./items";
 import { addVariant, getVariant, updateVariant } from "./variants";
 
-/** A yarn item without variations, in a category with Brand and Color. */
+/**
+ * A yarn item without variations, in a category with Brand, Color and Hook
+ * (mm), a number.
+ */
 async function cottonGold(ctx: WorkspaceContext) {
   const created = await createCategory(ctx, {
     name: "Yarn",
     fields: [
       { name: "Brand", kind: "text" },
       { name: "Color", kind: "text" },
+      { name: "Hook (mm)", kind: "number" },
     ],
   });
   if (!created.ok) throw new Error(created.error);
-  const [brand, color] = (await getCategory(ctx, created.value.id))!.fields;
+  const [brand, color, hook] = (await getCategory(ctx, created.value.id))!
+    .fields;
   const item = await createItem(ctx, {
     categoryId: created.value.id,
     name: "Cotton Gold",
@@ -32,6 +37,7 @@ async function cottonGold(ctx: WorkspaceContext) {
     defaultVariantId: item.value.variantId,
     brand,
     color,
+    hook,
   };
 }
 
@@ -65,12 +71,22 @@ describe("addVariant", () => {
     ]);
   });
 
-  test("refuses a variant without a name", async ({ ctx }) => {
+  test("refuses every wrong input at once, keyed by input", async ({ ctx }) => {
     const yarn = await cottonGold(ctx);
 
-    const result = await addVariant(ctx, { itemId: yarn.itemId, name: " " });
+    const result = await addVariant(ctx, {
+      itemId: yarn.itemId,
+      name: " ",
+      fieldValues: { [yarn.color.id]: "Blue", [yarn.hook.id]: "big" },
+    });
 
-    expect(result).toEqual({ ok: false, error: "name-required" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: {
+        name: "name-required",
+        [`field.${yarn.hook.id}`]: "invalid-number",
+      },
+    });
   });
 
   test("refuses another workspace's item", async ({ ctx }) => {
@@ -123,10 +139,16 @@ describe("updateVariant", () => {
     const result = await updateVariant(ctx, {
       id: yarn.defaultVariantId,
       name: "",
-      fieldValues: {},
+      fieldValues: { [yarn.hook.id]: "3.5mm" },
     });
 
-    expect(result).toEqual({ ok: false, error: "name-required" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: {
+        name: "name-required",
+        [`field.${yarn.hook.id}`]: "invalid-number",
+      },
+    });
   });
 
   test("refuses another workspace's variant", async ({ ctx }) => {

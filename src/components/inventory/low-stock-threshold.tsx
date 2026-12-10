@@ -9,12 +9,12 @@ import {
 } from "@/app/[locale]/(app)/inventory/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { editableNumber } from "@/lib/money";
 import { quantityDigits, type ItemUnit } from "@/lib/units";
 import type { Variant } from "@/server/inventory/items";
 
+import { NumberInput, useFocusOnRefusedInput } from "./form-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -39,19 +39,26 @@ export function LowStockThreshold({
     initialState,
   );
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
   const inputId = useId();
   const hintId = useId();
   const quantity = (count: number) => t(`units.${unit}`, { count });
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-2">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-2"
+    >
       <input type="hidden" name="id" value={variant.id} />
       <Label htmlFor={inputId}>{t("threshold.label")}</Label>
-      <div className="flex flex-wrap gap-2">
-        <Input
+      <div className="flex flex-wrap items-start gap-2">
+        <NumberInput
           id={inputId}
           name="threshold"
-          inputMode="decimal"
+          marker={t(`unitMarkers.${unit}`)}
+          error={state.fieldErrors?.threshold}
           defaultValue={
             sent.value("threshold") ??
             (variant.lowStockThreshold === null
@@ -60,15 +67,14 @@ export function LowStockThreshold({
                   max: quantityDigits,
                 }))
           }
-          placeholder={
-            categoryDefault === null
-              ? undefined
-              : editableNumber(categoryDefault, locale, {
-                  max: quantityDigits,
-                })
-          }
+          // The default it falls back to when left blank, if any.
+          {...(categoryDefault !== null && {
+            placeholder: editableNumber(categoryDefault, locale, {
+              max: quantityDigits,
+            }),
+          })}
           aria-describedby={hintId}
-          className="h-10 w-32"
+          className="max-w-xs min-w-40 flex-1"
         />
         <Button type="submit" variant="outline" disabled={pending}>
           {pending ? t("item.saving") : t("item.save")}

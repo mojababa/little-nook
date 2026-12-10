@@ -10,11 +10,11 @@ import {
 } from "@/app/[locale]/(app)/inventory/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CategoryField } from "@/server/inventory/categories";
 
 import { FieldInputs, sentFieldValues } from "./field-inputs";
+import { CheckedInput, useFocusOnRefusedInput } from "./form-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -43,10 +43,17 @@ export function VariantForm({
     initialState,
   );
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = state.fieldErrors ?? {};
   const nameId = useId();
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-4">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-4"
+    >
       {adding ? (
         <input type="hidden" name="itemId" value={target.itemId} />
       ) : (
@@ -55,12 +62,12 @@ export function VariantForm({
       {named ? (
         <div className="flex flex-col gap-2">
           <Label htmlFor={nameId}>{t("variants.name")}</Label>
-          <Input
+          <CheckedInput
             id={nameId}
             name="name"
             defaultValue={sent.value("name") ?? defaults?.name}
             placeholder={t("variants.namePlaceholder")}
-            className="h-10"
+            error={errors.name}
           />
         </div>
       ) : (
@@ -70,6 +77,7 @@ export function VariantForm({
         fields={fields}
         values={sentFieldValues(sent) ?? defaults?.fieldValues}
         suggestions={suggestions}
+        errors={errors}
       />
       <InventoryFormError code={state.error} />
       {!adding && <SavedNotice saved={state.saved} />}

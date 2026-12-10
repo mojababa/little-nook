@@ -389,6 +389,12 @@
       "gram": "Grami",
       "meter": "Metri"
     },
+    "unitMarkers": {
+      "piece": "kom",
+      "skein": "klupka",
+      "gram": "g",
+      "meter": "m"
+    },
     "item": {
       "newTitle": "Nova stavka",
       "chooseCategory": "Koja je ovo vrsta materijala?",
@@ -461,12 +467,12 @@
     },
     "errors": {
       "name-required": "Unesi naziv.",
-      "field-name-required": "Svako polje mora imati naziv.",
+      "field-name-required": "Unesi naziv polja ili ga ukloni.",
       "invalid-field-kind": "Vrsta polja mora biti tekst ili broj.",
-      "duplicate-field-name": "Dva polja imaju isti naziv.",
+      "duplicate-field-name": "Drugo polje ima isti naziv.",
       "invalid-unit": "Izaberi u čemu se stavka meri.",
-      "invalid-skein-size": "Grami i metri po klupku moraju biti brojevi veći od 0.",
-      "invalid-number": "Brojčana polja primaju samo brojeve, npr. 3,5.",
+      "invalid-skein-size": "Unesi broj veći od 0.",
+      "invalid-number": "Unesi broj, npr. 3,5.",
       "not-found": "Ovo više ne postoji. Osveži stranicu.",
       "category-not-found": "Ta kategorija više ne postoji.",
       "category-archived": "Ta kategorija je arhivirana. Vrati je, pa dodaj stavke.",

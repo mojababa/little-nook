@@ -33,18 +33,22 @@ import {
   recordPurchase,
   updateTransaction,
 } from "@/server/ledger/transactions";
-import type { Result } from "@/server/result";
+import type { FieldErrors, Result } from "@/server/result";
 import { requireUser, requireWorkspaceContext } from "@/server/session";
 
 import type { InventoryError } from "./errors";
 
 // The inventory's server actions: each checks the session, calls the
-// inventory module and reports its refusal, if any, as an error code the form
-// shows (messages in `Inventory.errors`). Every action is reachable by a
-// direct POST, so nothing here trusts the form beyond what the module checks.
+// inventory module and reports its refusal, if any, as error codes the form
+// shows (messages in `Inventory.errors`): one for the whole form, and one
+// for each refused input, keyed by the name it is sent under. Every action
+// is reachable by a direct POST, so nothing here trusts the form beyond what
+// the module checks.
 
 export type FormState = Refusable & {
   error: InventoryError | null;
+  /** Why each refused input was refused, by the name it is sent under. */
+  fieldErrors?: FieldErrors<InventoryError>;
   saved?: boolean;
 };
 
@@ -61,26 +65,64 @@ function fieldValues(form: FormData): Record<string, string> {
 
 /**
  * The category form's field rows, sent as parallel lists. New rows left
- * blank are dropped: the form starts with one.
+ * blank are dropped: the form starts with one. `rows` holds the form's row
+ * of each field kept.
  */
 function categoryFields(form: FormData) {
   const ids = form.getAll("fieldId").map(String);
   const names = form.getAll("fieldName").map(String);
   const kinds = form.getAll("fieldKind").map(String);
-  return names
-    .map((name, index) => ({
-      id: ids[index] || undefined,
-      name,
-      kind: kinds[index] ?? "",
+  const kept = names
+    .map((name, row) => ({
+      row,
+      field: { id: ids[row] || undefined, name, kind: kinds[row] ?? "" },
     }))
-    .filter((field) => field.id || field.name.trim());
+    .filter(({ field }) => field.id || field.name.trim());
+  return {
+    fields: kept.map(({ field }) => field),
+    rows: kept.map(({ row }) => row),
+  };
+}
+
+/**
+ * Field errors of a category's fields (`fieldName.<position>`) keyed by
+ * the form's row instead, as the form lists them.
+ */
+function byRow(
+  fieldErrors: FieldErrors<InventoryError> | undefined,
+  rows: number[],
+): FieldErrors<InventoryError> | undefined {
+  if (!fieldErrors) return undefined;
+  return Object.fromEntries(
+    Object.entries(fieldErrors).map(([name, error]) => {
+      const position = /^fieldName\.(\d+)$/.exec(name)?.[1];
+      return [
+        position === undefined ? name : `fieldName.${rows[Number(position)]}`,
+        error,
+      ];
+    }),
+  );
+}
+
+/**
+ * The form state of a refusal: the form's error and its inputs', with what
+ * the form sent.
+ */
+function refused(
+  result: { error?: InventoryError; fieldErrors?: FieldErrors<InventoryError> },
+  form: FormData,
+): FormState {
+  return {
+    ...refusal(result.error ?? null, form),
+    ...(result.fieldErrors && { fieldErrors: result.fieldErrors }),
+  };
 }
 
 function failed(
   result: Result<unknown, InventoryError>,
   form: FormData,
 ): FormState | null {
-  return result.ok ? null : refusal(result.error, form);
+  return result.ok ? null : refused(result, form);
 }
 
 // ── Categories ────────────────────────────────────────────────────────────────
@@ -91,13 +133,19 @@ export async function createCategoryAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const { locale } = await requireUser();
+  const { fields, rows } = categoryFields(form);
   const result = await createCategory(ctx, {
     name: text(form, "name"),
-    fields: categoryFields(form),
+    fields,
     defaultLowStockThreshold: text(form, "defaultLowStockThreshold"),
     typedIn: locale,
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) {
+    return refused(
+      { ...result, fieldErrors: byRow(result.fieldErrors, rows) },
+      form,
+    );
+  }
   redirect("/inventory/categories");
 }
 
@@ -107,14 +155,20 @@ export async function updateCategoryAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const { locale } = await requireUser();
+  const { fields, rows } = categoryFields(form);
   const result = await updateCategory(ctx, {
     id: text(form, "id"),
     name: text(form, "name"),
-    fields: categoryFields(form),
+    fields,
     defaultLowStockThreshold: text(form, "defaultLowStockThreshold"),
     typedIn: locale,
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) {
+    return refused(
+      { ...result, fieldErrors: byRow(result.fieldErrors, rows) },
+      form,
+    );
+  }
   // Low-stock alerts may follow a new default threshold: the bell too.
   refresh();
   redirect("/inventory/categories");
@@ -130,7 +184,7 @@ export async function categoryLifecycleAction(
   const intent = text(form, "intent");
   if (intent === "delete") {
     const result = await deleteCategory(ctx, id);
-    if (!result.ok) return refusal(result.error, form);
+    if (!result.ok) return refused(result, form);
     // Its variants' alerts go with it: the bell too.
     refresh();
     redirect("/inventory/categories");
@@ -158,7 +212,7 @@ export async function createItemAction(
     metersPerSkein: text(form, "metersPerSkein"),
     fieldValues: fieldValues(form),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return refused(result, form);
   // It may start out low, raising an alert: the bell too.
   refresh();
   redirect(`/inventory/items/${result.value.id}`);
@@ -176,7 +230,7 @@ export async function updateItemAction(
     gramsPerSkein: text(form, "gramsPerSkein"),
     metersPerSkein: text(form, "metersPerSkein"),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return refused(result, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -191,7 +245,7 @@ export async function itemLifecycleAction(
   const intent = text(form, "intent");
   if (intent === "delete") {
     const result = await deleteItem(ctx, id);
-    if (!result.ok) return refusal(result.error, form);
+    if (!result.ok) return refused(result, form);
     // Its variants' alerts go with it: the bell too.
     refresh();
     redirect("/inventory");
@@ -216,7 +270,7 @@ export async function addVariantAction(
     name: text(form, "name"),
     fieldValues: fieldValues(form),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return refused(result, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -231,7 +285,7 @@ export async function updateVariantAction(
     name: text(form, "name"),
     fieldValues: fieldValues(form),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return refused(result, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -248,7 +302,7 @@ export async function setLowStockThresholdAction(
     threshold: text(form, "threshold"),
     typedIn: locale,
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return refused(result, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -315,11 +369,11 @@ export async function recordStockAction(
   const adjustment = text(form, "type") === "adjustment";
   const result =
     adjustment && text(form, "direction") === "count"
-      ? await recordCount(ctx, { ...input, counted: text(form, "quantity") })
+      ? await recordCount(ctx, { ...input, counted: text(form, "counted") })
       : adjustment
         ? await recordAdjustment(ctx, input)
         : await recordPurchase(ctx, input);
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return refused(result, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -333,7 +387,7 @@ export async function updateTransactionAction(
     id: text(form, "id"),
     ...(await stockChange(form)),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return refused(result, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -344,7 +398,7 @@ export async function deleteTransactionAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const result = await deleteTransaction(ctx, text(form, "id"));
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return refused(result, form);
   refresh();
   return { error: null, saved: true };
 }

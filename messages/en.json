@@ -389,6 +389,12 @@
       "gram": "Grams",
       "meter": "Meters"
     },
+    "unitMarkers": {
+      "piece": "pcs",
+      "skein": "skeins",
+      "gram": "g",
+      "meter": "m"
+    },
     "item": {
       "newTitle": "New item",
       "chooseCategory": "What kind of supply is it?",
@@ -461,12 +467,12 @@
     },
     "errors": {
       "name-required": "Enter a name.",
-      "field-name-required": "Every field needs a name.",
+      "field-name-required": "Name this field, or remove it.",
       "invalid-field-kind": "A field's type must be text or number.",
-      "duplicate-field-name": "Two fields have the same name.",
+      "duplicate-field-name": "Another field has the same name.",
       "invalid-unit": "Choose what the item is counted in.",
-      "invalid-skein-size": "Grams and meters per skein must be numbers above 0.",
-      "invalid-number": "Number fields take numbers only, like 3.5.",
+      "invalid-skein-size": "Enter a number above 0.",
+      "invalid-number": "Enter a number, like 3.5.",
       "not-found": "It no longer exists. Reload the page.",
       "category-not-found": "That category no longer exists.",
       "category-archived": "That category is archived. Restore it to add items.",

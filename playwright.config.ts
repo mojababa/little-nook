@@ -7,7 +7,7 @@ import { e2eOutboxDir } from "./e2e/support/outbox-dir";
 const port = 3100;
 const baseURL = `http://localhost:${port}`;
 /** Specs run on a phone rather than a desktop browser. */
-const phoneJourneys = /journey\.spec\.ts/;
+const phoneJourneys = /(journey|inventory-inputs)\.spec\.ts/;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -25,7 +25,8 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       testIgnore: phoneJourneys,
     },
-    // The critical journey runs where makers mostly are: on a phone.
+    // The critical journey, and typing into inventory forms, run where
+    // makers mostly are: on a phone.
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },

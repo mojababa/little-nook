@@ -10,6 +10,7 @@ import {
   recordOtherIncome,
   updateTransaction,
 } from "@/server/ledger/transactions";
+import { oneError } from "@/server/result";
 import { requireUser, requireWorkspaceContext } from "@/server/session";
 
 import type { FinancesError } from "./errors";
@@ -66,7 +67,8 @@ export async function updateOtherAction(
     id: text(form, "id"),
     ...(await otherInput(form)),
   });
-  if (!result.ok) return refusal(result.error, form);
+  // A stock change, only sent here by hand, refuses its inputs one by one.
+  if (!result.ok) return refusal(oneError(result), form);
   refresh();
   return { error: null, saved: true };
 }

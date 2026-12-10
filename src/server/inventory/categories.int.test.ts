@@ -36,20 +36,29 @@ describe("createCategory", () => {
     ]);
   });
 
-  test("refuses a blank name", async ({ ctx }) => {
-    const result = await createCategory(ctx, { name: "  ", fields: [] });
-
-    expect(result).toEqual({ ok: false, error: "name-required" });
-    expect(await listCategories(ctx)).toEqual([]);
-  });
-
-  test("refuses a blank field name", async ({ ctx }) => {
+  test("refuses every wrong input at once, keyed by input", async ({ ctx }) => {
     const result = await createCategory(ctx, {
-      name: "Yarn",
-      fields: [{ name: " ", kind: "text" }],
+      name: "  ",
+      fields: [
+        { name: "Color", kind: "text" },
+        { name: " ", kind: "text" },
+        { name: "Brand", kind: "text" },
+        { name: "color ", kind: "number" },
+      ],
+      defaultLowStockThreshold: "few",
     });
 
-    expect(result).toEqual({ ok: false, error: "field-name-required" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: {
+        name: "name-required",
+        "fieldName.0": "duplicate-field-name",
+        "fieldName.1": "field-name-required",
+        "fieldName.3": "duplicate-field-name",
+        defaultLowStockThreshold: "invalid-threshold",
+      },
+    });
+    expect(await listCategories(ctx)).toEqual([]);
   });
 
   test("refuses a field kind other than text or number", async ({ ctx }) => {
@@ -60,18 +69,6 @@ describe("createCategory", () => {
 
     expect(result).toEqual({ ok: false, error: "invalid-field-kind" });
     expect(await listCategories(ctx)).toEqual([]);
-  });
-
-  test("refuses two fields with the same name", async ({ ctx }) => {
-    const result = await createCategory(ctx, {
-      name: "Yarn",
-      fields: [
-        { name: "Color", kind: "text" },
-        { name: "color", kind: "text" },
-      ],
-    });
-
-    expect(result).toEqual({ ok: false, error: "duplicate-field-name" });
   });
 });
 
@@ -175,6 +172,9 @@ describe("updateCategory", () => {
       fields: [],
     });
 
-    expect(result).toEqual({ ok: false, error: "name-required" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { name: "name-required" },
+    });
   });
 });

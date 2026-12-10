@@ -9,10 +9,9 @@ import {
   updateCategoryAction,
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
+import type { InventoryError } from "@/app/[locale]/(app)/inventory/errors";
 import { useSentValues, type SentForm } from "@/components/app/use-sent-values";
-import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   NativeSelect,
   NativeSelectOption,
@@ -20,18 +19,34 @@ import {
 import { editableNumber } from "@/lib/money";
 import { quantityDigits } from "@/lib/units";
 import type { Category, FieldKind } from "@/server/inventory/categories";
+import type { FieldErrors } from "@/server/result";
 
+import {
+  CheckedInput,
+  LabeledInput,
+  useFocusOnRefusedInput,
+} from "./form-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
 
-type Row = { key: string; id?: string; name: string; kind: FieldKind };
+type Row = {
+  key: string;
+  id?: string;
+  name: string;
+  kind: FieldKind;
+  /** Why the server refused its name, if it did. */
+  error?: InventoryError;
+};
 
 let nextKey = 0;
 const newRow = (): Row => ({ key: `new-${nextKey++}`, name: "", kind: "text" });
 
-/** The field rows a refused form sent, as it lists them. */
-function sentRows(sent: SentForm): Row[] {
+/**
+ * The field rows a refused form sent, as it lists them, each with its
+ * refusal (`fieldName.<row>`): it stays with the row as rows move.
+ */
+function sentRows(sent: SentForm, errors: FieldErrors<InventoryError>): Row[] {
   const ids = sent.all("fieldId");
   const kinds = sent.all("fieldKind");
   return sent.all("fieldName").map((name, index) => ({
@@ -39,6 +54,7 @@ function sentRows(sent: SentForm): Row[] {
     id: ids[index] || undefined,
     name,
     kind: kinds[index] === "number" ? "number" : "text",
+    error: errors[`fieldName.${index}`],
   }));
 }
 
@@ -55,13 +71,27 @@ export function CategoryForm({ category }: { category?: Category }) {
     initialState,
   );
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = state.fieldErrors ?? {};
   const [rows, setRows] = useState<Row[]>(() =>
     sent.refused
-      ? sentRows(sent)
+      ? sentRows(sent, errors)
       : (category?.fields.map((field) => ({ key: field.id, ...field })) ?? [
           newRow(),
         ]),
   );
+  // The form is keyed by refusal, but its rows stay as they were sent:
+  // each refusal marks them again, row by row.
+  const [refusal, setRefusal] = useState(state);
+  if (refusal !== state) {
+    setRefusal(state);
+    setRows(
+      rows.map((row, index) => ({
+        ...row,
+        error: errors[`fieldName.${index}`],
+      })),
+    );
+  }
 
   function update(index: number, change: Partial<Row>) {
     setRows(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
@@ -73,13 +103,19 @@ export function CategoryForm({ category }: { category?: Category }) {
   }
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-6">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-6"
+    >
       {category && <input type="hidden" name="id" value={category.id} />}
-      <Field
+      <LabeledInput
         label={t("name")}
         name="name"
         placeholder={t("namePlaceholder")}
         defaultValue={sent.value("name") ?? category?.name}
+        error={errors.name}
         required
       />
       <fieldset className="flex flex-col gap-3">
@@ -87,16 +123,17 @@ export function CategoryForm({ category }: { category?: Category }) {
         <p className="text-xs text-muted-foreground">{t("fieldsHint")}</p>
         <ul className="flex flex-col gap-2">
           {rows.map((row, index) => (
-            <li key={row.key} className="flex flex-wrap items-center gap-2">
+            <li key={row.key} className="flex flex-wrap items-start gap-2">
               <input type="hidden" name="fieldId" value={row.id ?? ""} />
-              <Input
+              <CheckedInput
                 name="fieldName"
                 aria-label={t("fieldName")}
                 value={row.name}
                 onChange={(event) =>
                   update(index, { name: event.target.value })
                 }
-                className="h-10 min-w-40 flex-1"
+                error={row.error}
+                className="min-w-40 flex-1"
               />
               {row.id ? (
                 <>
@@ -171,11 +208,12 @@ export function CategoryForm({ category }: { category?: Category }) {
           </Button>
         </div>
       </fieldset>
-      <Field
+      <LabeledInput
         label={t("defaultThreshold")}
         hint={t("defaultThresholdHint")}
         name="defaultLowStockThreshold"
-        inputMode="decimal"
+        number={{}}
+        error={errors.defaultLowStockThreshold}
         defaultValue={
           sent.value("defaultLowStockThreshold") ??
           (category?.defaultLowStockThreshold == null
@@ -184,7 +222,7 @@ export function CategoryForm({ category }: { category?: Category }) {
                 max: quantityDigits,
               }))
         }
-        className="h-10 w-32"
+        className="max-w-xs"
       />
       <InventoryFormError code={state.error} />
       <SavedNotice saved={state.saved} />

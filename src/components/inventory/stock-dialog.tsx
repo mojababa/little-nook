@@ -21,11 +21,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Currency } from "@/lib/currencies";
+import { minorUnitDigits, type Currency } from "@/lib/currencies";
 import { today } from "@/lib/dates";
 import type { ItemUnit } from "@/lib/units";
 import type { StockType } from "@/lib/transaction-types";
 
+import {
+  CheckedInput,
+  NumberInput,
+  useFocusOnRefusedInput,
+} from "./form-inputs";
 import { InventoryFormError } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -157,11 +162,13 @@ function StockForm({
       const next = await (
         editing ? updateTransactionAction : recordStockAction
       )(previous, form);
-      if (!next.error) onDone();
+      if (next.saved) onDone();
       return next;
     },
     initialState,
   );
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = state.fieldErrors ?? {};
   const ids = {
     quantity: useId(),
     onHand: useId(),
@@ -178,10 +185,13 @@ function StockForm({
     editing ? (editing.removed ? "remove" : "add") : "count",
   );
   const counting = type === "adjustment" && direction === "count";
+  // A count is the new total, not a change: sent as such.
+  const quantityName = counting ? "counted" : "quantity";
 
   return (
     <>
       <form
+        ref={formRef}
         // Sent from onSubmit, not `action`: a form action resets the form,
         // which would clear what was typed when the save is refused.
         onSubmit={(event) => {
@@ -227,15 +237,14 @@ function StockForm({
               ? t("stock.counted", { unit: unitName })
               : t(copy[type].quantity, { unit: unitName })}
           </Label>
-          <Input
+          <NumberInput
             id={ids.quantity}
-            name="quantity"
-            inputMode="decimal"
-            autoComplete="off"
+            name={quantityName}
+            marker={t(`unitMarkers.${unit}`)}
             required
             defaultValue={editing?.quantity}
+            error={errors[quantityName]}
             aria-describedby={counting ? ids.onHand : undefined}
-            className="h-10"
           />
           {counting && "record" in target && (
             <p id={ids.onHand} className="text-xs text-muted-foreground">
@@ -251,27 +260,29 @@ function StockForm({
             <Label htmlFor={ids.price}>
               {t("stock.totalPrice", { currency })}
             </Label>
-            <Input
+            <NumberInput
               id={ids.price}
               name="totalPrice"
-              inputMode="decimal"
-              autoComplete="off"
+              marker={currency}
+              // A price as written in the currency: 12.50, or 1250 without cents.
+              example={minorUnitDigits(currency) ? 12.5 : 1250}
+              exampleDigits={minorUnitDigits(currency)}
               required
               defaultValue={editing?.totalPrice ?? undefined}
-              className="h-10"
+              error={errors.totalPrice}
             />
           </div>
         )}
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={ids.date}>{t("stock.date")}</Label>
-          <Input
+          <CheckedInput
             id={ids.date}
             name="date"
             type="date"
             required
             defaultValue={editing?.date ?? today()}
-            className="h-10"
+            error={errors.date}
           />
         </div>
 

@@ -5,7 +5,13 @@ import { items, variants } from "@/db/schema";
 import type { Locale } from "@/i18n/config";
 import type { WorkspaceContext } from "@/server/context";
 import { refreshLowStock } from "@/server/notifications/notifications";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 import { getCategory } from "./categories";
 import { getItem, type Item, type Variant } from "./items";
@@ -36,6 +42,9 @@ async function findItem(ctx: WorkspaceContext, itemId: string) {
   };
 }
 
+/** Refusals of a variant's inputs: its name and its field values. */
+type VariantInputError = "name-required" | "invalid-number";
+
 /**
  * Adds a variant to an item, e.g. another colour of a yarn. Added variants
  * need a name to tell them apart.
@@ -46,29 +55,37 @@ export async function addVariant(
 ): Promise<
   Result<
     { id: string },
-    | "item-not-found"
-    | "item-archived"
-    | "category-archived"
-    | "name-required"
-    | "invalid-number"
+    "item-not-found" | "item-archived" | "category-archived",
+    VariantInputError
   >
 > {
   const name = input.name.trim();
-  if (!name) return err("name-required");
   const item = await findItem(ctx, input.itemId);
-  if (!item) return err("item-not-found");
-  if (item.archivedAt) return err("item-archived");
-  if (item.categoryArchived) return err("category-archived");
-  const fieldValues = normalizeFieldValues(item.fields, input.fieldValues);
-  if (!fieldValues.ok) return fieldValues;
+  const fieldValues = normalizeFieldValues(
+    item?.fields ?? [],
+    input.fieldValues,
+  );
+  const fieldErrors: FieldErrors<VariantInputError> = fieldValues.fieldErrors;
+  if (!name) fieldErrors.name = "name-required";
+  const refused = refuseFields(
+    fieldErrors,
+    !item
+      ? "item-not-found"
+      : item.archivedAt
+        ? "item-archived"
+        : item.categoryArchived
+          ? "category-archived"
+          : undefined,
+  );
+  if (refused) return refused;
 
   const [variant] = await ctx.db
     .insert(variants)
     .values({
       workspaceId: ctx.workspaceId,
-      itemId: item.id,
+      itemId: item!.id,
       name,
-      fieldValues: fieldValues.value,
+      fieldValues: fieldValues.normalized,
     })
     .returning({ id: variants.id });
   // It starts out of stock, which may already be low.
@@ -83,22 +100,22 @@ export async function addVariant(
 export async function updateVariant(
   ctx: WorkspaceContext,
   input: { id: string; name: string; fieldValues: Record<string, string> },
-): Promise<
-  Result<undefined, "not-found" | "name-required" | "invalid-number">
-> {
+): Promise<Result<undefined, "not-found", VariantInputError>> {
   const variant = await findVariant(ctx, input.id);
   if (!variant) return err("not-found");
   const item = await findItem(ctx, variant.itemId);
   const fieldValues = normalizeFieldValues(item!.fields, input.fieldValues);
-  if (!fieldValues.ok) return fieldValues;
+  const fieldErrors: FieldErrors<VariantInputError> = fieldValues.fieldErrors;
   const name = input.name.trim();
   if (!name && (await otherVariantCount(ctx, variant)) > 0) {
-    return err("name-required");
+    fieldErrors.name = "name-required";
   }
+  const refused = refuseFields(fieldErrors);
+  if (refused) return refused;
 
   await ctx.db
     .update(variants)
-    .set({ name, fieldValues: fieldValues.value })
+    .set({ name, fieldValues: fieldValues.normalized })
     .where(theVariant(ctx, variant.id));
   return ok();
 }
@@ -110,9 +127,9 @@ export async function updateVariant(
 export async function setLowStockThreshold(
   ctx: WorkspaceContext,
   input: { id: string; threshold: string; typedIn?: Locale },
-): Promise<Result<undefined, "not-found" | "invalid-threshold">> {
+): Promise<Result<undefined, "not-found", "invalid-threshold">> {
   const threshold = parseThreshold(input.threshold, input.typedIn);
-  if (!threshold.ok) return threshold;
+  if (!threshold.ok) return refuseFields({ threshold: threshold.error })!;
   if (!isId(input.id)) return err("not-found");
   const [updated] = await ctx.db
     .update(variants)

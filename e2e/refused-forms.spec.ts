@@ -66,9 +66,10 @@ test("a refused category keeps every field row added", async ({ page }) => {
   await page.getByLabel("Default low-stock alert").fill("a few");
 
   await page.getByRole("button", { name: "Add category" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Enter a low-stock threshold",
-  );
+  // Marked where it was typed, not reported for the whole form.
+  await expect(
+    page.getByLabel("Default low-stock alert"),
+  ).toHaveAccessibleDescription(/^Enter a low-stock threshold/);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Beads");
   await expect(names).toHaveCount(2);
   await expect(names.nth(0)).toHaveValue("Colour");
@@ -96,9 +97,10 @@ test("a refused form keeps what was typed before the page is interactive", async
   await page.getByLabel("Default low-stock alert").fill("a few");
 
   await page.getByRole("button", { name: "Add category" }).click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    "Enter a low-stock threshold",
-  );
+  // Marked where it was typed, not reported for the whole form.
+  await expect(
+    page.getByLabel("Default low-stock alert"),
+  ).toHaveAccessibleDescription(/^Enter a low-stock threshold/);
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Beads");
   await expect(page.getByRole("textbox", { name: "Field name" })).toHaveValue(
     "Colour",

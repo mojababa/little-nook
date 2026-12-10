@@ -62,7 +62,7 @@ async function newProject(ctx: StorageContext, changes = {}) {
 
 /** Unwraps a result a test expects to succeed. */
 function value<T>(
-  result: { ok: true; value: T } | { ok: false; error: string },
+  result: { ok: true; value: T } | { ok: false; error?: string },
 ) {
   if (!result.ok) throw new Error(result.error);
   return result.value;

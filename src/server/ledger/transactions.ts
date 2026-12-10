@@ -23,7 +23,13 @@ import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { refreshLowStock } from "@/server/notifications/notifications";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 /** What the user enters for a variant's stock change. */
 type StockChangeInput = {
@@ -43,6 +49,10 @@ type StockChangeInput = {
   typedIn?: Locale;
 };
 
+/**
+ * Refusals of a stock change's inputs, keyed by input: `quantity`,
+ * `totalPrice` and `date`.
+ */
 type StockChangeError = "invalid-quantity" | "invalid-price" | "invalid-date";
 
 type VariantError = "variant-not-found" | "variant-archived";
@@ -51,7 +61,7 @@ type VariantError = "variant-not-found" | "variant-archived";
 export function recordPurchase(
   ctx: WorkspaceContext,
   input: StockChangeInput & { variantId: string; totalPrice: string },
-): Promise<Result<{ id: string }, StockChangeError | VariantError>> {
+): Promise<Result<{ id: string }, VariantError, StockChangeError>> {
   return recordStockChange(ctx, "purchase", input);
 }
 
@@ -62,14 +72,15 @@ export function recordPurchase(
 export function recordAdjustment(
   ctx: WorkspaceContext,
   input: Omit<StockChangeInput, "totalPrice"> & { variantId: string },
-): Promise<Result<{ id: string }, StockChangeError | VariantError>> {
+): Promise<Result<{ id: string }, VariantError, StockChangeError>> {
   return recordStockChange(ctx, "adjustment", input);
 }
 
 /**
  * Records what was counted of a variant, e.g. after counting the stash: an
  * adjustment by the difference from On hand, so On hand becomes `counted`.
- * Refused when nothing would change.
+ * Refused when nothing would change. Wrong inputs are keyed `counted` and
+ * `date`.
  */
 export async function recordCount(
   ctx: WorkspaceContext,
@@ -80,13 +91,17 @@ export async function recordCount(
 ): Promise<
   Result<
     { id: string },
-    "invalid-count" | "invalid-date" | VariantError | "count-unchanged"
+    VariantError | "count-unchanged",
+    "invalid-count" | "invalid-date"
   >
 > {
+  const fieldErrors: FieldErrors<"invalid-count" | "invalid-date"> = {};
   const counted = parseQuantity(input.counted, input.typedIn);
-  if (!counted || Number(counted) < 0) return err("invalid-count");
+  if (!counted || Number(counted) < 0) fieldErrors.counted = "invalid-count";
   const dated = validateDated(input);
-  if (!dated.ok) return dated;
+  if (!dated) fieldErrors.date = "invalid-date";
+  const refused = refuseFields(fieldErrors);
+  if (refused) return refused;
 
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
@@ -112,12 +127,12 @@ export async function recordCount(
         and(
           eq(transactions.workspaceId, ctx.workspaceId),
           eq(transactions.variantId, variant.value.id),
-          lte(transactions.date, dated.value.date),
+          lte(transactions.date, dated!.date),
         ),
       );
     if (Number(difference) === 0) return err("count-unchanged");
     if (Math.abs(Number(difference)) >= maxQuantity) {
-      return err("invalid-count");
+      return refuseFields({ counted: "invalid-count" })!;
     }
 
     const [transaction] = await tx
@@ -127,7 +142,7 @@ export async function recordCount(
         type: "adjustment",
         variantId: variant.value.id,
         quantity: difference,
-        ...dated.value,
+        ...dated!,
       })
       .returning({ id: transactions.id });
     return ok({ id: transaction.id });
@@ -174,7 +189,10 @@ async function recordOther(
   return ok({ id: transaction.id });
 }
 
-/** The columns an other expense or income stores, checked. */
+/**
+ * The columns an other expense or income stores, checked. (Refused with
+ * one error: its form doesn't mark inputs yet.)
+ */
 async function validateOther(
   ctx: WorkspaceContext,
   input: OtherInput,
@@ -189,15 +207,15 @@ async function validateOther(
   );
   if (!amount) return err("invalid-amount");
   const dated = validateDated(input);
-  if (!dated.ok) return dated;
-  return ok({ amount, ...dated.value });
+  if (!dated) return err("invalid-date");
+  return ok({ amount, ...dated });
 }
 
 async function recordStockChange(
   ctx: WorkspaceContext,
   type: StockType,
   input: StockChangeInput & { variantId: string },
-): Promise<Result<{ id: string }, StockChangeError | VariantError>> {
+): Promise<Result<{ id: string }, VariantError, StockChangeError>> {
   const change = await validateStockChange(ctx, type, input);
   if (!change.ok) return change;
 
@@ -242,10 +260,7 @@ export async function updateTransaction(
   ctx: WorkspaceContext,
   input: TransactionEdit,
 ): Promise<
-  Result<
-    undefined,
-    StockChangeError | OtherError | "not-found" | "from-project"
-  >
+  Result<undefined, OtherError | "not-found" | "from-project", StockChangeError>
 > {
   if (!isId(input.id)) return err("not-found");
   const [transaction] = await ctx.db
@@ -318,7 +333,10 @@ function theTransaction(ctx: WorkspaceContext, id: string) {
   );
 }
 
-/** The columns a stock change of `type` stores, checked. */
+/**
+ * The columns a stock change of `type` stores, checked: every wrong input
+ * is refused at once.
+ */
 async function validateStockChange(
   ctx: WorkspaceContext,
   type: StockType,
@@ -331,14 +349,16 @@ async function validateStockChange(
       date: string;
       note: string | null;
     },
+    never,
     StockChangeError
   >
 > {
+  const fieldErrors: FieldErrors<StockChangeError> = {};
   const quantity = parseQuantity(input.quantity, input.typedIn);
   // A purchase adds stock; an adjustment changes it either way.
   const valid =
     type === "purchase" ? Number(quantity) > 0 : Number(quantity) !== 0;
-  if (!quantity || !valid) return err("invalid-quantity");
+  if (!quantity || !valid) fieldErrors.quantity = "invalid-quantity";
 
   let amount: number | null = null;
   if (type === "purchase") {
@@ -348,22 +368,27 @@ async function validateStockChange(
       minorUnitDigits(currency),
       input.typedIn,
     );
-    if (paid === undefined) return err("invalid-price");
-    amount = paid;
+    if (paid === undefined) fieldErrors.totalPrice = "invalid-price";
+    else amount = paid;
   }
 
   const dated = validateDated(input);
-  if (!dated.ok) return dated;
-  return ok({ quantity, amount, ...dated.value });
+  if (!dated) fieldErrors.date = "invalid-date";
+  const refused = refuseFields(fieldErrors);
+  if (refused) return refused;
+  return ok({ quantity: quantity!, amount, ...dated! });
 }
 
-/** The date and note every transaction records, checked. */
+/**
+ * The date and note every transaction records, checked: undefined when the
+ * date isn't one.
+ */
 function validateDated(
   input: Pick<StockChangeInput, "date" | "note">,
-): Result<{ date: string; note: string | null }, "invalid-date"> {
+): { date: string; note: string | null } | undefined {
   const date = input.date.trim();
-  if (!isCalendarDate(date)) return err("invalid-date");
-  return ok({ date, note: input.note?.trim() || null });
+  if (!isCalendarDate(date)) return undefined;
+  return { date, note: input.note?.trim() || null };
 }
 
 /** A change to a variant's stock. */
