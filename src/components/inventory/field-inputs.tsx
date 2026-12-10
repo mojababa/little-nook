@@ -2,14 +2,14 @@
 
 import { useId } from "react";
 
+import type { SentForm } from "@/components/app/use-sent-values";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Sent } from "@/components/app/use-sent-values";
 import type { CategoryField } from "@/server/inventory/categories";
 
 /** The field values a refused form sent, by field id: none unless refused. */
 export function sentFieldValues(
-  sent: Sent,
+  sent: SentForm,
 ): Record<string, string> | undefined {
   if (!sent.values) return undefined;
   const values: Record<string, string> = {};

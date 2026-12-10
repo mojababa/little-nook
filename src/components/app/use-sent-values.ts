@@ -35,5 +35,5 @@ export function useSentValues(state: Refusable) {
   };
 }
 
-/** What a form sent, as `useSentValues` gives it. */
-export type Sent = ReturnType<typeof useSentValues>;
+/** A form's state as `useSentValues` gives it: what was sent, if refused. */
+export type SentForm = ReturnType<typeof useSentValues>;

@@ -47,13 +47,11 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
   const [rows, setRows] = useState<LinkRow[]>(() => {
     if (sent.refused) {
       const labels = sent.all("linkLabel");
-      return sent
-        .all("linkUrl")
-        .map((url, index) => ({
-          ...newRow(),
-          url,
-          label: labels[index] ?? "",
-        }));
+      return sent.all("linkUrl").map((url, index) => ({
+        ...newRow(),
+        url,
+        label: labels[index] ?? "",
+      }));
     }
     return pattern?.links.length
       ? pattern.links.map((link) => ({ key: link.id, ...link }))

@@ -53,17 +53,21 @@ export function WorkspaceSection({
     changeCurrencyAction,
     initialState,
   );
-  const sentName = useSentValues(renameState);
-  const sentCurrency = useSentValues(currencyState);
-  const chosenCurrency = sentCurrency.value("currency");
+  const renameSent = useSentValues(renameState);
+  const currencySent = useSentValues(currencyState);
+  const chosenCurrency = currencySent.value("currency");
 
   return (
     <SettingsSection title={t("title")}>
-      <form key={sentName.key} action={rename} className="flex flex-col gap-3">
+      <form
+        key={renameSent.key}
+        action={rename}
+        className="flex flex-col gap-3"
+      >
         <Field
           label={t("name")}
           name="name"
-          defaultValue={sentName.value("name") ?? name}
+          defaultValue={renameSent.value("name") ?? name}
           required
         />
         <SettingsFormError code={renameState.error} />
@@ -76,7 +80,7 @@ export function WorkspaceSection({
       </form>
 
       <form
-        key={sentCurrency.key}
+        key={currencySent.key}
         action={change}
         className="flex flex-col gap-3"
       >

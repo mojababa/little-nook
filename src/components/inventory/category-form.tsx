@@ -9,7 +9,7 @@ import {
   updateCategoryAction,
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
-import { useSentValues, type Sent } from "@/components/app/use-sent-values";
+import { useSentValues, type SentForm } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,7 +31,7 @@ let nextKey = 0;
 const newRow = (): Row => ({ key: `new-${nextKey++}`, name: "", kind: "text" });
 
 /** The field rows a refused form sent, as it lists them. */
-function sentRows(sent: Sent): Row[] {
+function sentRows(sent: SentForm): Row[] {
   const ids = sent.all("fieldId");
   const kinds = sent.all("fieldKind");
   return sent.all("fieldName").map((name, index) => ({

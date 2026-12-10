@@ -503,7 +503,8 @@ function RowForm({
           name="instruction"
           rows={1}
           required
-          // Refused, back to fixing it, as Enter sends from here.
+          // Refused, the form renders afresh: focus stays here, as Enter
+          // sends from here.
           autoFocus={!adding || sent.refused}
           placeholder={t("instructionPlaceholder")}
           value={draft.instruction}
