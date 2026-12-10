@@ -101,11 +101,17 @@ describe("createItem", () => {
   });
 
   test.for([
-    [{ name: "  " }, "name-required"],
-    [{ unit: "bucket" }, "invalid-unit"],
-    [{ gramsPerSkein: "-5" }, "invalid-skein-size"],
-    [{ metersPerSkein: "lots" }, "invalid-skein-size"],
-  ] as const)("refuses %o with %s", async ([override, error], { ctx }) => {
+    [{ name: "  " }, { fieldErrors: { name: "name-required" } }],
+    [{ unit: "bucket" }, { error: "invalid-unit" }],
+    [
+      { gramsPerSkein: "-5" },
+      { fieldErrors: { gramsPerSkein: "invalid-skein-size" } },
+    ],
+    [
+      { metersPerSkein: "lots" },
+      { fieldErrors: { metersPerSkein: "invalid-skein-size" } },
+    ],
+  ] as const)("refuses %o with %o", async ([override, refusal], { ctx }) => {
     const yarn = await yarnCategory(ctx);
 
     const result = await createItem(ctx, {
@@ -115,20 +121,29 @@ describe("createItem", () => {
       ...override,
     });
 
-    expect(result).toEqual({ ok: false, error });
+    expect(result).toEqual({ ok: false, ...refusal });
   });
 
-  test("refuses a number field that isn't a number", async ({ ctx }) => {
+  test("refuses every wrong input at once, keyed by input", async ({ ctx }) => {
     const yarn = await yarnCategory(ctx);
 
     const result = await createItem(ctx, {
       categoryId: yarn.id,
-      name: "Cotton Gold",
+      name: " ",
       unit: "skein",
-      fieldValues: { [yarn.weight.id]: "heavy" },
+      gramsPerSkein: "fifty",
+      metersPerSkein: "330",
+      fieldValues: { [yarn.brand.id]: "Alize", [yarn.weight.id]: "heavy" },
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-number" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: {
+        name: "name-required",
+        gramsPerSkein: "invalid-skein-size",
+        [`field.${yarn.weight.id}`]: "invalid-number",
+      },
+    });
   });
 
   test("refuses another workspace's category", async ({ ctx }) => {

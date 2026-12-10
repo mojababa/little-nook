@@ -6,7 +6,13 @@ import { isItemUnit, type ItemUnit } from "@/lib/units";
 import type { WorkspaceContext } from "@/server/context";
 import { refreshLowStock } from "@/server/notifications/notifications";
 import { stockOf, type Stock } from "@/server/ledger/stock";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 import { getCategory, type Category } from "./categories";
 import { deleteUnlessInHistory } from "@/server/history";
@@ -43,27 +49,42 @@ type ItemDetails = {
   metersPerSkein?: string;
 };
 
-type ItemDetailsError = "name-required" | "invalid-unit" | "invalid-skein-size";
+/** Refusals of the inputs an item's details are typed into. */
+type ItemFieldError = "name-required" | "invalid-skein-size";
 
-function validateItemDetails(input: ItemDetails): Result<
-  {
+/**
+ * The item's details as stored, or, with the field errors of every wrong
+ * input, undefined. A unit that isn't one (only a hand-made form sends
+ * one) is refused for the whole form.
+ */
+function validateItemDetails(input: ItemDetails): {
+  details?: {
     name: string;
     unit: ItemUnit;
     gramsPerSkein: string | null;
     metersPerSkein: string | null;
-  },
-  ItemDetailsError
-> {
+  };
+  fieldErrors: FieldErrors<ItemFieldError>;
+  error?: "invalid-unit";
+} {
+  const fieldErrors: FieldErrors<ItemFieldError> = {};
   const name = input.name.trim();
-  if (!name) return err("name-required");
-  if (!isItemUnit(input.unit)) return err("invalid-unit");
+  if (!name) fieldErrors.name = "name-required";
+  if (!isItemUnit(input.unit)) return { fieldErrors, error: "invalid-unit" };
   const unit = input.unit;
   const gramsPerSkein = skeinSize(unit, input.gramsPerSkein);
+  if (gramsPerSkein === false) fieldErrors.gramsPerSkein = "invalid-skein-size";
   const metersPerSkein = skeinSize(unit, input.metersPerSkein);
-  if (gramsPerSkein === false || metersPerSkein === false) {
-    return err("invalid-skein-size");
+  if (metersPerSkein === false) {
+    fieldErrors.metersPerSkein = "invalid-skein-size";
   }
-  return ok({ name, unit, gramsPerSkein, metersPerSkein });
+  if (!name || gramsPerSkein === false || metersPerSkein === false) {
+    return { fieldErrors };
+  }
+  return {
+    details: { name, unit, gramsPerSkein, metersPerSkein },
+    fieldErrors,
+  };
 }
 
 /** The stored size, null for none, or false when `input` isn't a valid one. */
@@ -87,29 +108,36 @@ export async function createItem(
 ): Promise<
   Result<
     { id: string; variantId: string },
-    | ItemDetailsError
-    | "invalid-number"
-    | "category-not-found"
-    | "category-archived"
+    "invalid-unit" | "category-not-found" | "category-archived",
+    ItemFieldError | "invalid-number"
   >
 > {
-  const details = validateItemDetails(input);
-  if (!details.ok) return details;
+  const { details, ...detailsRefused } = validateItemDetails(input);
   const category = isId(input.categoryId)
     ? await getCategory(ctx, input.categoryId)
     : undefined;
-  if (!category) return err("category-not-found");
-  if (category.archived) return err("category-archived");
-  const fieldValues = normalizeFieldValues(category.fields, input.fieldValues);
-  if (!fieldValues.ok) return fieldValues;
+  const categoryError = !category
+    ? "category-not-found"
+    : category.archived
+      ? "category-archived"
+      : undefined;
+  const fieldValues = normalizeFieldValues(
+    category?.fields ?? [],
+    input.fieldValues,
+  );
+  const refused = refuseFields(
+    { ...detailsRefused.fieldErrors, ...fieldValues.fieldErrors },
+    detailsRefused.error ?? categoryError,
+  );
+  if (refused) return refused;
 
   const created = await ctx.db.transaction(async (tx) => {
     const [item] = await tx
       .insert(items)
       .values({
         workspaceId: ctx.workspaceId,
-        categoryId: category.id,
-        ...details.value,
+        categoryId: category!.id,
+        ...details!,
       })
       .returning({ id: items.id });
     const [variant] = await tx
@@ -117,7 +145,7 @@ export async function createItem(
       .values({
         workspaceId: ctx.workspaceId,
         itemId: item.id,
-        fieldValues: fieldValues.value,
+        fieldValues: fieldValues.normalized,
       })
       .returning({ id: variants.id });
     return { id: item.id, variantId: variant.id };
@@ -131,14 +159,17 @@ export async function createItem(
 export async function updateItem(
   ctx: WorkspaceContext,
   input: ItemDetails & { id: string },
-): Promise<Result<undefined, ItemDetailsError | "not-found">> {
-  const details = validateItemDetails(input);
-  if (!details.ok) return details;
-  if (!isId(input.id)) return err("not-found");
+): Promise<Result<undefined, "invalid-unit" | "not-found", ItemFieldError>> {
+  const { details, fieldErrors, error } = validateItemDetails(input);
+  const refused = refuseFields(
+    fieldErrors,
+    error ?? (isId(input.id) ? undefined : "not-found"),
+  );
+  if (refused) return refused;
 
   const [updated] = await ctx.db
     .update(items)
-    .set(details.value)
+    .set(details!)
     .where(and(eq(items.id, input.id), eq(items.workspaceId, ctx.workspaceId)))
     .returning({ id: items.id });
   return updated ? ok() : err("not-found");

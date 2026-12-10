@@ -111,7 +111,7 @@ describe("low-stock thresholds", () => {
     for (const threshold of ["-1", "lots", "1.2345"]) {
       expect(
         await setLowStockThreshold(ctx, { id: ids.variantId, threshold }),
-      ).toEqual({ ok: false, error: "invalid-threshold" });
+      ).toEqual({ ok: false, fieldErrors: { threshold: "invalid-threshold" } });
     }
     expect(
       await createCategory(ctx, {
@@ -119,7 +119,10 @@ describe("low-stock thresholds", () => {
         fields: [],
         defaultLowStockThreshold: "-2",
       }),
-    ).toEqual({ ok: false, error: "invalid-threshold" });
+    ).toEqual({
+      ok: false,
+      fieldErrors: { defaultLowStockThreshold: "invalid-threshold" },
+    });
   });
 
   test("reads a threshold typed with the user's decimal comma", async ({

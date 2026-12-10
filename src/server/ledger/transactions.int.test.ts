@@ -110,7 +110,10 @@ describe("recordPurchase", () => {
       date: "2026-11-02",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-quantity" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { quantity: "invalid-quantity" },
+    });
   });
 
   test("records the price in the workspace currency's minor units", async () => {
@@ -147,7 +150,10 @@ describe("recordPurchase", () => {
       date: "2026-11-02",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-price" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { totalPrice: "invalid-price" },
+    });
     expect(await stock(workspace, ids)).toEqual({
       onHand: 0,
       averageUnitCost: null,
@@ -168,7 +174,30 @@ describe("recordPurchase", () => {
       date,
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-date" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { date: "invalid-date" },
+    });
+  });
+
+  test("refuses every wrong input at once, keyed by input", async ({ ctx }) => {
+    const ids = await yarn(ctx);
+
+    const result = await recordPurchase(ctx, {
+      variantId: ids.variantId,
+      quantity: "a few",
+      totalPrice: "cheap",
+      date: "soon",
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: {
+        quantity: "invalid-quantity",
+        totalPrice: "invalid-price",
+        date: "invalid-date",
+      },
+    });
   });
 
   test("refuses another workspace's variant", async ({ ctx }) => {
@@ -242,7 +271,10 @@ describe("recordAdjustment", () => {
       date: "2026-11-20",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-quantity" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { quantity: "invalid-quantity" },
+    });
   });
 
   test("refuses another workspace's variant", async ({ ctx }) => {
@@ -388,14 +420,14 @@ describe("updateTransaction", () => {
 
     expect(await updateTransaction(ctx, { ...edit, quantity: "0" })).toEqual({
       ok: false,
-      error: "invalid-quantity",
+      fieldErrors: { quantity: "invalid-quantity" },
     });
     expect(
       await updateTransaction(ctx, { ...edit, totalPrice: "5.001" }),
-    ).toEqual({ ok: false, error: "invalid-price" });
+    ).toEqual({ ok: false, fieldErrors: { totalPrice: "invalid-price" } });
     expect(await updateTransaction(ctx, { ...edit, date: "02.11." })).toEqual({
       ok: false,
-      error: "invalid-date",
+      fieldErrors: { date: "invalid-date" },
     });
     expect(await stock(ctx, ids)).toEqual({ onHand: 2, averageUnitCost: 250 });
   });
@@ -575,6 +607,21 @@ describe("recordCount", () => {
     expect(await listVariantTransactions(ctx, ids.variantId)).toHaveLength(1);
   });
 
+  test("refuses a wrong count and date at once", async ({ ctx }) => {
+    const ids = await yarn(ctx);
+
+    const result = await recordCount(ctx, {
+      variantId: ids.variantId,
+      counted: "some",
+      date: "",
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { counted: "invalid-count", date: "invalid-date" },
+    });
+  });
+
   test.for([
     ["a negative count", "-1"],
     ["no number", "some"],
@@ -587,7 +634,10 @@ describe("recordCount", () => {
       date: "2026-11-20",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-count" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { counted: "invalid-count" },
+    });
   });
 
   test("counts against what was on hand on the count's date", async ({
@@ -631,7 +681,10 @@ describe("recordCount", () => {
       date: "2026-11-20",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-count" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { counted: "invalid-count" },
+    });
   });
 
   test("records a count of nothing left", async ({ ctx }) => {
@@ -665,13 +718,13 @@ describe("recordCount", () => {
 
 describe("numbers typed with a thousands separator", () => {
   test.for([
-    ["sr-Latn", "a price", { totalPrice: "1.500" }, "invalid-price"],
-    ["sr-Latn", "a quantity", { quantity: "1.500" }, "invalid-quantity"],
-    ["en", "a price", { totalPrice: "1,500" }, "invalid-price"],
-    ["en", "a quantity", { quantity: "1,500" }, "invalid-quantity"],
+    ["sr-Latn", "a price", { totalPrice: "1.500" }],
+    ["sr-Latn", "a quantity", { quantity: "1.500" }],
+    ["en", "a price", { totalPrice: "1,500" }],
+    ["en", "a quantity", { quantity: "1,500" }],
   ] as const)(
     "are refused in %s for %s, not read as decimals",
-    async ([typedIn, , typed, error], { ctx }) => {
+    async ([typedIn, , typed], { ctx }) => {
       const ids = await yarn(ctx);
 
       const result = await recordPurchase(ctx, {
@@ -683,7 +736,13 @@ describe("numbers typed with a thousands separator", () => {
         ...typed,
       });
 
-      expect(result).toEqual({ ok: false, error });
+      expect(result).toEqual({
+        ok: false,
+        fieldErrors: {
+          [Object.keys(typed)[0]]:
+            "quantity" in typed ? "invalid-quantity" : "invalid-price",
+        },
+      });
     },
   );
 

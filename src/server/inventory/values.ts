@@ -1,4 +1,4 @@
-import { err, ok, type Result } from "@/server/result";
+import type { FieldErrors } from "@/server/result";
 
 import type { CategoryField } from "./categories";
 
@@ -23,22 +23,31 @@ export function parseDecimal(input: string): number | undefined {
 /**
  * A variant's field values, keyed by field id, as stored: trimmed, numbers
  * written with a decimal point, and blank values and unknown fields left out.
+ * Number fields that don't hold a number are refused, each keyed by its
+ * input's name (`field.<id>`).
  */
 export function normalizeFieldValues(
   fields: CategoryField[],
   values: Record<string, string> = {},
-): Result<Record<string, string>, "invalid-number"> {
+): {
+  normalized: Record<string, string>;
+  fieldErrors: FieldErrors<"invalid-number">;
+} {
   const normalized: Record<string, string> = {};
+  const fieldErrors: FieldErrors<"invalid-number"> = {};
   for (const field of fields) {
     const value = values[field.id]?.trim();
     if (!value) continue;
-    if (field.kind === "number") {
-      const number = parseDecimal(value);
-      if (number === undefined) return err("invalid-number");
-      normalized[field.id] = String(number);
-    } else {
+    if (field.kind !== "number") {
       normalized[field.id] = value;
+      continue;
+    }
+    const number = parseDecimal(value);
+    if (number === undefined) {
+      fieldErrors[`field.${field.id}`] = "invalid-number";
+    } else {
+      normalized[field.id] = String(number);
     }
   }
-  return ok(normalized);
+  return { normalized, fieldErrors };
 }

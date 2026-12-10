@@ -5,7 +5,13 @@ import type { Locale } from "@/i18n/config";
 import { fromDecimal } from "@/lib/typed-numbers";
 import type { WorkspaceContext } from "@/server/context";
 import { refreshCategoryLowStock } from "@/server/notifications/notifications";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 import { deleteUnlessInHistory } from "@/server/history";
 import { parseThreshold } from "./low-stock";
@@ -46,16 +52,21 @@ type CategoryInput<F extends FieldInput> = {
   typedIn?: Locale;
 };
 
-type CategoryError =
+/**
+ * Refusals of a category's inputs: its name, its default threshold, and its
+ * field rows' names, keyed `fieldName.<position>` (in `fields`).
+ */
+type CategoryFieldError =
   | "name-required"
   | "field-name-required"
-  | "invalid-field-kind"
   | "duplicate-field-name"
   | "invalid-threshold";
 
 /**
  * Trims the names and checks them: names are required, fields unique and of
- * a known kind. The default threshold is undefined when left out.
+ * a known kind. Every wrong input is refused at once; a kind that isn't one
+ * (only a hand-made form sends one) is refused for the whole form. The
+ * default threshold is undefined when left out.
  */
 function validateCategory<F extends FieldInput>(
   input: CategoryInput<F>,
@@ -65,29 +76,49 @@ function validateCategory<F extends FieldInput>(
     fields: (F & { kind: FieldKind })[];
     defaultLowStockThreshold: string | null | undefined;
   },
-  CategoryError
+  "invalid-field-kind",
+  CategoryFieldError
 > {
+  const fieldErrors: FieldErrors<CategoryFieldError> = {};
+  const name = input.name.trim();
+  if (!name) fieldErrors.name = "name-required";
+
+  const fields = input.fields.map((field) => ({
+    ...field,
+    name: field.name.trim(),
+  }));
+  const positions = new Map<string, number[]>();
+  for (const [position, field] of fields.entries()) {
+    if (!field.name) {
+      fieldErrors[`fieldName.${position}`] = "field-name-required";
+      continue;
+    }
+    const key = field.name.toLowerCase();
+    positions.set(key, [...(positions.get(key) ?? []), position]);
+  }
+  for (const same of positions.values()) {
+    if (same.length < 2) continue;
+    for (const position of same) {
+      fieldErrors[`fieldName.${position}`] = "duplicate-field-name";
+    }
+  }
+
   let defaultLowStockThreshold: string | null | undefined;
   if (input.defaultLowStockThreshold !== undefined) {
     const threshold = parseThreshold(
       input.defaultLowStockThreshold,
       input.typedIn,
     );
-    if (!threshold.ok) return threshold;
-    defaultLowStockThreshold = threshold.value;
+    if (threshold.ok) defaultLowStockThreshold = threshold.value;
+    else fieldErrors.defaultLowStockThreshold = threshold.error;
   }
-  const name = input.name.trim();
-  if (!name) return err("name-required");
-  const fields = input.fields.map((field) => ({
-    ...field,
-    name: field.name.trim(),
-  }));
-  if (fields.some((field) => !field.name)) return err("field-name-required");
-  if (!fields.every((field) => isFieldKind(field.kind))) {
-    return err("invalid-field-kind");
-  }
-  const keys = new Set(fields.map((field) => field.name.toLowerCase()));
-  if (keys.size !== fields.length) return err("duplicate-field-name");
+
+  const kindsKnown = fields.every((field) => isFieldKind(field.kind));
+  const refused = refuseFields(
+    fieldErrors,
+    kindsKnown ? undefined : "invalid-field-kind",
+  );
+  if (refused) return refused;
   return ok({
     name,
     fields: fields as (F & { kind: FieldKind })[],
@@ -99,7 +130,7 @@ function validateCategory<F extends FieldInput>(
 export async function createCategory(
   ctx: WorkspaceContext,
   input: CategoryInput<FieldInput>,
-): Promise<Result<{ id: string }, CategoryError>> {
+): Promise<Result<{ id: string }, "invalid-field-kind", CategoryFieldError>> {
   const valid = validateCategory(input);
   if (!valid.ok) return valid;
   const { name, fields, defaultLowStockThreshold } = valid.value;
@@ -133,7 +164,9 @@ export async function createCategory(
 export async function updateCategory(
   ctx: WorkspaceContext,
   input: CategoryInput<FieldInput & { id?: string }> & { id: string },
-): Promise<Result<undefined, CategoryError | "not-found">> {
+): Promise<
+  Result<undefined, "invalid-field-kind" | "not-found", CategoryFieldError>
+> {
   const valid = validateCategory(input);
   if (!valid.ok) return valid;
   const { name, fields, defaultLowStockThreshold } = valid.value;

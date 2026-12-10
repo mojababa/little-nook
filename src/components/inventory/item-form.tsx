@@ -9,7 +9,6 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -20,6 +19,7 @@ import type { CategoryField } from "@/server/inventory/categories";
 import { isItemUnit, itemUnits, type ItemUnit } from "@/lib/units";
 
 import { FieldInputs, sentFieldValues } from "./field-inputs";
+import { LabeledInput, useFocusOnRefusedInput } from "./form-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -52,6 +52,8 @@ export function ItemForm(props: ItemFormProps) {
   );
   const item = props.mode === "edit" ? props.item : undefined;
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = state.fieldErrors ?? {};
   const sentUnit = sent.value("unit");
   const [unit, setUnit] = useState<ItemUnit>(
     sentUnit && isItemUnit(sentUnit) ? sentUnit : (item?.unit ?? "skein"),
@@ -60,17 +62,23 @@ export function ItemForm(props: ItemFormProps) {
   const hintId = useId();
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-5">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-5"
+    >
       {props.mode === "create" ? (
         <input type="hidden" name="categoryId" value={props.categoryId} />
       ) : (
         <input type="hidden" name="id" value={props.item.id} />
       )}
-      <Field
+      <LabeledInput
         label={t("item.name")}
         name="name"
         placeholder={t("item.namePlaceholder")}
         defaultValue={sent.value("name") ?? item?.name}
+        error={errors.name}
         required
       />
       <div className="flex flex-col gap-2">
@@ -92,22 +100,28 @@ export function ItemForm(props: ItemFormProps) {
       {unit === "skein" && (
         <div className="flex flex-col gap-2">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field
+            <LabeledInput
               label={t("item.gramsPerSkein")}
               name="gramsPerSkein"
-              inputMode="decimal"
+              number={{
+                marker: t("unitMarkers.gram"),
+                example: 100,
+                exampleDigits: 0,
+              }}
               defaultValue={
                 sent.value("gramsPerSkein") ?? item?.gramsPerSkein ?? ""
               }
+              error={errors.gramsPerSkein}
               aria-describedby={hintId}
             />
-            <Field
+            <LabeledInput
               label={t("item.metersPerSkein")}
               name="metersPerSkein"
-              inputMode="decimal"
+              number={{ marker: t("unitMarkers.meter"), example: 137.5 }}
               defaultValue={
                 sent.value("metersPerSkein") ?? item?.metersPerSkein ?? ""
               }
+              error={errors.metersPerSkein}
               aria-describedby={hintId}
             />
           </div>
@@ -125,6 +139,7 @@ export function ItemForm(props: ItemFormProps) {
             fields={props.fields}
             values={sentFieldValues(sent)}
             suggestions={props.suggestions}
+            errors={errors}
           />
         </fieldset>
       )}
