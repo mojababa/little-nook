@@ -9,9 +9,10 @@ import {
   setWorkspacePricingAction,
   type FormState,
 } from "@/app/[locale]/(app)/settings/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { CurrencyField, Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
-import { minorUnitDigits, type Currency } from "@/lib/currencies";
+import { isCurrency, minorUnitDigits, type Currency } from "@/lib/currencies";
 import { editableNumber, fromMinorUnits } from "@/lib/money";
 import { markupDigits } from "@/lib/pricing";
 
@@ -52,11 +53,23 @@ export function WorkspaceSection({
     changeCurrencyAction,
     initialState,
   );
+  const renameSent = useSentValues(renameState);
+  const currencySent = useSentValues(currencyState);
+  const chosenCurrency = currencySent.value("currency");
 
   return (
     <SettingsSection title={t("title")}>
-      <form action={rename} className="flex flex-col gap-3">
-        <Field label={t("name")} name="name" defaultValue={name} required />
+      <form
+        key={renameSent.key}
+        action={rename}
+        className="flex flex-col gap-3"
+      >
+        <Field
+          label={t("name")}
+          name="name"
+          defaultValue={renameSent.value("name") ?? name}
+          required
+        />
         <SettingsFormError code={renameState.error} />
         {renameState.saved && (
           <SettingsNoticeText>{t("saved")}</SettingsNoticeText>
@@ -66,11 +79,19 @@ export function WorkspaceSection({
         </Button>
       </form>
 
-      <form action={change} className="flex flex-col gap-3">
+      <form
+        key={currencySent.key}
+        action={change}
+        className="flex flex-col gap-3"
+      >
         <CurrencyField
           // Back to the saved currency whenever it changes.
           key={currency}
-          defaultValue={currency}
+          defaultValue={
+            chosenCurrency && isCurrency(chosenCurrency)
+              ? chosenCurrency
+              : currency
+          }
           disabled={currencyLocked}
           hint={
             currencyLocked
@@ -116,25 +137,32 @@ function PricingForm({
     setWorkspacePricingAction,
     initialState,
   );
-  // Controlled: React resets a form after its action, which would wipe
-  // what was typed when the save is refused.
+  const sent = useSentValues(state);
+  // Refused, it starts from what was sent.
   const [values, setValues] = useState(() => ({
     hourlyRate:
-      hourlyRate === null
+      sent.value("hourlyRate") ??
+      (hourlyRate === null
         ? ""
         : editableNumber(fromMinorUnits(hourlyRate, currency), locale, {
             max: minorUnitDigits(currency),
-          }),
-    materialsMarkup: materialsMarkup
-      ? editableNumber(materialsMarkup, locale, { max: markupDigits })
-      : "",
+          })),
+    materialsMarkup:
+      sent.value("materialsMarkup") ??
+      (materialsMarkup
+        ? editableNumber(materialsMarkup, locale, { max: markupDigits })
+        : ""),
   }));
   const change =
     (field: keyof typeof values) => (event: { target: { value: string } }) =>
       setValues({ ...values, [field]: event.target.value });
 
   return (
-    <form action={save} className="flex flex-col gap-3 border-t pt-4">
+    <form
+      key={sent.key}
+      action={save}
+      className="flex flex-col gap-3 border-t pt-4"
+    >
       <div className="flex flex-col gap-1">
         <h3 className="font-medium">{t("pricingTitle")}</h3>
         <p className="text-sm text-muted-foreground">{t("pricingHint")}</p>

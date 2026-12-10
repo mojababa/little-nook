@@ -14,6 +14,7 @@ import {
 import type { SettingsError } from "@/app/[locale]/(app)/settings/errors";
 import { uploadFile } from "@/components/app/file-uploads";
 import { StoredImage } from "@/components/app/stored-image";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { acceptedTypes, fileLimits } from "@/lib/files";
@@ -48,14 +49,16 @@ export function ProfileSection({
     initialState,
   );
 
+  const sent = useSentValues(state);
+
   return (
     <SettingsSection title={t("title")}>
       <AvatarEditor name={name} avatarId={avatarId} />
-      <form action={rename} className="flex flex-col gap-3">
+      <form key={sent.key} action={rename} className="flex flex-col gap-3">
         <Field
           label={t("name")}
           name="name"
-          defaultValue={name}
+          defaultValue={sent.value("name") ?? name}
           autoComplete="name"
           required
         />

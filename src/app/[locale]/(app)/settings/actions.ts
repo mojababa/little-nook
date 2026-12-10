@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 
+import { refusal, type Refusable } from "@/lib/sent-values";
 import { setStitchTerminology } from "@/server/accounts/preferences";
 import {
   prepareAvatarUpload,
@@ -33,13 +34,24 @@ import type { SettingsError } from "./errors";
 // the accounts module and reports its refusal, if any, as an error code
 // the form shows (messages in `AppPages.settings.errors`).
 
-export type FormState = { error: SettingsError | null; saved?: boolean };
+export type FormState = Refusable & {
+  error: SettingsError | null;
+  saved?: boolean;
+};
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
-/** The form's state once the module's `result` is in, refreshing on success. */
-function settled(result: Result<unknown, SettingsError>): FormState {
-  if (!result.ok) return { error: result.error };
+/**
+ * The form's state once the module's `result` is in: refreshing on
+ * success, or with what `form`, if any, sent when it was refused.
+ */
+function settled(
+  result: Result<unknown, SettingsError>,
+  form?: FormData,
+): FormState {
+  if (!result.ok) {
+    return form ? refusal(result.error, form) : { error: result.error };
+  }
   refresh();
   return { error: null, saved: true };
 }
@@ -49,7 +61,7 @@ export async function renameUserAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireProfileContext();
-  return settled(await renameUser(ctx, { name: text(form, "name") }));
+  return settled(await renameUser(ctx, { name: text(form, "name") }), form);
 }
 
 /**
@@ -88,7 +100,10 @@ export async function renameWorkspaceAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
-  return settled(await renameWorkspace(ctx, { name: text(form, "name") }));
+  return settled(
+    await renameWorkspace(ctx, { name: text(form, "name") }),
+    form,
+  );
 }
 
 export async function changeCurrencyAction(
@@ -98,6 +113,7 @@ export async function changeCurrencyAction(
   const ctx = await requireWorkspaceContext();
   return settled(
     await changeWorkspaceCurrency(ctx, { currency: text(form, "currency") }),
+    form,
   );
 }
 
@@ -114,6 +130,7 @@ export async function setWorkspacePricingAction(
       materialsMarkup: text(form, "materialsMarkup"),
       typedIn: locale,
     }),
+    form,
   );
 }
 
@@ -124,5 +141,6 @@ export async function setStitchTerminologyAction(
   const ctx = await requireProfileContext();
   return settled(
     await setStitchTerminology(ctx, { terminology: text(form, "terminology") }),
+    form,
   );
 }

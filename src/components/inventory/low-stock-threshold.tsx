@@ -7,6 +7,7 @@ import {
   setLowStockThresholdAction,
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,12 +38,13 @@ export function LowStockThreshold({
     setLowStockThresholdAction,
     initialState,
   );
+  const sent = useSentValues(state);
   const inputId = useId();
   const hintId = useId();
   const quantity = (count: number) => t(`units.${unit}`, { count });
 
   return (
-    <form action={action} className="flex flex-col gap-2">
+    <form key={sent.key} action={action} className="flex flex-col gap-2">
       <input type="hidden" name="id" value={variant.id} />
       <Label htmlFor={inputId}>{t("threshold.label")}</Label>
       <div className="flex flex-wrap gap-2">
@@ -51,11 +53,12 @@ export function LowStockThreshold({
           name="threshold"
           inputMode="decimal"
           defaultValue={
-            variant.lowStockThreshold === null
+            sent.value("threshold") ??
+            (variant.lowStockThreshold === null
               ? ""
               : editableNumber(variant.lowStockThreshold, locale, {
                   max: quantityDigits,
-                })
+                }))
           }
           placeholder={
             categoryDefault === null

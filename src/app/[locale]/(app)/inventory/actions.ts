@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { refusal, type Refusable } from "@/lib/sent-values";
 import {
   archiveCategory,
   createCategory,
@@ -42,7 +43,10 @@ import type { InventoryError } from "./errors";
 // shows (messages in `Inventory.errors`). Every action is reachable by a
 // direct POST, so nothing here trusts the form beyond what the module checks.
 
-export type FormState = { error: InventoryError | null; saved?: boolean };
+export type FormState = Refusable & {
+  error: InventoryError | null;
+  saved?: boolean;
+};
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
@@ -72,8 +76,11 @@ function categoryFields(form: FormData) {
     .filter((field) => field.id || field.name.trim());
 }
 
-function failed(result: Result<unknown, InventoryError>): FormState | null {
-  return result.ok ? null : { error: result.error };
+function failed(
+  result: Result<unknown, InventoryError>,
+  form: FormData,
+): FormState | null {
+  return result.ok ? null : refusal(result.error, form);
 }
 
 // ── Categories ────────────────────────────────────────────────────────────────
@@ -90,7 +97,7 @@ export async function createCategoryAction(
     defaultLowStockThreshold: text(form, "defaultLowStockThreshold"),
     typedIn: locale,
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   redirect("/inventory/categories");
 }
 
@@ -107,7 +114,7 @@ export async function updateCategoryAction(
     defaultLowStockThreshold: text(form, "defaultLowStockThreshold"),
     typedIn: locale,
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   // Low-stock alerts may follow a new default threshold: the bell too.
   refresh();
   redirect("/inventory/categories");
@@ -123,7 +130,7 @@ export async function categoryLifecycleAction(
   const intent = text(form, "intent");
   if (intent === "delete") {
     const result = await deleteCategory(ctx, id);
-    if (!result.ok) return { error: result.error };
+    if (!result.ok) return refusal(result.error, form);
     // Its variants' alerts go with it: the bell too.
     refresh();
     redirect("/inventory/categories");
@@ -133,7 +140,7 @@ export async function categoryLifecycleAction(
       ? await restoreCategory(ctx, id)
       : await archiveCategory(ctx, id);
   refresh();
-  return failed(result) ?? { error: null };
+  return failed(result, form) ?? { error: null };
 }
 
 // ── Items ─────────────────────────────────────────────────────────────────────
@@ -151,7 +158,7 @@ export async function createItemAction(
     metersPerSkein: text(form, "metersPerSkein"),
     fieldValues: fieldValues(form),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   // It may start out low, raising an alert: the bell too.
   refresh();
   redirect(`/inventory/items/${result.value.id}`);
@@ -169,7 +176,7 @@ export async function updateItemAction(
     gramsPerSkein: text(form, "gramsPerSkein"),
     metersPerSkein: text(form, "metersPerSkein"),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -184,7 +191,7 @@ export async function itemLifecycleAction(
   const intent = text(form, "intent");
   if (intent === "delete") {
     const result = await deleteItem(ctx, id);
-    if (!result.ok) return { error: result.error };
+    if (!result.ok) return refusal(result.error, form);
     // Its variants' alerts go with it: the bell too.
     refresh();
     redirect("/inventory");
@@ -194,7 +201,7 @@ export async function itemLifecycleAction(
       ? await restoreItem(ctx, id)
       : await archiveItem(ctx, id);
   refresh();
-  return failed(result) ?? { error: null };
+  return failed(result, form) ?? { error: null };
 }
 
 // ── Variants ──────────────────────────────────────────────────────────────────
@@ -209,7 +216,7 @@ export async function addVariantAction(
     name: text(form, "name"),
     fieldValues: fieldValues(form),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -224,7 +231,7 @@ export async function updateVariantAction(
     name: text(form, "name"),
     fieldValues: fieldValues(form),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -241,7 +248,7 @@ export async function setLowStockThresholdAction(
     threshold: text(form, "threshold"),
     typedIn: locale,
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -261,7 +268,7 @@ export async function variantLifecycleAction(
         ? await restoreVariant(ctx, id)
         : await archiveVariant(ctx, id);
   refresh();
-  return failed(result) ?? { error: null };
+  return failed(result, form) ?? { error: null };
 }
 
 // ── Stock ─────────────────────────────────────────────────────────────────────
@@ -312,7 +319,7 @@ export async function recordStockAction(
       : adjustment
         ? await recordAdjustment(ctx, input)
         : await recordPurchase(ctx, input);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -326,7 +333,7 @@ export async function updateTransactionAction(
     id: text(form, "id"),
     ...(await stockChange(form)),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -337,7 +344,7 @@ export async function deleteTransactionAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const result = await deleteTransaction(ctx, text(form, "id"));
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }

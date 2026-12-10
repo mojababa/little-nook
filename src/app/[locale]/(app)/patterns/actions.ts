@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { refusal, type Refusable } from "@/lib/sent-values";
 import type {
   PreparedUpload,
   Upload,
@@ -53,7 +54,7 @@ import type { PatternError } from "./errors";
 // (messages in `Patterns.errors`). Every action is reachable by a direct
 // POST, so nothing here trusts the form beyond what the module checks.
 
-export type FormState = { error: PatternError | null };
+export type FormState = Refusable & { error: PatternError | null };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
@@ -85,7 +86,7 @@ export async function createPatternAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const result = await createPattern(ctx, await patternInput(form));
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   redirect(`/patterns/${result.value.id}`);
 }
 
@@ -99,15 +100,23 @@ export async function updatePatternAction(
     id,
     ...(await patternInput(form)),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   redirect(`/patterns/${id}`);
 }
 
 // ── Instructions ──────────────────────────────────────────────────────────────
 
-/** The form's state once the module's `result` is in, refreshing on success. */
-function settled(result: Result<unknown, PatternError>): FormState {
-  if (!result.ok) return { error: result.error };
+/**
+ * The form's state once the module's `result` is in: refreshing on
+ * success, or with what `form`, if any, sent when it was refused.
+ */
+function settled(
+  result: Result<unknown, PatternError>,
+  form?: FormData,
+): FormState {
+  if (!result.ok) {
+    return form ? refusal(result.error, form) : { error: result.error };
+  }
   refresh();
   return { error: null };
 }
@@ -129,7 +138,7 @@ export async function addPartAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const patternId = text(form, "patternId");
-  return settled(await addPart(ctx, { patternId, ...partInput(form) }));
+  return settled(await addPart(ctx, { patternId, ...partInput(form) }), form);
 }
 
 export async function updatePartAction(
@@ -138,7 +147,7 @@ export async function updatePartAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const id = text(form, "id");
-  return settled(await updatePart(ctx, { id, ...partInput(form) }));
+  return settled(await updatePart(ctx, { id, ...partInput(form) }), form);
 }
 
 export async function addRowAction(
@@ -147,7 +156,7 @@ export async function addRowAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const partId = text(form, "partId");
-  return settled(await addRow(ctx, { partId, ...rowInput(form) }));
+  return settled(await addRow(ctx, { partId, ...rowInput(form) }), form);
 }
 
 export async function updateRowAction(
@@ -156,7 +165,7 @@ export async function updateRowAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const id = text(form, "id");
-  return settled(await updateRow(ctx, { id, ...rowInput(form) }));
+  return settled(await updateRow(ctx, { id, ...rowInput(form) }), form);
 }
 
 /**
@@ -173,14 +182,21 @@ export async function arrangeInstructionsAction(
   switch (text(form, "intent")) {
     case "move": {
       const move = { id, to: Number(text(form, "to")) || 1 };
-      return settled(await (ofPart ? movePart(ctx, move) : moveRow(ctx, move)));
+      return settled(
+        await (ofPart ? movePart(ctx, move) : moveRow(ctx, move)),
+        form,
+      );
     }
     case "duplicate":
       return settled(
         await (ofPart ? duplicatePart(ctx, id) : duplicateRow(ctx, id)),
+        form,
       );
     case "delete":
-      return settled(await (ofPart ? deletePart(ctx, id) : deleteRow(ctx, id)));
+      return settled(
+        await (ofPart ? deletePart(ctx, id) : deleteRow(ctx, id)),
+        form,
+      );
     default:
       return { error: null };
   }
@@ -213,6 +229,7 @@ export async function addMaterialSlotAction(
       patternId,
       ...(await materialSlotInput(form)),
     }),
+    form,
   );
 }
 
@@ -224,6 +241,7 @@ export async function updateMaterialSlotAction(
   const id = text(form, "id");
   return settled(
     await updateMaterialSlot(ctx, { id, ...(await materialSlotInput(form)) }),
+    form,
   );
 }
 
@@ -238,9 +256,10 @@ export async function arrangeMaterialSlotsAction(
     case "move":
       return settled(
         await moveMaterialSlot(ctx, { id, to: Number(text(form, "to")) || 1 }),
+        form,
       );
     case "delete":
-      return settled(await deleteMaterialSlot(ctx, id));
+      return settled(await deleteMaterialSlot(ctx, id), form);
     default:
       return { error: null };
   }
@@ -287,9 +306,9 @@ export async function attachmentAction(
   const id = text(form, "id");
   switch (text(form, "intent")) {
     case "cover":
-      return settled(await setCover(ctx, id));
+      return settled(await setCover(ctx, id), form);
     case "remove":
-      return settled(await removeAttachment(ctx, id));
+      return settled(await removeAttachment(ctx, id), form);
     default:
       return { error: null };
   }
@@ -305,13 +324,13 @@ export async function patternLifecycleAction(
   const intent = text(form, "intent");
   if (intent === "delete") {
     const result = await deletePattern(await requireStorageContext(), id);
-    if (!result.ok) return { error: result.error };
+    if (!result.ok) return refusal(result.error, form);
     redirect("/patterns");
   }
   const result =
     intent === "restore"
       ? await restorePattern(ctx, id)
       : await archivePattern(ctx, id);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   redirect(`/patterns/${id}`);
 }

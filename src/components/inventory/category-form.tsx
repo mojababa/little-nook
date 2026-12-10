@@ -9,6 +9,7 @@ import {
   updateCategoryAction,
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
+import { useSentValues, type SentForm } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,18 @@ type Row = { key: string; id?: string; name: string; kind: FieldKind };
 let nextKey = 0;
 const newRow = (): Row => ({ key: `new-${nextKey++}`, name: "", kind: "text" });
 
+/** The field rows a refused form sent, as it lists them. */
+function sentRows(sent: SentForm): Row[] {
+  const ids = sent.all("fieldId");
+  const kinds = sent.all("fieldKind");
+  return sent.all("fieldName").map((name, index) => ({
+    ...newRow(),
+    id: ids[index] || undefined,
+    name,
+    kind: kinds[index] === "number" ? "number" : "text",
+  }));
+}
+
 /**
  * A category's name and fields, sent as parallel `fieldId`, `fieldName` and
  * `fieldKind` lists in display order. Saved fields keep their kind.
@@ -41,11 +54,13 @@ export function CategoryForm({ category }: { category?: Category }) {
     category ? updateCategoryAction : createCategoryAction,
     initialState,
   );
-  const [rows, setRows] = useState<Row[]>(
-    () =>
-      category?.fields.map((field) => ({ key: field.id, ...field })) ?? [
-        newRow(),
-      ],
+  const sent = useSentValues(state);
+  const [rows, setRows] = useState<Row[]>(() =>
+    sent.refused
+      ? sentRows(sent)
+      : (category?.fields.map((field) => ({ key: field.id, ...field })) ?? [
+          newRow(),
+        ]),
   );
 
   function update(index: number, change: Partial<Row>) {
@@ -58,13 +73,13 @@ export function CategoryForm({ category }: { category?: Category }) {
   }
 
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form key={sent.key} action={action} className="flex flex-col gap-6">
       {category && <input type="hidden" name="id" value={category.id} />}
       <Field
         label={t("name")}
         name="name"
         placeholder={t("namePlaceholder")}
-        defaultValue={category?.name}
+        defaultValue={sent.value("name") ?? category?.name}
         required
       />
       <fieldset className="flex flex-col gap-3">
@@ -162,11 +177,12 @@ export function CategoryForm({ category }: { category?: Category }) {
         name="defaultLowStockThreshold"
         inputMode="decimal"
         defaultValue={
-          category?.defaultLowStockThreshold == null
+          sent.value("defaultLowStockThreshold") ??
+          (category?.defaultLowStockThreshold == null
             ? ""
             : editableNumber(category.defaultLowStockThreshold, locale, {
                 max: quantityDigits,
-              })
+              }))
         }
         className="h-10 w-32"
       />

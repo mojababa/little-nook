@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { Currency } from "@/lib/currencies";
+import { refusal, type Refusable } from "@/lib/sent-values";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { offerChoices, type OfferChoice } from "@/server/offers/offers";
 import type {
@@ -54,7 +55,7 @@ import type { ProjectError } from "./errors";
 // (messages in `Projects.errors`). Every action is reachable by a direct
 // POST, so nothing here trusts the form beyond what the module checks.
 
-export type FormState = {
+export type FormState = Refusable & {
   error: ProjectError | null;
   /**
    * What the change left the project short of, as a warning: it went
@@ -65,9 +66,17 @@ export type FormState = {
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
-/** The form's state once `result` is in: refreshed when it went through. */
-function settled(result: Result<unknown, ProjectError>): FormState {
-  if (!result.ok) return { error: result.error };
+/**
+ * The form's state once `result` is in: refreshed when it went through,
+ * or with what `form`, if any, sent when it was refused.
+ */
+function settled(
+  result: Result<unknown, ProjectError>,
+  form?: FormData,
+): FormState {
+  if (!result.ok) {
+    return form ? refusal(result.error, form) : { error: result.error };
+  }
   refresh();
   return { error: null };
 }
@@ -100,7 +109,7 @@ export async function createProjectAction(
     offerId: text(form, "offerId"),
     ...(await detailsInput(form)),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   const { id } = result.value;
   const unmapped = (await getProjectMaterials(ctx, id)).some(
     (material) => !material.variant,
@@ -118,7 +127,7 @@ export async function updateProjectAction(
     id,
     ...(await detailsInput(form)),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   redirect(`/projects/${id}`);
 }
 
@@ -181,7 +190,7 @@ export async function moveProjectAction(
   });
   if (!result.ok) {
     return {
-      error: result.error,
+      ...refusal(result.error, form),
       confirm: confirming ? previous.confirm : undefined,
     };
   }
@@ -210,12 +219,12 @@ export async function projectAction(
   switch (text(form, "intent")) {
     case "duplicate": {
       const result = await duplicateProject(ctx, id);
-      if (!result.ok) return { error: result.error };
+      if (!result.ok) return refusal(result.error, form);
       redirect(`/projects/${result.value.id}`);
     }
     case "delete": {
       const result = await deleteProject(ctx, id);
-      if (!result.ok) return { error: result.error };
+      if (!result.ok) return refusal(result.error, form);
       redirect("/projects");
     }
     default:
@@ -228,8 +237,9 @@ export async function projectAction(
 /** The form's state once a change to materials is in, with its shortfalls. */
 function withShortfalls(
   result: Result<{ shortfalls: Shortfall[] }, ProjectError>,
+  form: FormData,
 ): FormState {
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, shortfalls: result.value.shortfalls };
 }
@@ -257,6 +267,7 @@ export async function saveMaterialAction(
           projectId: text(form, "projectId"),
           ...input,
         }),
+    form,
   );
 }
 
@@ -266,7 +277,7 @@ export async function removeMaterialAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
-  return settled(await removeMaterial(ctx, text(form, "id")));
+  return settled(await removeMaterial(ctx, text(form, "id")), form);
 }
 
 // ── Photos ────────────────────────────────────────────────────────────────────
@@ -310,9 +321,9 @@ export async function photoAction(
   const id = text(form, "id");
   switch (text(form, "intent")) {
     case "cover":
-      return settled(await setCoverPhoto(ctx, id));
+      return settled(await setCoverPhoto(ctx, id), form);
     case "delete":
-      return settled(await deletePhoto(ctx, id));
+      return settled(await deletePhoto(ctx, id), form);
     default:
       return { error: null };
   }
@@ -405,7 +416,7 @@ export async function addWorkSessionAction(
     startedAt: text(form, "startedAt"),
     endedAt: text(form, "endedAt"),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null };
 }
@@ -421,7 +432,7 @@ export async function updateWorkSessionAction(
     startedAt: text(form, "startedAt"),
     endedAt: text(form, "endedAt"),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null };
 }
@@ -433,7 +444,7 @@ export async function deleteWorkSessionAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const result = await deleteWorkSession(ctx, text(form, "id"));
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null };
 }

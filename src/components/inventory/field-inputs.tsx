@@ -2,9 +2,22 @@
 
 import { useId } from "react";
 
+import type { SentForm } from "@/components/app/use-sent-values";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CategoryField } from "@/server/inventory/categories";
+
+/** The field values a refused form sent, by field id: none unless refused. */
+export function sentFieldValues(
+  sent: SentForm,
+): Record<string, string> | undefined {
+  if (!sent.values) return undefined;
+  const values: Record<string, string> = {};
+  for (const [name, [value]] of Object.entries(sent.values)) {
+    if (name.startsWith("field.")) values[name.slice("field.".length)] = value;
+  }
+  return values;
+}
 
 /**
  * An input per category field, sent as `field.<id>`. Values already in use

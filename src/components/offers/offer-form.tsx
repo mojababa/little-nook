@@ -8,6 +8,7 @@ import {
   updateOfferAction,
   type FormState,
 } from "@/app/[locale]/(app)/offers/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -64,18 +65,22 @@ export function OfferForm({
     offer?.pattern && !patterns.some(({ id }) => id === offer.pattern!.id)
       ? [...patterns, offer.pattern]
       : patterns;
-  // Controlled: React resets a form after its action, which would wipe
-  // what was typed when the save is refused.
+  const sent = useSentValues(state);
+  // Controlled: the suggested price follows the hours and rate typed.
+  // Refused, it starts from what was sent.
   const [details, setDetails] = useState(() => ({
-    name: offer?.name ?? "",
-    description: offer?.description ?? "",
-    patternId: offer?.pattern?.id ?? "",
-    listedPrice: editableMoney(offer?.listedPrice ?? null),
-    hourlyRate: editableMoney(offer?.hourlyRate ?? null),
+    name: sent.value("name") ?? offer?.name ?? "",
+    description: sent.value("description") ?? offer?.description ?? "",
+    patternId: sent.value("patternId") ?? offer?.pattern?.id ?? "",
+    listedPrice:
+      sent.value("listedPrice") ?? editableMoney(offer?.listedPrice ?? null),
+    hourlyRate:
+      sent.value("hourlyRate") ?? editableMoney(offer?.hourlyRate ?? null),
     estimatedHours:
-      offer?.estimatedHours == null
+      sent.value("estimatedHours") ??
+      (offer?.estimatedHours == null
         ? ""
-        : editableNumber(offer.estimatedHours, locale, { max: hoursDigits }),
+        : editableNumber(offer.estimatedHours, locale, { max: hoursDigits })),
   }));
   const change =
     (name: keyof typeof details) => (event: { target: { value: string } }) =>
@@ -101,7 +106,7 @@ export function OfferForm({
       : undefined;
 
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form key={sent.key} action={action} className="flex flex-col gap-6">
       {offer && <input type="hidden" name="id" value={offer.id} />}
       <Field
         label={t("name")}

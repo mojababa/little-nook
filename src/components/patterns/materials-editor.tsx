@@ -11,6 +11,7 @@ import {
   updateMaterialSlotAction,
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -209,9 +210,9 @@ function upsert<T extends { id: string }>(list: T[], entry: T): T[] {
 
 /**
  * Adds a slot to the pattern (`patternId`), or edits one (`slot`). Kept
- * controlled: React resets a form after its action, which would wipe what
- * was typed when the save is refused. The item and variant on offer follow
- * the chosen category and item.
+ * controlled: the item and variant on offer follow the chosen category and
+ * item, and what was chosen and typed stays when the save is refused (the
+ * form then renders afresh on it: see `useSentValues`).
  */
 function SlotForm({
   target,
@@ -266,6 +267,7 @@ function SlotForm({
     },
     initialState,
   );
+  const sent = useSentValues(state);
   const categoryId = useId();
   const unitId = useId();
   const itemId = useId();
@@ -276,7 +278,7 @@ function SlotForm({
   );
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form key={sent.key} action={action} className="flex flex-col gap-3">
       {adding ? (
         <input type="hidden" name="patternId" value={target.patternId} />
       ) : (
