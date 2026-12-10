@@ -185,6 +185,8 @@ function StockForm({
     editing ? (editing.removed ? "remove" : "add") : "count",
   );
   const counting = type === "adjustment" && direction === "count";
+  // A count is the new total, not a change: sent as such.
+  const quantityName = counting ? "counted" : "quantity";
 
   return (
     <>
@@ -237,12 +239,11 @@ function StockForm({
           </Label>
           <NumberInput
             id={ids.quantity}
-            // A count is the new total, not a change: sent as such.
-            name={counting ? "counted" : "quantity"}
+            name={quantityName}
             marker={t(`unitMarkers.${unit}`)}
             required
             defaultValue={editing?.quantity}
-            error={errors[counting ? "counted" : "quantity"]}
+            error={errors[quantityName]}
             aria-describedby={counting ? ids.onHand : undefined}
           />
           {counting && "record" in target && (
@@ -263,7 +264,8 @@ function StockForm({
               id={ids.price}
               name="totalPrice"
               marker={currency}
-              example={12.5}
+              // A price as written in the currency: 12.50, or 1250 without cents.
+              example={minorUnitDigits(currency) ? 12.5 : 1250}
               exampleDigits={minorUnitDigits(currency)}
               required
               defaultValue={editing?.totalPrice ?? undefined}

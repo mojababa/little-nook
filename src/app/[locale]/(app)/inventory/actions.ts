@@ -41,8 +41,9 @@ import type { InventoryError } from "./errors";
 // The inventory's server actions: each checks the session, calls the
 // inventory module and reports its refusal, if any, as error codes the form
 // shows (messages in `Inventory.errors`): one for the whole form, and one
-// for each refused input, keyed by the name it is sent under. Every action is reachable by a
-// direct POST, so nothing here trusts the form beyond what the module checks.
+// for each refused input, keyed by the name it is sent under. Every action
+// is reachable by a direct POST, so nothing here trusts the form beyond what
+// the module checks.
 
 export type FormState = Refusable & {
   error: InventoryError | null;

@@ -50,7 +50,7 @@ type ItemDetails = {
 };
 
 /** Refusals of the inputs an item's details are typed into. */
-type ItemFieldError = "name-required" | "invalid-skein-size";
+type ItemInputError = "name-required" | "invalid-skein-size";
 
 /**
  * The item's details as stored, or, with the field errors of every wrong
@@ -64,10 +64,10 @@ function validateItemDetails(input: ItemDetails): {
     gramsPerSkein: string | null;
     metersPerSkein: string | null;
   };
-  fieldErrors: FieldErrors<ItemFieldError>;
+  fieldErrors: FieldErrors<ItemInputError>;
   error?: "invalid-unit";
 } {
-  const fieldErrors: FieldErrors<ItemFieldError> = {};
+  const fieldErrors: FieldErrors<ItemInputError> = {};
   const name = input.name.trim();
   if (!name) fieldErrors.name = "name-required";
   if (!isItemUnit(input.unit)) return { fieldErrors, error: "invalid-unit" };
@@ -109,7 +109,7 @@ export async function createItem(
   Result<
     { id: string; variantId: string },
     "invalid-unit" | "category-not-found" | "category-archived",
-    ItemFieldError | "invalid-number"
+    ItemInputError | "invalid-number"
   >
 > {
   const { details, ...detailsRefused } = validateItemDetails(input);
@@ -159,7 +159,7 @@ export async function createItem(
 export async function updateItem(
   ctx: WorkspaceContext,
   input: ItemDetails & { id: string },
-): Promise<Result<undefined, "invalid-unit" | "not-found", ItemFieldError>> {
+): Promise<Result<undefined, "invalid-unit" | "not-found", ItemInputError>> {
   const { details, fieldErrors, error } = validateItemDetails(input);
   const refused = refuseFields(
     fieldErrors,

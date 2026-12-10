@@ -46,11 +46,11 @@ export function FieldInputs({
       {fields.map((field) => {
         const id = `${idPrefix}-${field.id}`;
         const options = suggestions[field.id] ?? [];
-        const FieldInput = field.kind === "number" ? NumberInput : CheckedInput;
+        const ValueInput = field.kind === "number" ? NumberInput : CheckedInput;
         return (
           <div key={field.id} className="flex flex-col gap-2">
             <Label htmlFor={id}>{field.name}</Label>
-            <FieldInput
+            <ValueInput
               id={id}
               name={`field.${field.id}`}
               defaultValue={values[field.id] ?? ""}
