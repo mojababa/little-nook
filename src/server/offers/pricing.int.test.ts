@@ -665,19 +665,19 @@ describe("an offer's own hours, rate and price", () => {
 
     expect(await edit({ hourlyRate: "-1" })).toEqual({
       ok: false,
-      error: "invalid-hourly-rate",
+      fieldErrors: { hourlyRate: "invalid-hourly-rate" },
     });
     expect(await edit({ hourlyRate: "12.345" })).toEqual({
       ok: false,
-      error: "invalid-hourly-rate",
+      fieldErrors: { hourlyRate: "invalid-hourly-rate" },
     });
     expect(await edit({ estimatedHours: "0" })).toEqual({
       ok: false,
-      error: "invalid-hours",
+      fieldErrors: { estimatedHours: "invalid-hours" },
     });
     expect(await edit({ estimatedHours: "1.234" })).toEqual({
       ok: false,
-      error: "invalid-hours",
+      fieldErrors: { estimatedHours: "invalid-hours" },
     });
     expect(await getOffer(ctx, offerId)).toMatchObject({
       hourlyRate: 2000,

@@ -5,7 +5,13 @@ import type { Locale } from "@/i18n/config";
 import { isCurrency, minorUnitDigits } from "@/lib/currencies";
 import { parseMoney, parsePercent } from "@/lib/typed-numbers";
 import type { WorkspaceContext } from "@/server/context";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 /** Whether the workspace has recorded any transaction. */
 const hasTransactions = (workspaceId: string) =>
@@ -43,7 +49,8 @@ export async function getWorkspace(ctx: WorkspaceContext) {
 export async function setWorkspacePricing(
   ctx: WorkspaceContext,
   input: { hourlyRate: string; materialsMarkup: string; typedIn?: Locale },
-): Promise<Result<undefined, "invalid-hourly-rate" | "invalid-markup">> {
+): Promise<Result<undefined, never, "invalid-hourly-rate" | "invalid-markup">> {
+  const fieldErrors: FieldErrors<"invalid-hourly-rate" | "invalid-markup"> = {};
   let hourlyRate: number | null = null;
   if (input.hourlyRate.trim()) {
     const [workspace] = await ctx.db
@@ -57,13 +64,17 @@ export async function setWorkspacePricing(
       minorUnitDigits(workspace.currency),
       input.typedIn,
     );
-    if (rate === undefined) return err("invalid-hourly-rate");
-    hourlyRate = rate;
+    if (rate === undefined) fieldErrors.hourlyRate = "invalid-hourly-rate";
+    else hourlyRate = rate;
   }
   const materialsMarkup = input.materialsMarkup.trim()
     ? parsePercent(input.materialsMarkup, input.typedIn)
     : "0";
-  if (materialsMarkup === undefined) return err("invalid-markup");
+  if (materialsMarkup === undefined) {
+    fieldErrors.materialsMarkup = "invalid-markup";
+  }
+  const refused = refuseFields(fieldErrors);
+  if (refused) return refused;
 
   await ctx.db
     .update(workspaces)
@@ -75,9 +86,9 @@ export async function setWorkspacePricing(
 export async function renameWorkspace(
   ctx: WorkspaceContext,
   input: { name: string },
-): Promise<Result<undefined, "name-required">> {
+): Promise<Result<undefined, never, "name-required">> {
   const name = input.name.trim();
-  if (!name) return err("name-required");
+  if (!name) return refuseFields({ name: "name-required" })!;
 
   await ctx.db
     .update(workspaces)

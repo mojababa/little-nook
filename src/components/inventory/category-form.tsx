@@ -11,6 +11,11 @@ import {
 } from "@/app/[locale]/(app)/inventory/actions";
 import type { InventoryError } from "@/app/[locale]/(app)/inventory/errors";
 import { useSentValues, type SentForm } from "@/components/app/use-sent-values";
+import { CheckedInput, LabeledInput } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import {
   NativeSelect,
@@ -21,11 +26,6 @@ import { quantityDigits } from "@/lib/units";
 import type { Category, FieldKind } from "@/server/inventory/categories";
 import type { FieldErrors } from "@/server/result";
 
-import {
-  CheckedInput,
-  LabeledInput,
-  useFocusOnRefusedInput,
-} from "./form-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -65,6 +65,7 @@ function sentRows(sent: SentForm, errors: FieldErrors<InventoryError>): Row[] {
 export function CategoryForm({ category }: { category?: Category }) {
   const t = useTranslations("Inventory.categoryPage");
   const tItem = useTranslations("Inventory.item");
+  const tError = useTranslations("Inventory.errors");
   const locale = useLocale();
   const [state, action, pending] = useActionState(
     category ? updateCategoryAction : createCategoryAction,
@@ -73,6 +74,7 @@ export function CategoryForm({ category }: { category?: Category }) {
   const sent = useSentValues(state);
   const formRef = useFocusOnRefusedInput(state);
   const errors = state.fieldErrors ?? {};
+  const messages = inputMessages(errors, tError);
   const [rows, setRows] = useState<Row[]>(() =>
     sent.refused
       ? sentRows(sent, errors)
@@ -115,7 +117,7 @@ export function CategoryForm({ category }: { category?: Category }) {
         name="name"
         placeholder={t("namePlaceholder")}
         defaultValue={sent.value("name") ?? category?.name}
-        error={errors.name}
+        error={messages.name}
         required
       />
       <fieldset className="flex flex-col gap-3">
@@ -132,7 +134,7 @@ export function CategoryForm({ category }: { category?: Category }) {
                 onChange={(event) =>
                   update(index, { name: event.target.value })
                 }
-                error={row.error}
+                error={row.error && tError(row.error)}
                 className="min-w-40 flex-1"
               />
               {row.id ? (
@@ -213,7 +215,7 @@ export function CategoryForm({ category }: { category?: Category }) {
         hint={t("defaultThresholdHint")}
         name="defaultLowStockThreshold"
         number={{}}
-        error={errors.defaultLowStockThreshold}
+        error={messages.defaultLowStockThreshold}
         defaultValue={
           sent.value("defaultLowStockThreshold") ??
           (category?.defaultLowStockThreshold == null

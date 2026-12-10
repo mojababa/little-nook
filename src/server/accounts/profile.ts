@@ -14,7 +14,7 @@ import {
   type UploadRequest,
 } from "@/server/files/files";
 import type { FileStore } from "@/server/files/store";
-import { err, ok, type Result } from "@/server/result";
+import { ok, refuseFields, type Result } from "@/server/result";
 
 // The user's profile: their name and avatar, as settings edits them. The
 // avatar is one of the user's own files, not their workspace's.
@@ -52,9 +52,9 @@ export async function getProfile(ctx: UserContext): Promise<Profile> {
 export async function renameUser(
   ctx: UserContext,
   input: { name: string },
-): Promise<Result<undefined, "name-required">> {
+): Promise<Result<undefined, never, "name-required">> {
   const name = input.name.trim();
-  if (!name) return err("name-required");
+  if (!name) return refuseFields({ name: "name-required" })!;
   await ctx.db
     .update(users)
     .set({ name, updatedAt: new Date() })

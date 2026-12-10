@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { refusal, type Refusable } from "@/lib/sent-values";
+import { inputsRefusal, refusal, type Refusable } from "@/lib/sent-values";
 import type {
   PreparedUpload,
   Upload,
@@ -15,6 +15,7 @@ import {
   deleteOffer,
   restoreOffer,
   updateOffer,
+  type OfferInputError,
 } from "@/server/offers/offers";
 import {
   addOfferPhoto,
@@ -22,7 +23,7 @@ import {
   prepareOfferPhotoUpload,
   setOfferCoverPhoto,
 } from "@/server/offers/photos";
-import type { Result } from "@/server/result";
+import type { FieldErrors, Result } from "@/server/result";
 import {
   requireStorageContext,
   requireUser,
@@ -32,11 +33,17 @@ import {
 import type { OfferError } from "./errors";
 
 // The offers' server actions: each checks the session, calls the offers
-// module and reports its refusal, if any, as an error code the form shows
-// (messages in `Offers.errors`). Every action is reachable by a direct
-// POST, so nothing here trusts the form beyond what the module checks.
+// module and reports its refusal, if any, as error codes the form shows
+// (messages in `Offers.errors`): one for the whole form, and, from the
+// offer form, one for each refused input, keyed by the name it is sent
+// under. Every action is reachable by a direct POST, so nothing here
+// trusts the form beyond what the module checks.
 
-export type FormState = Refusable & { error: OfferError | null };
+export type FormState = Refusable & {
+  error: OfferError | null;
+  /** Why each refused input was refused, by the name it is sent under. */
+  fieldErrors?: FieldErrors<OfferInputError>;
+};
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
@@ -60,7 +67,7 @@ export async function createOfferAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const result = await createOffer(ctx, await offerInput(form));
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return inputsRefusal(result, form);
   redirect(`/offers/${result.value.id}`);
 }
 
@@ -71,7 +78,7 @@ export async function updateOfferAction(
   const ctx = await requireWorkspaceContext();
   const id = text(form, "id");
   const result = await updateOffer(ctx, { id, ...(await offerInput(form)) });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return inputsRefusal(result, form);
   redirect(`/offers/${id}`);
 }
 

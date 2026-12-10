@@ -9,12 +9,16 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
+import { CheckedInput } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { CategoryField } from "@/server/inventory/categories";
 
 import { FieldInputs, sentFieldValues } from "./field-inputs";
-import { CheckedInput, useFocusOnRefusedInput } from "./form-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -44,7 +48,10 @@ export function VariantForm({
   );
   const sent = useSentValues(state);
   const formRef = useFocusOnRefusedInput(state);
-  const errors = state.fieldErrors ?? {};
+  const errors = inputMessages(
+    state.fieldErrors,
+    useTranslations("Inventory.errors"),
+  );
   const nameId = useId();
 
   return (

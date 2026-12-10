@@ -9,6 +9,15 @@ import {
   updateTransactionAction,
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
+import {
+  CheckedInput,
+  moneyHints,
+  NumberInput,
+} from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,16 +30,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { minorUnitDigits, type Currency } from "@/lib/currencies";
+import type { Currency } from "@/lib/currencies";
 import { today } from "@/lib/dates";
 import type { ItemUnit } from "@/lib/units";
 import type { StockType } from "@/lib/transaction-types";
 
-import {
-  CheckedInput,
-  NumberInput,
-  useFocusOnRefusedInput,
-} from "./form-inputs";
 import { InventoryFormError } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -168,7 +172,10 @@ function StockForm({
     initialState,
   );
   const formRef = useFocusOnRefusedInput(state);
-  const errors = state.fieldErrors ?? {};
+  const errors = inputMessages(
+    state.fieldErrors,
+    useTranslations("Inventory.errors"),
+  );
   const ids = {
     quantity: useId(),
     onHand: useId(),
@@ -263,10 +270,7 @@ function StockForm({
             <NumberInput
               id={ids.price}
               name="totalPrice"
-              marker={currency}
-              // A price as written in the currency: 12.50, or 1250 without cents.
-              example={minorUnitDigits(currency) ? 12.5 : 1250}
-              exampleDigits={minorUnitDigits(currency)}
+              {...moneyHints(currency)}
               required
               defaultValue={editing?.totalPrice ?? undefined}
               error={errors.totalPrice}

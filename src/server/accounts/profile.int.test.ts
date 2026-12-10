@@ -70,7 +70,7 @@ describe("renameUser", () => {
 
     expect(await renameUser(user, { name: "  " })).toEqual({
       ok: false,
-      error: "name-required",
+      fieldErrors: { name: "name-required" },
     });
     expect(await getProfile(user)).toMatchObject({ name: "Ana" });
   });

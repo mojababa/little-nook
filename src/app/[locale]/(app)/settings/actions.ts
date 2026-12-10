@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 
-import { refusal, type Refusable } from "@/lib/sent-values";
+import { inputsRefusal, type Refusable } from "@/lib/sent-values";
 import { setStitchTerminology } from "@/server/accounts/preferences";
 import {
   prepareAvatarUpload,
@@ -20,7 +20,7 @@ import type {
   Upload,
   UploadRequest,
 } from "@/server/files/files";
-import type { Result } from "@/server/result";
+import type { FieldErrors, Result } from "@/server/result";
 import {
   requireProfileContext,
   requireUser,
@@ -31,11 +31,14 @@ import type { SettingsError } from "./errors";
 
 // The settings page's server actions for the profile and workspace (what
 // Better Auth doesn't do from the browser): each checks the session, calls
-// the accounts module and reports its refusal, if any, as an error code
-// the form shows (messages in `AppPages.settings.errors`).
+// the accounts module and reports its refusal, if any, as error codes the
+// form shows (messages in `AppPages.settings.errors`): one for the whole
+// form, or one for each refused input, keyed by the name it is sent under.
 
 export type FormState = Refusable & {
   error: SettingsError | null;
+  /** Why each refused input was refused, by the name it is sent under. */
+  fieldErrors?: FieldErrors<SettingsError>;
   saved?: boolean;
 };
 
@@ -46,11 +49,13 @@ const text = (form: FormData, name: string) => String(form.get(name) ?? "");
  * success, or with what `form`, if any, sent when it was refused.
  */
 function settled(
-  result: Result<unknown, SettingsError>,
+  result: Result<unknown, SettingsError, SettingsError>,
   form?: FormData,
 ): FormState {
   if (!result.ok) {
-    return form ? refusal(result.error, form) : { error: result.error };
+    return form
+      ? inputsRefusal(result, form)
+      : { error: result.error ?? null, fieldErrors: result.fieldErrors };
   }
   refresh();
   return { error: null, saved: true };

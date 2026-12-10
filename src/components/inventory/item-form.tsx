@@ -9,6 +9,11 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
+import { LabeledInput } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,7 +24,6 @@ import type { CategoryField } from "@/server/inventory/categories";
 import { isItemUnit, itemUnits, type ItemUnit } from "@/lib/units";
 
 import { FieldInputs, sentFieldValues } from "./field-inputs";
-import { LabeledInput, useFocusOnRefusedInput } from "./form-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -53,7 +57,10 @@ export function ItemForm(props: ItemFormProps) {
   const item = props.mode === "edit" ? props.item : undefined;
   const sent = useSentValues(state);
   const formRef = useFocusOnRefusedInput(state);
-  const errors = state.fieldErrors ?? {};
+  const errors = inputMessages(
+    state.fieldErrors,
+    useTranslations("Inventory.errors"),
+  );
   const sentUnit = sent.value("unit");
   const [unit, setUnit] = useState<ItemUnit>(
     sentUnit && isItemUnit(sentUnit) ? sentUnit : (item?.unit ?? "skein"),

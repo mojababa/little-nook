@@ -9,7 +9,11 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/offers/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { Field } from "@/components/auth/form-parts";
+import { LabeledInput, moneyHints } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -46,6 +50,8 @@ export function OfferForm({
   pricing?: PricingInputs;
 }) {
   const t = useTranslations("Offers.offer");
+  const tError = useTranslations("Offers.errors");
+  const tMarker = useTranslations("Forms.markers");
   const locale = useLocale();
   const format = useFormatter();
   const digits = minorUnitDigits(currency);
@@ -66,6 +72,8 @@ export function OfferForm({
       ? [...patterns, offer.pattern]
       : patterns;
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(state.fieldErrors, tError);
   // Controlled: the suggested price follows the hours and rate typed.
   // Refused, it starts from what was sent.
   const [details, setDetails] = useState(() => ({
@@ -106,14 +114,20 @@ export function OfferForm({
       : undefined;
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-6">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-6"
+    >
       {offer && <input type="hidden" name="id" value={offer.id} />}
-      <Field
+      <LabeledInput
         label={t("name")}
         name="name"
         placeholder={t("namePlaceholder")}
         value={details.name}
         onChange={change("name")}
+        error={errors.name}
         required
       />
       <div className="flex flex-col gap-2">
@@ -148,33 +162,33 @@ export function OfferForm({
           {choices.length ? t("patternHint") : t("noPatterns")}
         </p>
       </div>
-      <Field
+      <LabeledInput
         label={t("estimatedHours")}
         hint={t("estimatedHoursHint")}
         name="estimatedHours"
-        inputMode="decimal"
-        autoComplete="off"
+        number={{ marker: tMarker("hours"), example: 6.5 }}
         value={details.estimatedHours}
         onChange={change("estimatedHours")}
+        error={errors.estimatedHours}
       />
-      <Field
+      <LabeledInput
         label={t("hourlyRate", { currency })}
         hint={t("hourlyRateHint")}
         name="hourlyRate"
-        inputMode="decimal"
-        autoComplete="off"
+        number={moneyHints(currency, tMarker("perHour", { currency }))}
         value={details.hourlyRate}
         onChange={change("hourlyRate")}
+        error={errors.hourlyRate}
       />
       <div className="flex flex-col gap-2">
-        <Field
+        <LabeledInput
           label={t("listedPrice", { currency })}
           hint={t("listedPriceHint")}
           name="listedPrice"
-          inputMode="decimal"
-          autoComplete="off"
+          number={moneyHints(currency)}
           value={details.listedPrice}
           onChange={change("listedPrice")}
+          error={errors.listedPrice}
         />
         {/* Always there, so a change to the suggestion is announced. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

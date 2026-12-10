@@ -65,6 +65,22 @@ describe("creating an offer", () => {
       photos: [],
     });
   });
+
+  test("refuses each wrong number, keyed by its input", async ({ ctx }) => {
+    expect(
+      await createOffer(ctx, {
+        ...bunny,
+        estimatedHours: "6,5h",
+        hourlyRate: "-1",
+      }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: {
+        estimatedHours: "invalid-hours",
+        hourlyRate: "invalid-hourly-rate",
+      },
+    });
+  });
 });
 
 /** Starts a project, freeform or from `from`, as its form does. */
@@ -310,16 +326,61 @@ describe("editing an offer", () => {
 
     expect(await edit({ name: " " })).toEqual({
       ok: false,
-      error: "name-required",
+      fieldErrors: { name: "name-required" },
     });
     expect(await edit({ listedPrice: "-5" })).toEqual({
       ok: false,
-      error: "invalid-price",
+      fieldErrors: { listedPrice: "invalid-price" },
     });
     expect(await edit({ patternId: archived })).toEqual({
       ok: false,
       error: "pattern-not-found",
     });
+  });
+
+  test("refuses every wrong input at once, beside a stale pattern", async ({
+    ctx,
+  }) => {
+    const offerId = await newOffer(ctx);
+    const archived = await newPattern(ctx, "Old bunny");
+    await archivePattern(ctx, archived);
+
+    expect(
+      await updateOffer(ctx, {
+        id: offerId,
+        name: "",
+        description: "",
+        patternId: archived,
+        listedPrice: "a lot",
+        hourlyRate: "ten",
+        estimatedHours: "six",
+      }),
+    ).toEqual({
+      ok: false,
+      error: "pattern-not-found",
+      fieldErrors: {
+        name: "name-required",
+        estimatedHours: "invalid-hours",
+        hourlyRate: "invalid-hourly-rate",
+        listedPrice: "invalid-price",
+      },
+    });
+    expect(await getOffer(ctx, offerId)).toMatchObject({
+      name: "Sleepy bunny",
+      listedPrice: 3550,
+    });
+  });
+
+  test("an offer that no longer exists is refused as a whole", async ({
+    ctx,
+  }) => {
+    expect(
+      await updateOffer(ctx, {
+        id: crypto.randomUUID(),
+        ...bunny,
+        hourlyRate: "ten",
+      }),
+    ).toEqual({ ok: false, error: "not-found" });
   });
 
   test("keeps a pattern archived since it was chosen", async ({ ctx }) => {
