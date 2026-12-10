@@ -7,6 +7,7 @@ import {
   setStitchTerminologyAction,
   type FormState,
 } from "@/app/[locale]/(app)/settings/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Button } from "@/components/ui/button";
 import { terminologies, type Terminology } from "@/lib/notation/terminology";
 
@@ -29,11 +30,13 @@ export function StitchTerminologySection({
     setStitchTerminologyAction,
     initialState,
   );
+  const sent = useSentValues(state);
+  const chosen = sent.value("terminology") ?? terminology;
   const hintId = useId();
 
   return (
     <SettingsSection title={t("title")}>
-      <form action={save} className="flex flex-col gap-3">
+      <form key={sent.key} action={save} className="flex flex-col gap-3">
         <fieldset aria-describedby={hintId} className="flex flex-col gap-2">
           <legend className="sr-only">{t("title")}</legend>
           {terminologies.map((option) => (
@@ -47,7 +50,7 @@ export function StitchTerminologySection({
                 value={option}
                 // Back to the saved choice whenever it changes.
                 key={terminology}
-                defaultChecked={option === terminology}
+                defaultChecked={option === chosen}
                 className="size-4 accent-primary"
               />
               <span className="flex flex-col">

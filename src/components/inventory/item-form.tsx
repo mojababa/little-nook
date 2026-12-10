@@ -8,6 +8,7 @@ import {
   updateItemAction,
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,9 +17,9 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import type { CategoryField } from "@/server/inventory/categories";
-import { itemUnits, type ItemUnit } from "@/lib/units";
+import { isItemUnit, itemUnits, type ItemUnit } from "@/lib/units";
 
-import { FieldInputs } from "./field-inputs";
+import { FieldInputs, sentFieldValues } from "./field-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -50,12 +51,16 @@ export function ItemForm(props: ItemFormProps) {
     initialState,
   );
   const item = props.mode === "edit" ? props.item : undefined;
-  const [unit, setUnit] = useState<ItemUnit>(item?.unit ?? "skein");
+  const sent = useSentValues(state);
+  const sentUnit = sent.value("unit");
+  const [unit, setUnit] = useState<ItemUnit>(
+    sentUnit && isItemUnit(sentUnit) ? sentUnit : (item?.unit ?? "skein"),
+  );
   const unitId = useId();
   const hintId = useId();
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form key={sent.key} action={action} className="flex flex-col gap-5">
       {props.mode === "create" ? (
         <input type="hidden" name="categoryId" value={props.categoryId} />
       ) : (
@@ -65,7 +70,7 @@ export function ItemForm(props: ItemFormProps) {
         label={t("item.name")}
         name="name"
         placeholder={t("item.namePlaceholder")}
-        defaultValue={item?.name}
+        defaultValue={sent.value("name") ?? item?.name}
         required
       />
       <div className="flex flex-col gap-2">
@@ -91,14 +96,18 @@ export function ItemForm(props: ItemFormProps) {
               label={t("item.gramsPerSkein")}
               name="gramsPerSkein"
               inputMode="decimal"
-              defaultValue={item?.gramsPerSkein ?? ""}
+              defaultValue={
+                sent.value("gramsPerSkein") ?? item?.gramsPerSkein ?? ""
+              }
               aria-describedby={hintId}
             />
             <Field
               label={t("item.metersPerSkein")}
               name="metersPerSkein"
               inputMode="decimal"
-              defaultValue={item?.metersPerSkein ?? ""}
+              defaultValue={
+                sent.value("metersPerSkein") ?? item?.metersPerSkein ?? ""
+              }
               aria-describedby={hintId}
             />
           </div>
@@ -112,7 +121,11 @@ export function ItemForm(props: ItemFormProps) {
           <legend className="mb-3 text-sm font-medium">
             {t("item.details")}
           </legend>
-          <FieldInputs fields={props.fields} suggestions={props.suggestions} />
+          <FieldInputs
+            fields={props.fields}
+            values={sentFieldValues(sent)}
+            suggestions={props.suggestions}
+          />
         </fieldset>
       )}
       <InventoryFormError code={state.error} />

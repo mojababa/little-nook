@@ -8,6 +8,7 @@ import {
   updateProjectAction,
   type FormState,
 } from "@/app/[locale]/(app)/projects/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -55,18 +56,22 @@ export function ProjectForm({
     project ? updateProjectAction : createProjectAction,
     initialState,
   );
-  // Controlled: React resets a form after its action, which would wipe
-  // what was typed when the save is refused.
+  const sent = useSentValues(state);
+  // Controlled: picking an offer picks its pattern, and the name's hint
+  // follows both. Refused, it starts from what was sent.
   const [details, setDetails] = useState(() => ({
-    patternId: patterns.some((pattern) => pattern.id === patternId)
-      ? patternId
-      : "",
-    offerId: offers.some((offer) => offer.id === offerId) ? offerId : "",
-    name: project?.name ?? "",
-    clientName: project?.clientName ?? "",
-    dueDate: project?.dueDate ?? "",
+    patternId:
+      sent.value("patternId") ??
+      (patterns.some((pattern) => pattern.id === patternId) ? patternId : ""),
+    offerId:
+      sent.value("offerId") ??
+      (offers.some((offer) => offer.id === offerId) ? offerId : ""),
+    name: sent.value("name") ?? project?.name ?? "",
+    clientName: sent.value("clientName") ?? project?.clientName ?? "",
+    dueDate: sent.value("dueDate") ?? project?.dueDate ?? "",
     agreedPrice:
-      project?.agreedPrice == null
+      sent.value("agreedPrice") ??
+      (project?.agreedPrice == null
         ? ""
         : editableNumber(
             fromMinorUnits(project.agreedPrice, currency),
@@ -74,8 +79,8 @@ export function ProjectForm({
             {
               max: minorUnitDigits(currency),
             },
-          ),
-    notes: project?.notes ?? "",
+          )),
+    notes: sent.value("notes") ?? project?.notes ?? "",
   }));
   const change =
     (name: keyof typeof details) => (event: { target: { value: string } }) =>
@@ -85,7 +90,7 @@ export function ProjectForm({
   const forOffer = !project && details.offerId !== "";
 
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form key={sent.key} action={action} className="flex flex-col gap-6">
       {project && <input type="hidden" name="id" value={project.id} />}
       {!project && (
         <div className="flex flex-col gap-2">

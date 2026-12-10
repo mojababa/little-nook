@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 
+import { refusal, type Refusable } from "@/lib/sent-values";
 import { isOther } from "@/lib/transaction-types";
 import {
   deleteTransaction,
@@ -18,7 +19,10 @@ import type { FinancesError } from "./errors";
 // (messages in `Finances.errors`). Every action is reachable by a direct
 // POST, so nothing here trusts the form beyond what the ledger checks.
 
-export type FormState = { error: FinancesError | null; saved?: boolean };
+export type FormState = Refusable & {
+  error: FinancesError | null;
+  saved?: boolean;
+};
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
@@ -47,7 +51,7 @@ export async function recordOtherAction(
     type === "other_income"
       ? await recordOtherIncome(ctx, input)
       : await recordOtherExpense(ctx, input);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -62,7 +66,7 @@ export async function updateOtherAction(
     id: text(form, "id"),
     ...(await otherInput(form)),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -78,7 +82,7 @@ export async function deleteOtherAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const result = await deleteTransaction(ctx, text(form, "id"));
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   // A stock change sent here by hand would change On hand: the bell too.
   refresh();
   return { error: null, saved: true };

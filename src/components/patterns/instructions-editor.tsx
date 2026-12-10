@@ -13,6 +13,7 @@ import {
   updateRowAction,
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -341,8 +342,8 @@ function RowItem({
 
 /**
  * Adds a part to the pattern (`patternId`), or edits one (`part`). Kept
- * controlled: React resets a form after its action, which would wipe what
- * was typed when the save is refused.
+ * controlled, so what was typed stays when the save is refused: the form
+ * then renders afresh on it (see `useSentValues`).
  */
 function PartForm({
   target,
@@ -379,9 +380,10 @@ function PartForm({
     },
     initialState,
   );
+  const sent = useSentValues(state);
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form key={sent.key} action={action} className="flex flex-col gap-3">
       {adding ? (
         <input type="hidden" name="patternId" value={target.patternId} />
       ) : (
@@ -421,7 +423,8 @@ function PartForm({
 
 /**
  * Adds a row at the end of a part (`partId`), or edits one (`row`). After
- * adding, it clears and stays open for the next row.
+ * adding, it clears and stays open for the next row. Kept controlled, like
+ * the part form.
  */
 function RowForm({
   target,
@@ -464,6 +467,7 @@ function RowForm({
     },
     initialState,
   );
+  const sent = useSentValues(state);
   const instructionId = useId();
   const stitchCountId = useId();
   const noteId = useId();
@@ -483,7 +487,7 @@ function RowForm({
   }
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form key={sent.key} action={action} className="flex flex-col gap-3">
       {adding ? (
         <input type="hidden" name="partId" value={target.partId} />
       ) : (
@@ -499,7 +503,8 @@ function RowForm({
           name="instruction"
           rows={1}
           required
-          autoFocus={!adding}
+          // Refused, back to fixing it, as Enter sends from here.
+          autoFocus={!adding || sent.refused}
           placeholder={t("instructionPlaceholder")}
           value={draft.instruction}
           onChange={(event) =>

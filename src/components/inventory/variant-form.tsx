@@ -8,12 +8,13 @@ import {
   updateVariantAction,
   type FormState,
 } from "@/app/[locale]/(app)/inventory/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CategoryField } from "@/server/inventory/categories";
 
-import { FieldInputs } from "./field-inputs";
+import { FieldInputs, sentFieldValues } from "./field-inputs";
 import { InventoryFormError, SavedNotice } from "./form-status";
 
 const initialState: FormState = { error: null };
@@ -41,10 +42,11 @@ export function VariantForm({
     adding ? addVariantAction : updateVariantAction,
     initialState,
   );
+  const sent = useSentValues(state);
   const nameId = useId();
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form key={sent.key} action={action} className="flex flex-col gap-4">
       {adding ? (
         <input type="hidden" name="itemId" value={target.itemId} />
       ) : (
@@ -56,7 +58,7 @@ export function VariantForm({
           <Input
             id={nameId}
             name="name"
-            defaultValue={defaults?.name}
+            defaultValue={sent.value("name") ?? defaults?.name}
             placeholder={t("variants.namePlaceholder")}
             className="h-10"
           />
@@ -66,7 +68,7 @@ export function VariantForm({
       )}
       <FieldInputs
         fields={fields}
-        values={defaults?.fieldValues}
+        values={sentFieldValues(sent) ?? defaults?.fieldValues}
         suggestions={suggestions}
       />
       <InventoryFormError code={state.error} />

@@ -9,6 +9,7 @@ import {
   updatePatternAction,
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
+import { useSentValues } from "@/components/app/use-sent-values";
 import { Field } from "@/components/auth/form-parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,21 +43,35 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
     pattern ? updatePatternAction : createPatternAction,
     initialState,
   );
-  const [rows, setRows] = useState<LinkRow[]>(() =>
-    pattern?.links.length
+  const sent = useSentValues(state);
+  const [rows, setRows] = useState<LinkRow[]>(() => {
+    if (sent.refused) {
+      const labels = sent.all("linkLabel");
+      return sent
+        .all("linkUrl")
+        .map((url, index) => ({
+          ...newRow(),
+          url,
+          label: labels[index] ?? "",
+        }));
+    }
+    return pattern?.links.length
       ? pattern.links.map((link) => ({ key: link.id, ...link }))
-      : [newRow()],
-  );
-  // Controlled, like the link rows: React resets a form after its action,
-  // which would wipe what was typed when the save is refused.
+      : [newRow()];
+  });
+  // Controlled, like the link rows. Both start from what was sent when the
+  // save was refused.
   const [details, setDetails] = useState(() => ({
-    name: pattern?.name ?? "",
-    difficulty: pattern?.difficulty ?? "",
+    name: sent.value("name") ?? pattern?.name ?? "",
+    difficulty: sent.value("difficulty") ?? pattern?.difficulty ?? "",
     estimatedHours:
-      pattern?.estimatedHours == null
+      sent.value("estimatedHours") ??
+      (pattern?.estimatedHours == null
         ? ""
-        : editableNumber(pattern.estimatedHours, locale, { max: hoursDigits }),
-    overview: pattern?.overview ?? "",
+        : editableNumber(pattern.estimatedHours, locale, {
+            max: hoursDigits,
+          })),
+    overview: sent.value("overview") ?? pattern?.overview ?? "",
   }));
   const change =
     (name: keyof typeof details) => (event: { target: { value: string } }) =>
@@ -74,7 +89,7 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
   }
 
   return (
-    <form action={action} className="flex flex-col gap-6">
+    <form key={sent.key} action={action} className="flex flex-col gap-6">
       {pattern && <input type="hidden" name="id" value={pattern.id} />}
       <Field
         label={t("pattern.name")}

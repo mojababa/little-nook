@@ -21,6 +21,7 @@ import {
   prepareOfferPhotoUpload,
   setOfferCoverPhoto,
 } from "@/server/offers/photos";
+import { refusal, type Refusable } from "@/lib/sent-values";
 import type { Result } from "@/server/result";
 import {
   requireStorageContext,
@@ -35,7 +36,7 @@ import type { OfferError } from "./errors";
 // (messages in `Offers.errors`). Every action is reachable by a direct
 // POST, so nothing here trusts the form beyond what the module checks.
 
-export type FormState = { error: OfferError | null };
+export type FormState = Refusable & { error: OfferError | null };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
@@ -59,7 +60,7 @@ export async function createOfferAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const result = await createOffer(ctx, await offerInput(form));
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   redirect(`/offers/${result.value.id}`);
 }
 
@@ -70,7 +71,7 @@ export async function updateOfferAction(
   const ctx = await requireWorkspaceContext();
   const id = text(form, "id");
   const result = await updateOffer(ctx, { id, ...(await offerInput(form)) });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   redirect(`/offers/${id}`);
 }
 
@@ -84,14 +85,14 @@ export async function offerLifecycleAction(
   const intent = text(form, "intent");
   if (intent === "delete") {
     const result = await deleteOffer(await requireStorageContext(), id);
-    if (!result.ok) return { error: result.error };
+    if (!result.ok) return refusal(result.error, form);
     redirect("/offers");
   }
   const result =
     intent === "restore"
       ? await restoreOffer(ctx, id)
       : await archiveOffer(ctx, id);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   redirect(`/offers/${id}`);
 }
 
@@ -141,7 +142,7 @@ export async function offerPhotoAction(
     intent === "cover"
       ? await setOfferCoverPhoto(ctx, id)
       : await deleteOfferPhoto(ctx, id);
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusal(result.error, form);
   refresh();
   return { error: null };
 }
