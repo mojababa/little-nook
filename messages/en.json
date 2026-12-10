@@ -1313,7 +1313,8 @@
   "Forms": {
     "markers": {
       "hours": "h",
-      "perHour": "{currency}/h"
+      "perHour": "{currency}/h",
+      "percent": "%"
     }
   }
 }

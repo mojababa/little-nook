@@ -161,13 +161,13 @@ type OtherInput = Pick<StockChangeInput, "date" | "note" | "typedIn"> & {
  * Refusals of an other expense or income's inputs, keyed by input: `amount`
  * and `date`.
  */
-type OtherError = "invalid-amount" | "invalid-date";
+type OtherInputError = "invalid-amount" | "invalid-date";
 
 /** Records money paid for anything but stock, e.g. shipping or a market fee. */
 export function recordOtherExpense(
   ctx: WorkspaceContext,
   input: OtherInput,
-): Promise<Result<{ id: string }, never, OtherError>> {
+): Promise<Result<{ id: string }, never, OtherInputError>> {
   return recordOther(ctx, "other_expense", input);
 }
 
@@ -175,7 +175,7 @@ export function recordOtherExpense(
 export function recordOtherIncome(
   ctx: WorkspaceContext,
   input: OtherInput,
-): Promise<Result<{ id: string }, never, OtherError>> {
+): Promise<Result<{ id: string }, never, OtherInputError>> {
   return recordOther(ctx, "other_income", input);
 }
 
@@ -183,7 +183,7 @@ async function recordOther(
   ctx: WorkspaceContext,
   type: OtherType,
   input: OtherInput,
-): Promise<Result<{ id: string }, never, OtherError>> {
+): Promise<Result<{ id: string }, never, OtherInputError>> {
   const values = await validateOther(ctx, input);
   if (!values.ok) return values;
   const [transaction] = await ctx.db
@@ -204,10 +204,10 @@ async function validateOther(
   Result<
     { amount: number; date: string; note: string | null },
     never,
-    OtherError
+    OtherInputError
   >
 > {
-  const fieldErrors: FieldErrors<OtherError> = {};
+  const fieldErrors: FieldErrors<OtherInputError> = {};
   const { currency } = await getWorkspace(ctx);
   const amount = parseMoney(
     input.amount,
@@ -271,7 +271,11 @@ export async function updateTransaction(
   ctx: WorkspaceContext,
   input: TransactionEdit,
 ): Promise<
-  Result<undefined, "not-found" | "from-project", OtherError | StockChangeError>
+  Result<
+    undefined,
+    "not-found" | "from-project",
+    OtherInputError | StockChangeError
+  >
 > {
   if (!isId(input.id)) return err("not-found");
   const [transaction] = await ctx.db

@@ -42,6 +42,12 @@ export async function getWorkspace(ctx: WorkspaceContext) {
 }
 
 /**
+ * Refusals of the inputs pricing is typed into, keyed by input:
+ * `hourlyRate` and `materialsMarkup`.
+ */
+type PricingInputError = "invalid-hourly-rate" | "invalid-markup";
+
+/**
  * Sets what offers are priced at: the maker's hourly rate, in the
  * workspace currency (blank for none yet), and the markup on materials,
  * in percent (blank for none).
@@ -49,8 +55,8 @@ export async function getWorkspace(ctx: WorkspaceContext) {
 export async function setWorkspacePricing(
   ctx: WorkspaceContext,
   input: { hourlyRate: string; materialsMarkup: string; typedIn?: Locale },
-): Promise<Result<undefined, never, "invalid-hourly-rate" | "invalid-markup">> {
-  const fieldErrors: FieldErrors<"invalid-hourly-rate" | "invalid-markup"> = {};
+): Promise<Result<undefined, never, PricingInputError>> {
+  const fieldErrors: FieldErrors<PricingInputError> = {};
   let hourlyRate: number | null = null;
   if (input.hourlyRate.trim()) {
     const [workspace] = await ctx.db

@@ -197,7 +197,7 @@ function PricingForm({
         label={t("markup")}
         hint={t("markupHint")}
         name="materialsMarkup"
-        number={{ marker: "%", example: 25, exampleDigits: 0 }}
+        number={{ marker: tMarker("percent"), example: 25, exampleDigits: 0 }}
         value={values.materialsMarkup}
         onChange={change("materialsMarkup")}
         error={errors.materialsMarkup}

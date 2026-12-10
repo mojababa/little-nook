@@ -9,7 +9,10 @@ import {
 } from "@/app/[locale]/(app)/inventory/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
 import { NumberInput } from "@/components/forms/inputs";
-import { useFocusOnRefusedInput } from "@/components/forms/refused-inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { editableNumber } from "@/lib/money";
@@ -41,6 +44,10 @@ export function LowStockThreshold({
   );
   const sent = useSentValues(state);
   const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(
+    state.fieldErrors,
+    useTranslations("Inventory.errors"),
+  );
   const inputId = useId();
   const hintId = useId();
   const quantity = (count: number) => t(`units.${unit}`, { count });
@@ -59,10 +66,7 @@ export function LowStockThreshold({
           id={inputId}
           name="threshold"
           marker={t(`unitMarkers.${unit}`)}
-          error={
-            state.fieldErrors?.threshold &&
-            t(`errors.${state.fieldErrors.threshold}`)
-          }
+          error={errors.threshold}
           defaultValue={
             sent.value("threshold") ??
             (variant.lowStockThreshold === null
