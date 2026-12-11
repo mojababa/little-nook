@@ -182,24 +182,71 @@ describe("material slots", () => {
       quantity: "100",
       unit: "gram",
     };
-    const refusal = async (details: Partial<typeof valid>) => {
-      const added = await addMaterialSlot(
-        ctx,
-        slot(patternId, { ...valid, ...details }),
-      );
-      return added.ok ? "added" : added.error;
-    };
+    const refusal = (details: Partial<typeof valid>) =>
+      addMaterialSlot(ctx, slot(patternId, { ...valid, ...details }));
+    const refused = (fieldErrors: object) => ({ ok: false, fieldErrors });
 
-    expect(await refusal({ label: "  " })).toBe("label-required");
-    expect(await refusal({ categoryId: "" })).toBe("category-required");
-    expect(await refusal({ quantity: "" })).toBe("invalid-quantity");
-    expect(await refusal({ quantity: "0" })).toBe("invalid-quantity");
-    expect(await refusal({ quantity: "-2" })).toBe("invalid-quantity");
-    expect(await refusal({ quantity: "lots" })).toBe("invalid-quantity");
-    expect(await refusal({ quantity: "0.0005" })).toBe("invalid-quantity");
-    expect(await refusal({ unit: "" })).toBe("invalid-unit");
-    expect(await refusal({ unit: "bucket" })).toBe("invalid-unit");
+    expect(await refusal({ label: "  " })).toEqual(
+      refused({ label: "label-required" }),
+    );
+    expect(await refusal({ categoryId: "" })).toEqual(
+      refused({ categoryId: "category-required" }),
+    );
+    for (const quantity of ["", "0", "-2", "lots", "0.0005"]) {
+      expect(await refusal({ quantity })).toEqual(
+        refused({ quantity: "invalid-quantity" }),
+      );
+    }
+    expect(await refusal({ unit: "" })).toEqual({
+      ok: false,
+      error: "invalid-unit",
+    });
+    expect(await refusal({ unit: "bucket" })).toEqual({
+      ok: false,
+      error: "invalid-unit",
+    });
     expect(await getMaterialSlots(ctx, patternId)).toEqual([]);
+  });
+
+  test("refuses every wrong input at once, beside a wrong unit", async ({
+    ctx,
+  }) => {
+    const patternId = await newPattern(ctx);
+    const s = await supplies(ctx);
+
+    expect(
+      await addMaterialSlot(
+        ctx,
+        slot(patternId, {
+          label: " ",
+          categoryId: "",
+          quantity: "lots",
+          unit: "bucket",
+        }),
+      ),
+    ).toEqual({
+      ok: false,
+      error: "invalid-unit",
+      fieldErrors: {
+        label: "label-required",
+        categoryId: "category-required",
+        quantity: "invalid-quantity",
+      },
+    });
+    const id = await newSlot(ctx, patternId, "Color A", s.yarnId);
+    expect(
+      await updateMaterialSlot(ctx, {
+        ...slot(patternId, { categoryId: s.yarnId, unit: "gram" }),
+        id,
+      }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: {
+        label: "label-required",
+        quantity: "invalid-quantity",
+      },
+    });
+    expect(await labels(ctx, patternId)).toEqual(["Color A"]);
   });
 
   test("refuses a category, item or variant the workspace doesn't have", async ({
@@ -349,7 +396,7 @@ describe("material slots", () => {
 
     expect(await edit({ quantity: "0" })).toEqual({
       ok: false,
-      error: "invalid-quantity",
+      fieldErrors: { quantity: "invalid-quantity" },
     });
     expect(await edit({ suggestedItemId: s.cottonId })).toEqual({
       ok: false,

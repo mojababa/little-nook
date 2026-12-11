@@ -9,10 +9,15 @@ import {
   updatePatternAction,
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
+import type { PatternError } from "@/app/[locale]/(app)/patterns/errors";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { Field } from "@/components/auth/form-parts";
+import { CheckedInput, LabeledInput } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+  useRefusedRows,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   NativeSelect,
@@ -27,24 +32,36 @@ import { PatternFormError } from "./pattern-form-error";
 
 const initialState: FormState = { error: null };
 
-type LinkRow = { key: string; url: string; label: string };
+type LinkRow = {
+  key: string;
+  url: string;
+  label: string;
+  /** Why the server refused its address, if it did. */
+  error?: PatternError;
+};
 
 let nextKey = 0;
 const newRow = (): LinkRow => ({ key: `new-${nextKey++}`, url: "", label: "" });
 
 /**
  * A pattern's details, overview and links. Links are sent as parallel
- * `linkUrl` and `linkLabel` lists in display order.
+ * `linkUrl` and `linkLabel` lists in display order; a refused address is
+ * keyed by its row (`linkUrl.<row>`), and its refusal stays with the row as
+ * rows move.
  */
 export function PatternForm({ pattern }: { pattern?: Pattern }) {
   const t = useTranslations("Patterns");
+  const tError = useTranslations("Patterns.errors");
+  const tMarker = useTranslations("Forms.markers");
   const locale = useLocale();
   const [state, action, pending] = useActionState(
     pattern ? updatePatternAction : createPatternAction,
     initialState,
   );
   const sent = useSentValues(state);
-  const [rows, setRows] = useState<LinkRow[]>(() => {
+  const formRef = useFocusOnRefusedInput(state);
+  const messages = inputMessages(state.fieldErrors, tError);
+  const [rows, setRows] = useRefusedRows(state, "linkUrl", (): LinkRow[] => {
     if (sent.refused) {
       const labels = sent.all("linkLabel");
       return sent.all("linkUrl").map((url, index) => ({
@@ -87,14 +104,20 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
   }
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-6">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-6"
+    >
       {pattern && <input type="hidden" name="id" value={pattern.id} />}
-      <Field
+      <LabeledInput
         label={t("pattern.name")}
         name="name"
         placeholder={t("pattern.namePlaceholder")}
         value={details.name}
         onChange={change("name")}
+        error={messages.name}
         required
       />
       <div className="grid gap-4 sm:grid-cols-2">
@@ -117,13 +140,14 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
             ))}
           </NativeSelect>
         </div>
-        <Field
+        <LabeledInput
           label={t("pattern.estimatedHours")}
           hint={t("pattern.estimatedHoursHint")}
           name="estimatedHours"
-          inputMode="decimal"
+          number={{ marker: tMarker("hours"), example: 6.5 }}
           value={details.estimatedHours}
           onChange={change("estimatedHours")}
+          error={messages.estimatedHours}
         />
       </div>
       <div className="flex flex-col gap-2">
@@ -145,8 +169,8 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
         </p>
         <ul className="flex flex-col gap-3">
           {rows.map((row, index) => (
-            <li key={row.key} className="flex flex-wrap items-center gap-2">
-              <Input
+            <li key={row.key} className="flex flex-wrap items-start gap-2">
+              <CheckedInput
                 name="linkUrl"
                 type="text"
                 inputMode="url"
@@ -155,9 +179,10 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
                 placeholder={t("pattern.linkUrl")}
                 value={row.url}
                 onChange={(event) => update(index, { url: event.target.value })}
-                className="h-10 min-w-56 flex-[2]"
+                error={row.error && tError(row.error)}
+                className="min-w-56 flex-[2]"
               />
-              <Input
+              <CheckedInput
                 name="linkLabel"
                 aria-label={t("pattern.linkLabel")}
                 placeholder={t("pattern.linkLabel")}
@@ -165,7 +190,7 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
                 onChange={(event) =>
                   update(index, { label: event.target.value })
                 }
-                className="h-10 min-w-40 flex-1"
+                className="min-w-40 flex-1"
               />
               <div className="flex">
                 <Button

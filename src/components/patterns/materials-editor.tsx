@@ -12,7 +12,11 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { Field } from "@/components/auth/form-parts";
+import { RefusalMessage, LabeledInput } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -20,7 +24,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { editableNumber } from "@/lib/money";
-import { itemUnits, quantityDigits } from "@/lib/units";
+import { isItemUnit, itemUnits, quantityDigits } from "@/lib/units";
 import type { MaterialChoice, MaterialSlot } from "@/server/patterns/materials";
 
 import { SlotText } from "./materials-list";
@@ -227,6 +231,8 @@ function SlotForm({
 }) {
   const t = useTranslations("Patterns.materials");
   const tUnits = useTranslations("Inventory.unitNames");
+  const tUnitMarkers = useTranslations("Inventory.unitMarkers");
+  const tError = useTranslations("Patterns.errors");
   const locale = useLocale();
   const adding = "patternId" in target;
   const blank = {
@@ -259,7 +265,7 @@ function SlotForm({
       const next = await (
         adding ? addMaterialSlotAction : updateMaterialSlotAction
       )(previous, form);
-      if (!next.error) {
+      if (!next.error && !next.fieldErrors) {
         if (adding) setDraft(blank);
         onDone?.();
       }
@@ -268,6 +274,8 @@ function SlotForm({
     initialState,
   );
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(state.fieldErrors, tError);
   const categoryId = useId();
   const unitId = useId();
   const itemId = useId();
@@ -278,14 +286,19 @@ function SlotForm({
   );
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-3">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-3"
+    >
       {adding ? (
         <input type="hidden" name="patternId" value={target.patternId} />
       ) : (
         <input type="hidden" name="id" value={target.slot.id} />
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field
+        <LabeledInput
           label={t("label")}
           name="label"
           placeholder={t("labelPlaceholder")}
@@ -293,6 +306,7 @@ function SlotForm({
           onChange={(event) =>
             setDraft({ ...draft, label: event.target.value })
           }
+          error={errors.label}
           required
           autoFocus={!adding}
         />
@@ -302,6 +316,10 @@ function SlotForm({
             id={categoryId}
             name="categoryId"
             required
+            aria-invalid={errors.categoryId ? true : undefined}
+            aria-describedby={
+              errors.categoryId ? `${categoryId}-error` : undefined
+            }
             value={draft.categoryId}
             onChange={(event) =>
               setDraft({
@@ -320,9 +338,13 @@ function SlotForm({
               </NativeSelectOption>
             ))}
           </NativeSelect>
+          <RefusalMessage
+            id={`${categoryId}-error`}
+            error={errors.categoryId}
+          />
         </div>
       </div>
-      <Field
+      <LabeledInput
         label={t("description")}
         name="description"
         placeholder={t("descriptionPlaceholder")}
@@ -332,11 +354,17 @@ function SlotForm({
         }
       />
       <div className="grid grid-cols-2 gap-3">
-        <Field
+        <LabeledInput
           label={t("quantity")}
           hint={t("quantityHint")}
           name="quantity"
-          inputMode="decimal"
+          // In the unit chosen beside it, once one is.
+          number={{
+            marker: isItemUnit(draft.unit)
+              ? tUnitMarkers(draft.unit)
+              : undefined,
+          }}
+          error={errors.quantity}
           required
           value={draft.quantity}
           onChange={(event) =>

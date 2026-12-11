@@ -3,7 +3,12 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { refusal, type Refusable } from "@/lib/sent-values";
+import {
+  byFormRow,
+  inputsRefusal,
+  refusal,
+  type Refusable,
+} from "@/lib/sent-values";
 import type {
   PreparedUpload,
   Upload,
@@ -40,7 +45,7 @@ import {
   restorePattern,
   updatePattern,
 } from "@/server/patterns/patterns";
-import type { Result } from "@/server/result";
+import type { FieldErrors, Result } from "@/server/result";
 import {
   requireStorageContext,
   requireUser,
@@ -50,34 +55,63 @@ import {
 import type { PatternError } from "./errors";
 
 // The patterns' server actions: each checks the session, calls the patterns
-// module and reports its refusal, if any, as an error code the form shows
-// (messages in `Patterns.errors`). Every action is reachable by a direct
-// POST, so nothing here trusts the form beyond what the module checks.
+// module and reports its refusal, if any, as error codes the form shows
+// (messages in `Patterns.errors`): one for the whole form, and, from the
+// pattern, material, part and row forms, one for each refused input, keyed
+// by the name it is sent under (a link's address by its row,
+// `linkUrl.<row>`). Every action is reachable by a direct POST, so nothing
+// here trusts the form beyond what the module checks.
 
-export type FormState = Refusable & { error: PatternError | null };
+export type FormState = Refusable & {
+  error: PatternError | null;
+  /** Why each refused input was refused, by the name it is sent under. */
+  fieldErrors?: FieldErrors<PatternError>;
+};
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? "");
 
 /**
  * The pattern form as the patterns module takes it. Links are sent as
  * parallel `linkUrl` and `linkLabel` lists in display order; rows left
- * blank are dropped, as the form starts with one.
+ * blank are dropped, as the form starts with one. `rows` holds the form's
+ * row of each link kept.
  */
 async function patternInput(form: FormData) {
   const { locale } = await requireUser();
   const labels = form.getAll("linkLabel").map(String);
-  const links = form
+  const kept = form
     .getAll("linkUrl")
-    .map((url, index) => ({ url: String(url), label: labels[index] ?? "" }))
-    .filter((link) => link.url.trim() || link.label.trim());
+    .map((url, row) => ({
+      row,
+      link: { url: String(url), label: labels[row] ?? "" },
+    }))
+    .filter(({ link }) => link.url.trim() || link.label.trim());
   return {
-    name: text(form, "name"),
-    difficulty: text(form, "difficulty"),
-    estimatedHours: text(form, "estimatedHours"),
-    overview: text(form, "overview"),
-    links,
-    typedIn: locale,
+    input: {
+      name: text(form, "name"),
+      difficulty: text(form, "difficulty"),
+      estimatedHours: text(form, "estimatedHours"),
+      overview: text(form, "overview"),
+      links: kept.map(({ link }) => link),
+      typedIn: locale,
+    },
+    rows: kept.map(({ row }) => row),
   };
+}
+
+/**
+ * The pattern form's state once refused: a link's address keyed by the
+ * form's row, as the form lists them.
+ */
+function patternRefusal(
+  result: { error?: PatternError; fieldErrors?: FieldErrors<PatternError> },
+  rows: number[],
+  form: FormData,
+): FormState {
+  return inputsRefusal(
+    { ...result, fieldErrors: byFormRow(result.fieldErrors, "linkUrl", rows) },
+    form,
+  );
 }
 
 export async function createPatternAction(
@@ -85,8 +119,9 @@ export async function createPatternAction(
   form: FormData,
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
-  const result = await createPattern(ctx, await patternInput(form));
-  if (!result.ok) return refusal(result.error, form);
+  const { input, rows } = await patternInput(form);
+  const result = await createPattern(ctx, input);
+  if (!result.ok) return patternRefusal(result, rows, form);
   redirect(`/patterns/${result.value.id}`);
 }
 
@@ -96,11 +131,9 @@ export async function updatePatternAction(
 ): Promise<FormState> {
   const ctx = await requireWorkspaceContext();
   const id = text(form, "id");
-  const result = await updatePattern(ctx, {
-    id,
-    ...(await patternInput(form)),
-  });
-  if (!result.ok) return refusal(result.error, form);
+  const { input, rows } = await patternInput(form);
+  const result = await updatePattern(ctx, { id, ...input });
+  if (!result.ok) return patternRefusal(result, rows, form);
   redirect(`/patterns/${id}`);
 }
 
@@ -111,11 +144,13 @@ export async function updatePatternAction(
  * success, or with what `form`, if any, sent when it was refused.
  */
 function settled(
-  result: Result<unknown, PatternError>,
+  result: Result<unknown, PatternError, PatternError>,
   form?: FormData,
 ): FormState {
   if (!result.ok) {
-    return form ? refusal(result.error, form) : { error: result.error };
+    return form
+      ? inputsRefusal(result, form)
+      : { error: result.error ?? null, fieldErrors: result.fieldErrors };
   }
   refresh();
   return { error: null };

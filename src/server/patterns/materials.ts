@@ -7,7 +7,13 @@ import { fromDecimal, parseQuantity } from "@/lib/typed-numbers";
 import { isItemUnit, type ItemUnit } from "@/lib/units";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 import {
   clampedPosition,
@@ -76,13 +82,12 @@ type SlotInput = {
   typedIn?: Locale;
 };
 
-type SlotError =
-  | "label-required"
-  | "category-required"
-  | "invalid-quantity"
-  | "invalid-unit"
-  | "category-not-found"
-  | "invalid-suggestion";
+/** Refusals of the inputs a slot's details are typed or chosen in. */
+export type SlotInputError =
+  "label-required" | "category-required" | "invalid-quantity";
+
+/** Refusals of a slot as a whole: about stale or hand-made choices. */
+type SlotError = "invalid-unit" | "category-not-found" | "invalid-suggestion";
 
 type ValidSlot = {
   label: string;
@@ -94,25 +99,42 @@ type ValidSlot = {
   suggestedVariantId: string | null;
 };
 
-function validateSlot(input: SlotInput): Result<ValidSlot, SlotError> {
+/**
+ * `input` checked: every wrong input is refused at once. A unit that isn't
+ * one, or a variant suggested without its item (only a hand-made form sends
+ * either), is refused for the whole form. What the slot refers to in the
+ * inventory is checked once its inputs pass (`checkReferences`).
+ */
+function validateSlot(
+  input: SlotInput,
+): Result<ValidSlot, "invalid-unit" | "invalid-suggestion", SlotInputError> {
+  const fieldErrors: FieldErrors<SlotInputError> = {};
   const label = input.label.trim();
-  if (!label) return err("label-required");
+  if (!label) fieldErrors.label = "label-required";
   const categoryId = input.categoryId.trim();
-  if (!categoryId) return err("category-required");
+  if (!categoryId) fieldErrors.categoryId = "category-required";
   const quantity = parseQuantity(input.quantity, input.typedIn);
   if (quantity === undefined || !(Number(quantity) > 0)) {
-    return err("invalid-quantity");
+    fieldErrors.quantity = "invalid-quantity";
   }
-  if (!isItemUnit(input.unit)) return err("invalid-unit");
+  const unit = input.unit;
   const suggestedItemId = input.suggestedItemId.trim() || null;
   const suggestedVariantId = input.suggestedVariantId.trim() || null;
-  if (suggestedVariantId && !suggestedItemId) return err("invalid-suggestion");
+  const refused = refuseFields(
+    fieldErrors,
+    !isItemUnit(unit)
+      ? "invalid-unit"
+      : suggestedVariantId && !suggestedItemId
+        ? "invalid-suggestion"
+        : undefined,
+  );
+  if (refused) return refused;
   return ok({
     label,
     categoryId,
     description: input.description.trim(),
-    quantity,
-    unit: input.unit,
+    quantity: quantity!,
+    unit: unit as ItemUnit,
     suggestedItemId,
     suggestedVariantId,
   });
@@ -185,7 +207,7 @@ async function checkReferences(
 export async function addMaterialSlot(
   ctx: WorkspaceContext,
   input: SlotInput & { patternId: string },
-): Promise<Result<{ id: string }, SlotError | "not-found">> {
+): Promise<Result<{ id: string }, SlotError | "not-found", SlotInputError>> {
   const valid = validateSlot(input);
   if (!valid.ok) return valid;
   if (!isId(input.patternId)) return err("not-found");
@@ -311,7 +333,7 @@ async function lockSlot(ctx: TxContext, id: string) {
 export async function updateMaterialSlot(
   ctx: WorkspaceContext,
   input: SlotInput & { id: string },
-): Promise<Result<undefined, SlotError | "not-found">> {
+): Promise<Result<undefined, SlotError | "not-found", SlotInputError>> {
   const valid = validateSlot(input);
   if (!valid.ok) return valid;
 

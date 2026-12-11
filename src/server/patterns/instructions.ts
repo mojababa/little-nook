@@ -5,7 +5,13 @@ import { patternParts, patternRows, patterns } from "@/db/schema";
 import { parseCount } from "@/lib/typed-numbers";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 import {
   clampedPosition,
@@ -53,38 +59,48 @@ type RowInput = {
   note: string;
 };
 
-type PartError = "part-name-required" | "invalid-repeat-count";
-type RowError = "instruction-required" | "invalid-stitch-count";
+/** Refusals of a part's inputs, keyed by input (`name`, `repeatCount`). */
+export type PartInputError = "part-name-required" | "invalid-repeat-count";
+/** Refusals of a row's inputs, keyed by input (`instruction`, `stitchCount`). */
+export type RowInputError = "instruction-required" | "invalid-stitch-count";
 
+/** `input` checked: every wrong input is refused at once. */
 function validatePart(
   input: PartInput,
-): Result<{ name: string; repeatCount: number }, PartError> {
+): Result<{ name: string; repeatCount: number }, never, PartInputError> {
+  const fieldErrors: FieldErrors<PartInputError> = {};
   const name = input.name.trim();
-  if (!name) return err("part-name-required");
-  let repeatCount = 1;
-  if (input.repeatCount.trim()) {
-    const count = parseCount(input.repeatCount);
-    if (count === undefined) return err("invalid-repeat-count");
-    repeatCount = count;
+  if (!name) fieldErrors.name = "part-name-required";
+  const repeatCount = input.repeatCount.trim()
+    ? parseCount(input.repeatCount)
+    : 1;
+  if (repeatCount === undefined) {
+    fieldErrors.repeatCount = "invalid-repeat-count";
   }
-  return ok({ name, repeatCount });
+  return refuseFields(fieldErrors) ?? ok({ name, repeatCount: repeatCount! });
 }
 
+/** `input` checked: every wrong input is refused at once. */
 function validateRow(
   input: RowInput,
 ): Result<
   { instruction: string; stitchCount: number | null; note: string },
-  RowError
+  never,
+  RowInputError
 > {
+  const fieldErrors: FieldErrors<RowInputError> = {};
   const instruction = input.instruction.trim();
-  if (!instruction) return err("instruction-required");
-  let stitchCount: number | null = null;
-  if (input.stitchCount.trim()) {
-    const count = parseCount(input.stitchCount);
-    if (count === undefined) return err("invalid-stitch-count");
-    stitchCount = count;
+  if (!instruction) fieldErrors.instruction = "instruction-required";
+  const stitchCount = input.stitchCount.trim()
+    ? parseCount(input.stitchCount)
+    : null;
+  if (stitchCount === undefined) {
+    fieldErrors.stitchCount = "invalid-stitch-count";
   }
-  return ok({ instruction, stitchCount, note: input.note.trim() });
+  return (
+    refuseFields(fieldErrors) ??
+    ok({ instruction, stitchCount: stitchCount!, note: input.note.trim() })
+  );
 }
 
 /** The number of parts of the pattern, or rows of the part, in `tx`. */
@@ -154,7 +170,7 @@ async function lockRow(tx: Tx, ctx: WorkspaceContext, rowId: string) {
 export async function addPart(
   ctx: WorkspaceContext,
   input: PartInput & { patternId: string },
-): Promise<Result<{ id: string }, PartError | "not-found">> {
+): Promise<Result<{ id: string }, "not-found", PartInputError>> {
   const valid = validatePart(input);
   if (!valid.ok) return valid;
   if (!isId(input.patternId)) return err("not-found");
@@ -176,7 +192,7 @@ export async function addPart(
 export async function addRow(
   ctx: WorkspaceContext,
   input: RowInput & { partId: string },
-): Promise<Result<{ id: string }, RowError | "not-found">> {
+): Promise<Result<{ id: string }, "not-found", RowInputError>> {
   const valid = validateRow(input);
   if (!valid.ok) return valid;
 
@@ -204,7 +220,7 @@ const workspacePatterns = (ctx: WorkspaceContext) =>
 export async function updatePart(
   ctx: WorkspaceContext,
   input: PartInput & { id: string },
-): Promise<Result<undefined, PartError | "not-found">> {
+): Promise<Result<undefined, "not-found", PartInputError>> {
   const valid = validatePart(input);
   if (!valid.ok) return valid;
   if (!isId(input.id)) return err("not-found");
@@ -225,7 +241,7 @@ export async function updatePart(
 export async function updateRow(
   ctx: WorkspaceContext,
   input: RowInput & { id: string },
-): Promise<Result<undefined, RowError | "not-found">> {
+): Promise<Result<undefined, "not-found", RowInputError>> {
   const valid = validateRow(input);
   if (!valid.ok) return valid;
   if (!isId(input.id)) return err("not-found");

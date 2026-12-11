@@ -42,10 +42,15 @@ test("maker lists the materials a pattern needs", async ({ page }) => {
   await add.getByLabel("Kind of supply").selectOption({ label: "Safety eyes" });
   await add.getByLabel("Quantity").fill("0");
   await add.getByLabel("Unit").selectOption({ label: "Pieces" });
+  // The quantity is marked with the unit chosen.
+  await expect(add.getByText("pcs", { exact: true })).toBeVisible();
   await add.getByRole("button", { name: "Add material" }).click();
-  await expect(add.getByRole("alert")).toHaveText(
-    /Enter the quantity as a number above 0/,
+  const quantity = add.getByLabel("Quantity");
+  await expect(quantity).toHaveAttribute("aria-invalid", "true");
+  await expect(quantity).toHaveAccessibleDescription(
+    /^Enter the quantity as a number above 0/,
   );
+  await expect(quantity).toBeFocused();
   await add.getByLabel("Quantity").fill("2");
   await add.getByRole("button", { name: "Add material" }).click();
 

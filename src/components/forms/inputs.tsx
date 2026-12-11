@@ -66,12 +66,30 @@ export function CheckedInput({
           </span>
         )}
       </div>
-      {error && (
-        <p id={errorId} className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
+      <RefusalMessage id={errorId} error={error} />
     </div>
+  );
+}
+
+/**
+ * Why the server refused an input, if it did: the message under it, for
+ * inputs other than a `CheckedInput` (a select, a text area). The input
+ * is marked `aria-invalid` and described by it (`id`).
+ */
+export function RefusalMessage({
+  id,
+  error,
+  className,
+}: {
+  id: string;
+  error?: string;
+  className?: string;
+}) {
+  if (!error) return null;
+  return (
+    <p id={id} className={cn("text-xs text-destructive", className)}>
+      {error}
+    </p>
   );
 }
 

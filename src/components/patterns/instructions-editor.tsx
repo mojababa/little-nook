@@ -14,7 +14,16 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { Field } from "@/components/auth/form-parts";
+import {
+  RefusalMessage,
+  LabeledInput,
+  NumberInput,
+  type NumberHints,
+} from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +41,13 @@ import { countMismatch, CountMismatchWarning, RowPreview } from "./row-preview";
 import { StitchBar } from "./stitch-bar";
 
 const initialState: FormState = { error: null };
+
+/** A count of parts or stitches: a whole number. */
+const countHints: NumberHints = {
+  example: 3,
+  exampleDigits: 0,
+  inputMode: "numeric",
+};
 
 type Arrange = (form: FormData) => void;
 
@@ -355,6 +371,7 @@ function PartForm({
   onCancel?: () => void;
 }) {
   const t = useTranslations("Patterns.instructions");
+  const tError = useTranslations("Patterns.errors");
   const adding = "patternId" in target;
   const blank = { name: "", repeatCount: "" };
   const [draft, setDraft] = useState(() =>
@@ -372,7 +389,7 @@ function PartForm({
         previous,
         form,
       );
-      if (!next.error) {
+      if (!next.error && !next.fieldErrors) {
         if (adding) setDraft(blank);
         onDone?.();
       }
@@ -381,33 +398,42 @@ function PartForm({
     initialState,
   );
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(state.fieldErrors, tError);
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-3">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-3"
+    >
       {adding ? (
         <input type="hidden" name="patternId" value={target.patternId} />
       ) : (
         <input type="hidden" name="id" value={target.part.id} />
       )}
       <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
-        <Field
+        <LabeledInput
           label={t("partName")}
           name="name"
           placeholder={t("partNamePlaceholder")}
           value={draft.name}
           onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+          error={errors.name}
           required
         />
-        <Field
+        <LabeledInput
           label={t("repeatCount")}
           hint={t("repeatCountHint")}
           name="repeatCount"
-          inputMode="numeric"
-          placeholder="1"
+          // Blank makes one: the example says so.
+          number={{ ...countHints, example: 1 }}
           value={draft.repeatCount}
           onChange={(event) =>
             setDraft({ ...draft, repeatCount: event.target.value })
           }
+          error={errors.repeatCount}
         />
       </div>
       <PatternFormError code={state.error} />
@@ -438,6 +464,7 @@ function RowForm({
   onCancel?: () => void;
 }) {
   const t = useTranslations("Patterns.instructions");
+  const tError = useTranslations("Patterns.errors");
   const adding = "partId" in target;
   const blank = { instruction: "", stitchCount: "", note: "" };
   const [draft, setDraft] = useState(() =>
@@ -456,7 +483,7 @@ function RowForm({
         previous,
         form,
       );
-      if (!next.error) {
+      if (!next.error && !next.fieldErrors) {
         if (adding) {
           setDraft(blank);
           instructionRef.current?.focus();
@@ -468,6 +495,8 @@ function RowForm({
     initialState,
   );
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(state.fieldErrors, tError);
   const instructionId = useId();
   const stitchCountId = useId();
   const noteId = useId();
@@ -487,7 +516,12 @@ function RowForm({
   }
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-3">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-3"
+    >
       {adding ? (
         <input type="hidden" name="partId" value={target.partId} />
       ) : (
@@ -504,8 +538,12 @@ function RowForm({
           rows={1}
           required
           // Refused, the form renders afresh: focus stays here, as Enter
-          // sends from here.
+          // sends from here, unless an input is to be fixed.
           autoFocus={!adding || sent.refused}
+          aria-invalid={errors.instruction ? true : undefined}
+          aria-describedby={
+            errors.instruction ? `${instructionId}-error` : undefined
+          }
           placeholder={t("instructionPlaceholder")}
           value={draft.instruction}
           onChange={(event) =>
@@ -526,26 +564,33 @@ function RowForm({
           }}
           className="min-h-10"
         />
+        <RefusalMessage
+          id={`${instructionId}-error`}
+          error={errors.instruction}
+        />
         <StitchBar terminology={terminology} onInsert={insert} />
         <RowPreview row={parsed} terminology={terminology} />
       </div>
       <div className="grid grid-cols-[6rem_1fr] gap-3">
         <div className="flex flex-col gap-2">
           <Label htmlFor={stitchCountId}>{t("stitchCount")}</Label>
-          <Input
+          {/* Its message goes under the row, wider than the input. */}
+          <NumberInput
+            {...countHints}
             id={stitchCountId}
             name="stitchCount"
-            inputMode="numeric"
-            aria-describedby={
-              mismatch
-                ? `${stitchCountId}-hint ${mismatchId}`
-                : `${stitchCountId}-hint`
-            }
+            aria-invalid={errors.stitchCount ? true : undefined}
+            aria-describedby={[
+              errors.stitchCount && `${stitchCountId}-error`,
+              `${stitchCountId}-hint`,
+              mismatch && mismatchId,
+            ]
+              .filter(Boolean)
+              .join(" ")}
             value={draft.stitchCount}
             onChange={(event) =>
               setDraft({ ...draft, stitchCount: event.target.value })
             }
-            className="h-10"
           />
         </div>
         <div className="flex flex-col gap-2">
@@ -561,6 +606,11 @@ function RowForm({
             className="h-10"
           />
         </div>
+        <RefusalMessage
+          id={`${stitchCountId}-error`}
+          error={errors.stitchCount}
+          className="col-span-2 -mt-1"
+        />
         <p
           id={`${stitchCountId}-hint`}
           className="col-span-2 -mt-1 text-xs text-muted-foreground"
