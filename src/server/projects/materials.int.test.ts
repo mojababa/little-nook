@@ -290,7 +290,7 @@ describe("mapping a slot", () => {
     for (const quantity of ["", "0", "-1", "1.2345", "lots"]) {
       expect(await map(s.greenId, quantity)).toEqual({
         ok: false,
-        error: "invalid-quantity",
+        fieldErrors: { quantity: "invalid-quantity" },
       });
     }
     expect(
@@ -380,6 +380,16 @@ describe("extra materials", () => {
     expect(
       await addExtraMaterial(ctx, { projectId, variantId: "", quantity: "1" }),
     ).toEqual({ ok: false, error: "variant-not-found" });
+    for (const quantity of ["", "0", "lots"]) {
+      expect(
+        await addExtraMaterial(ctx, {
+          projectId,
+          variantId: s.greenId,
+          quantity,
+        }),
+      ).toEqual({ ok: false, fieldErrors: { quantity: "invalid-quantity" } });
+    }
+    expect(await brief(ctx, projectId)).toHaveLength(4);
     expect(
       await setMaterialVariant(ctx, {
         id: extra.id,

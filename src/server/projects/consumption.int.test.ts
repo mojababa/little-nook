@@ -285,7 +285,9 @@ describe("confirming what was used", () => {
     expect((await getProject(ctx, hat.id))?.status).toBe("done");
   });
 
-  test("refuses a quantity that isn't 0 or more", async ({ ctx }) => {
+  test("refuses each quantity that isn't 0 or more, all at once", async ({
+    ctx,
+  }) => {
     const hat = await hatInProgress(ctx);
 
     for (const quantity of ["-1", "", "lots"]) {
@@ -294,8 +296,40 @@ describe("confirming what was used", () => {
           [hat.creamMaterial]: quantity,
           [hat.greenMaterial]: "1",
         }),
-      ).toEqual({ ok: false, error: "invalid-used-quantity" });
+      ).toEqual({
+        ok: false,
+        fieldErrors: { [`used.${hat.creamMaterial}`]: "invalid-used-quantity" },
+      });
     }
+    expect(
+      await finish(ctx, hat.id, {
+        [hat.creamMaterial]: "lots",
+        [hat.greenMaterial]: "-1",
+      }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: {
+        [`used.${hat.creamMaterial}`]: "invalid-used-quantity",
+        [`used.${hat.greenMaterial}`]: "invalid-used-quantity",
+      },
+    });
+    expect(
+      await moveProject(ctx, {
+        id: hat.id,
+        to: "done",
+        used: [
+          { materialId: hat.creamMaterial, quantity: "2" },
+          { materialId: hat.greenMaterial, quantity: "x" },
+        ],
+        date: "someday",
+      }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: {
+        date: "invalid-date",
+        [`used.${hat.greenMaterial}`]: "invalid-used-quantity",
+      },
+    });
     expect((await getProject(ctx, hat.id))?.status).toBe("in_progress");
     expect(await getProjectConsumption(ctx, hat.id)).toEqual({
       supplies: [],

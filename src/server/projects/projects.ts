@@ -39,7 +39,13 @@ import { isId } from "@/server/inventory/values";
 import { linkableOffer } from "@/server/offers/offers";
 import { refreshProjectsDueSoon } from "@/server/notifications/due-soon";
 import { refreshLowStock } from "@/server/notifications/notifications";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 import {
   projectMaterialCopies,
@@ -51,10 +57,13 @@ import {
   deleteConsumption,
   finishMaterials,
   getProjectConsumption,
+  parseUsed,
   recordConsumption,
   type ConsumptionError,
+  type ConsumptionInputError,
   type FinishMaterial,
   type UsedInput,
+  type UsedQuantities,
 } from "./consumption";
 import { partProgress } from "./progress";
 import {
@@ -63,8 +72,8 @@ import {
   recordSale,
   saleTerms,
   validateSale,
-  type SaleError,
   type SaleInput,
+  type SaleInputError,
   type SaleTerms,
   type ValidSale,
 } from "./sales";
@@ -95,7 +104,11 @@ export type ProjectDetailsInput = {
   typedIn?: Locale;
 };
 
-export type ProjectDetailsError =
+/**
+ * Refusals of the inputs a project's details are typed into, keyed by
+ * input: `name`, `dueDate` and `agreedPrice`.
+ */
+export type ProjectInputError =
   "name-required" | "invalid-due-date" | "invalid-price";
 
 type ValidDetails = {
@@ -179,17 +192,21 @@ export type ProjectCard = Pick<
   coverId: string | null;
 };
 
-/** `input` checked; its name may be blank only unless `nameRequired`. */
+/**
+ * `input` checked: every wrong input is refused at once. Its name may be
+ * blank only unless `nameRequired`.
+ */
 async function validateDetails(
   ctx: WorkspaceContext,
   input: ProjectDetailsInput,
   nameRequired = true,
-): Promise<Result<ValidDetails, ProjectDetailsError>> {
+): Promise<Result<ValidDetails, never, ProjectInputError>> {
+  const fieldErrors: FieldErrors<ProjectInputError> = {};
   const name = input.name.trim();
-  if (!name && nameRequired) return err("name-required");
+  if (!name && nameRequired) fieldErrors.name = "name-required";
   const dueDate = input.dueDate.trim() || null;
   if (dueDate !== null && !isCalendarDate(dueDate)) {
-    return err("invalid-due-date");
+    fieldErrors.dueDate = "invalid-due-date";
   }
   let agreedPrice: number | null = null;
   if (input.agreedPrice.trim()) {
@@ -199,9 +216,11 @@ async function validateDetails(
       minorUnitDigits(currency),
       input.typedIn,
     );
-    if (price === undefined) return err("invalid-price");
-    agreedPrice = price;
+    if (price === undefined) fieldErrors.agreedPrice = "invalid-price";
+    else agreedPrice = price;
   }
+  const refused = refuseFields(fieldErrors);
+  if (refused) return refused;
   return ok({
     name,
     clientName: input.clientName.trim(),
@@ -252,7 +271,8 @@ export async function createProject(
 ): Promise<
   Result<
     { id: string },
-    ProjectDetailsError | "pattern-not-found" | "offer-not-found"
+    "pattern-not-found" | "offer-not-found",
+    ProjectInputError
   >
 > {
   const patternId = input.patternId.trim() || null;
@@ -363,10 +383,15 @@ export type MoveError =
   | "not-found"
   | "invalid-status"
   | "move-not-allowed"
-  | "invalid-date"
   | "offer-not-found"
-  | ConsumptionError
-  | SaleError;
+  | ConsumptionError;
+
+/**
+ * Refusals of what was typed to confirm a move, keyed by input: the
+ * `date`, the sale's `price` and each `used.<material id>`.
+ */
+export type MoveInputError =
+  "invalid-date" | SaleInputError | ConsumptionInputError;
 
 /**
  * Moves the project to the board column `to`, as the project state
@@ -390,20 +415,34 @@ export type MoveError =
 export async function moveProject(
   ctx: WorkspaceContext,
   input: MoveInput,
-): Promise<Result<MoveOutcome, MoveError>> {
+): Promise<Result<MoveOutcome, MoveError, MoveInputError>> {
   const { id, to } = input;
   if (!isProjectStatus(to)) return err("invalid-status");
   if (!isId(id)) return err("not-found");
+  // Every input typed to confirm it is checked at once.
+  const fieldErrors: FieldErrors<MoveInputError> = {};
   const date = input.date?.trim() || today();
   if ((to === "done" || to === "sold") && !isCalendarDate(date)) {
-    return err("invalid-date");
+    fieldErrors.date = "invalid-date";
   }
   let sale: ValidSale | undefined;
   if (to === "sold" && input.sale) {
     const valid = await validateSale(ctx, input.sale, input.typedIn);
-    if (!valid.ok) return valid;
-    sale = valid.value;
+    if (valid.ok) sale = valid.value;
+    else Object.assign(fieldErrors, valid.fieldErrors);
   }
+  let used: UsedQuantities | undefined;
+  let usedError: ConsumptionError | undefined;
+  if (to === "done" && input.used) {
+    const parsed = parseUsed(input.used, input.typedIn);
+    if (parsed.ok) used = parsed.value;
+    else {
+      Object.assign(fieldErrors, parsed.fieldErrors);
+      usedError = parsed.error;
+    }
+  }
+  const refused = refuseFields(fieldErrors, usedError);
+  if (refused) return refused;
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
     const [project] = await tx
@@ -450,7 +489,7 @@ export async function moveProject(
       await deleteSale(scope, id);
     } else if (to === "done") {
       const materials = await finishMaterials(scope, id);
-      if (!input.used) {
+      if (!used) {
         return ok({
           moved: false as const,
           confirm: {
@@ -473,9 +512,8 @@ export async function moveProject(
       const consumed = await recordConsumption(scope, {
         projectId: id,
         materials,
-        used: input.used,
+        quantities: used,
         date,
-        typedIn: input.typedIn,
       });
       if (!consumed.ok) return consumed;
       changed = consumed.value;
@@ -519,7 +557,7 @@ export async function moveProject(
 export async function updateProjectDetails(
   ctx: WorkspaceContext,
   input: ProjectDetailsInput & { id: string },
-): Promise<Result<undefined, ProjectDetailsError | "not-found">> {
+): Promise<Result<undefined, "not-found", ProjectInputError>> {
   const valid = await validateDetails(ctx, input);
   if (!valid.ok) return valid;
   if (!isId(input.id)) return err("not-found");

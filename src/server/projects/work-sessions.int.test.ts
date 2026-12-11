@@ -218,21 +218,46 @@ describe("adding a work session by hand", () => {
           startedAt: nov2("09:00"),
           endedAt,
         }),
-      ).toEqual({ ok: false, error: "ends-before-start" });
+      ).toEqual({ ok: false, fieldErrors: { endedAt: "ends-before-start" } });
     }
     expect((await getWorkTime(ctx, bunny))!.sessions).toEqual([]);
   });
 
-  test("is refused when it ends in the future", async ({ ctx }) => {
+  test("is refused when it ends, or starts too, in the future", async ({
+    ctx,
+  }) => {
+    const bunny = await project(ctx, "Bunny");
+    const fromNow = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+    expect(
+      await addWorkSession(ctx, {
+        projectId: bunny,
+        startedAt: fromNow(0),
+        endedAt: fromNow(3_600_000),
+      }),
+    ).toEqual({ ok: false, fieldErrors: { endedAt: "in-future" } });
+    expect(
+      await addWorkSession(ctx, {
+        projectId: bunny,
+        startedAt: fromNow(3_600_000),
+        endedAt: fromNow(7_200_000),
+      }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: { startedAt: "in-future", endedAt: "in-future" },
+    });
+  });
+
+  test("is refused without an end", async ({ ctx }) => {
     const bunny = await project(ctx, "Bunny");
 
     expect(
       await addWorkSession(ctx, {
         projectId: bunny,
-        startedAt: new Date().toISOString(),
-        endedAt: new Date(Date.now() + 3_600_000).toISOString(),
+        startedAt: nov2("09:00"),
+        endedAt: "",
       }),
-    ).toEqual({ ok: false, error: "in-future" });
+    ).toEqual({ ok: false, fieldErrors: { endedAt: "end-required" } });
   });
 
   test("may end up to a minute ahead, for a device clock running fast", async ({
@@ -264,8 +289,25 @@ describe("adding a work session by hand", () => {
           startedAt,
           endedAt: nov2("10:00"),
         }),
-      ).toEqual({ ok: false, error: "invalid-time" });
+      ).toEqual({ ok: false, fieldErrors: { startedAt: "invalid-time" } });
     }
+    expect(
+      await addWorkSession(ctx, {
+        projectId: bunny,
+        startedAt: nov2("09:00"),
+        endedAt: "later",
+      }),
+    ).toEqual({ ok: false, fieldErrors: { endedAt: "invalid-time" } });
+    expect(
+      await addWorkSession(ctx, {
+        projectId: bunny,
+        startedAt: "now",
+        endedAt: "later",
+      }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: { startedAt: "invalid-time", endedAt: "invalid-time" },
+    });
   });
 
   test("is refused when it overlaps another of the member's sessions, on any project", async ({
@@ -414,7 +456,7 @@ describe("editing a work session", () => {
         startedAt: nov2("10:00"),
         endedAt: nov2("09:00"),
       }),
-    ).toEqual({ ok: false, error: "ends-before-start" });
+    ).toEqual({ ok: false, fieldErrors: { endedAt: "ends-before-start" } });
   });
 
   test("is refused without an end, once it has ended", async ({ ctx }) => {
@@ -427,7 +469,7 @@ describe("editing a work session", () => {
         startedAt: nov2("09:00"),
         endedAt: "",
       }),
-    ).toEqual({ ok: false, error: "end-required" });
+    ).toEqual({ ok: false, fieldErrors: { endedAt: "end-required" } });
   });
 
   test("moves a running timer's start, and keeps it running", async ({
@@ -459,6 +501,13 @@ describe("editing a work session", () => {
         endedAt: "",
       }),
     ).toEqual({ ok: false, error: "overlaps" });
+    expect(
+      await updateWorkSession(ctx, {
+        id: running.id,
+        startedAt: new Date(Date.now() + 3_600_000).toISOString(),
+        endedAt: "",
+      }),
+    ).toEqual({ ok: false, fieldErrors: { startedAt: "in-future" } });
   });
 
   test("ends a running timer given an end", async ({ ctx }) => {

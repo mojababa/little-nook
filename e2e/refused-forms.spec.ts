@@ -33,8 +33,8 @@ test("a refused project keeps every choice and value typed", async ({
   // Refused twice in a row, it still shows all of it each time.
   for (let attempt = 0; attempt < 2; attempt++) {
     await page.getByRole("button", { name: "Start project" }).click();
-    await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      "Enter the price as an amount",
+    await expect(page.getByLabel(/Agreed price/)).toHaveAccessibleDescription(
+      /^Enter the price as an amount/,
     );
     await expect(pattern.locator("option:checked")).toHaveText("Sleepy bunny");
     await expect(page.getByLabel("Client")).toHaveValue("Mila");

@@ -28,7 +28,7 @@ import type { WorkspaceContext, WorkspaceScope } from "@/server/context";
 import { isId } from "@/server/inventory/values";
 import { isReserving, stockOf, type Stock } from "@/server/ledger/stock";
 import { refreshLowStock } from "@/server/notifications/notifications";
-import { err, ok, type Result } from "@/server/result";
+import { err, ok, refuseFields, type Result } from "@/server/result";
 
 // A project's materials: its pattern's material slots, each mapped to the
 // variant used this time with a planned quantity, and extras the pattern
@@ -377,7 +377,11 @@ type VariantInput = {
   typedIn?: Locale;
 };
 
-type VariantError = "variant-not-found" | "invalid-quantity";
+/** The refusal of a material's planned quantity, keyed `quantity`. */
+export type MaterialInputError = "invalid-quantity";
+
+/** The refusal of a material's planned quantity as typed. */
+const invalidQuantity = () => refuseFields({ quantity: "invalid-quantity" })!;
 
 /** The planned quantity typed, as stored: above 0. */
 function validQuantity(input: VariantInput) {
@@ -490,12 +494,13 @@ export async function setMaterialVariant(
 ): Promise<
   Result<
     WithShortfalls,
-    VariantError | "variant-required" | "not-found" | "project-finished"
+    "variant-not-found" | "variant-required" | "not-found" | "project-finished",
+    MaterialInputError
   >
 > {
   const variantId = input.variantId.trim() || null;
   const quantity = variantId === null ? null : validQuantity(input);
-  if (quantity === undefined) return err("invalid-quantity");
+  if (quantity === undefined) return invalidQuantity();
 
   const result = await ctx.db.transaction(async (tx) => {
     const scope = { db: tx, workspaceId: ctx.workspaceId };
@@ -547,12 +552,13 @@ export async function addExtraMaterial(
 ): Promise<
   Result<
     { id: string } & WithShortfalls,
-    VariantError | "not-found" | "project-finished"
+    "variant-not-found" | "not-found" | "project-finished",
+    MaterialInputError
   >
 > {
   const variantId = input.variantId.trim();
   const quantity = validQuantity(input);
-  if (quantity === undefined) return err("invalid-quantity");
+  if (quantity === undefined) return invalidQuantity();
   if (!isId(input.projectId)) return err("not-found");
 
   const result = await ctx.db.transaction(async (tx) => {

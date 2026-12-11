@@ -9,7 +9,11 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/projects/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { Field } from "@/components/auth/form-parts";
+import { LabeledInput, moneyHints } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -51,12 +55,15 @@ export function ProjectForm({
   currency: Currency;
 }) {
   const t = useTranslations("Projects.project");
+  const tError = useTranslations("Projects.errors");
   const locale = useLocale();
   const [state, action, pending] = useActionState(
     project ? updateProjectAction : createProjectAction,
     initialState,
   );
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(state.fieldErrors, tError);
   // Controlled: picking an offer picks its pattern, and the name's hint
   // follows both. Refused, it starts from what was sent.
   const [details, setDetails] = useState(() => ({
@@ -90,7 +97,12 @@ export function ProjectForm({
   const forOffer = !project && details.offerId !== "";
 
   return (
-    <form key={sent.key} action={action} className="flex flex-col gap-6">
+    <form
+      key={sent.key}
+      ref={formRef}
+      action={action}
+      className="flex flex-col gap-6"
+    >
       {project && <input type="hidden" name="id" value={project.id} />}
       {!project && (
         <div className="flex flex-col gap-2">
@@ -153,7 +165,7 @@ export function ProjectForm({
           </p>
         </div>
       )}
-      <Field
+      <LabeledInput
         label={t("name")}
         hint={
           forOffer
@@ -166,6 +178,7 @@ export function ProjectForm({
         placeholder={t("namePlaceholder")}
         value={details.name}
         onChange={change("name")}
+        error={errors.name}
         required={!fromPattern && !forOffer}
       />
       <fieldset className="flex flex-col gap-4">
@@ -173,7 +186,7 @@ export function ProjectForm({
         <p className="-mt-2 text-xs text-muted-foreground">
           {t("commissionHint")}
         </p>
-        <Field
+        <LabeledInput
           label={t("clientName")}
           name="clientName"
           placeholder={t("clientNamePlaceholder")}
@@ -181,20 +194,21 @@ export function ProjectForm({
           onChange={change("clientName")}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
+          <LabeledInput
             label={t("dueDate")}
             name="dueDate"
             type="date"
             value={details.dueDate}
             onChange={change("dueDate")}
+            error={errors.dueDate}
           />
-          <Field
+          <LabeledInput
             label={t("agreedPrice", { currency })}
             name="agreedPrice"
-            inputMode="decimal"
-            autoComplete="off"
+            number={moneyHints(currency)}
             value={details.agreedPrice}
             onChange={change("agreedPrice")}
+            error={errors.agreedPrice}
           />
         </div>
       </fieldset>

@@ -200,7 +200,7 @@ describe("selling a project", () => {
     for (const price of ["", "  ", "-5", "abc", "1.234"]) {
       expect(
         await moveProject(ctx, { id, to: "sold", sale: { price, buyer: "" } }),
-      ).toEqual({ ok: false, error: "invalid-sale-price" });
+      ).toEqual({ ok: false, fieldErrors: { price: "invalid-sale-price" } });
     }
     expect(
       await moveProject(ctx, {
@@ -209,7 +209,18 @@ describe("selling a project", () => {
         sale: { price: "45", buyer: "" },
         date: "2026-13-40",
       }),
-    ).toEqual({ ok: false, error: "invalid-date" });
+    ).toEqual({ ok: false, fieldErrors: { date: "invalid-date" } });
+    expect(
+      await moveProject(ctx, {
+        id,
+        to: "sold",
+        sale: { price: "abc", buyer: "" },
+        date: "2026-13-40",
+      }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: { date: "invalid-date", price: "invalid-sale-price" },
+    });
     expect((await getProject(ctx, id))?.status).toBe("done");
     expect(await getProjectSale(ctx, id)).toBeUndefined();
   });

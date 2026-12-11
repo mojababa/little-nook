@@ -6,7 +6,13 @@ import { isCalendarDate } from "@/lib/dates";
 import type { MemberContext } from "@/server/accounts/workspace-context";
 import type { WorkspaceContext } from "@/server/context";
 import { isId } from "@/server/inventory/values";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 // Time worked on projects, in work sessions: each start and stop of a
 // member's work timer, or added by hand. A member has at most one timer
@@ -37,9 +43,13 @@ export type WorkTime = {
   totalMs: number;
 };
 
-/** Why a work session's times were refused. */
-export type SessionTimesError =
-  "invalid-time" | "ends-before-start" | "in-future" | "overlaps";
+/**
+ * Why a work session's times were refused, keyed by input: `startedAt`
+ * or `endedAt`. (One that overlaps another session is refused as a
+ * whole.)
+ */
+export type SessionInputError =
+  "invalid-time" | "end-required" | "ends-before-start" | "in-future";
 
 /** The member's running timer, as the app shell shows it. */
 export type RunningTimer = {
@@ -202,12 +212,13 @@ export async function addWorkSession(
   ctx: MemberContext,
   input: { projectId: string; startedAt: string; endedAt: string },
 ): Promise<
-  Result<{ id: string }, "not-found" | "end-required" | SessionTimesError>
+  Result<{ id: string }, "not-found" | "overlaps", SessionInputError>
 > {
-  const times = parseTimes(input);
+  const times = parseTimes(input, { endRequired: true });
   if (!times.ok) return times;
-  const { startedAt, endedAt } = times.value;
-  if (!endedAt) return err("end-required");
+  const { startedAt } = times.value;
+  // Required, so there is one.
+  const endedAt = times.value.endedAt!;
   if (!isId(input.projectId)) return err("not-found");
   return ctx.db.transaction(async (tx) => {
     await lockMember(tx, ctx.userId);
@@ -239,10 +250,8 @@ export async function addWorkSession(
 export async function updateWorkSession(
   ctx: WorkspaceContext,
   input: { id: string; startedAt: string; endedAt: string },
-): Promise<
-  Result<undefined, "not-found" | "end-required" | SessionTimesError>
-> {
-  const times = parseTimes(input);
+): Promise<Result<undefined, "not-found" | "overlaps", SessionInputError>> {
+  const times = parseTimes(input, { endRequired: false });
   if (!times.ok) return times;
   const { startedAt, endedAt } = times.value;
   if (!isId(input.id)) return err("not-found");
@@ -256,7 +265,9 @@ export async function updateWorkSession(
       .from(workSessions)
       .where(eq(workSessions.id, input.id));
     if (!session) return err("not-found");
-    if (session.endedAt && !endedAt) return err("end-required");
+    if (session.endedAt && !endedAt) {
+      return refuseFields({ endedAt: "end-required" })!;
+    }
     const edited = { userId: owner, startedAt, endedAt, except: input.id };
     if (await overlaps(tx, edited)) return err("overlaps");
     await tx
@@ -338,21 +349,33 @@ async function overlaps(
 }
 
 /**
- * A session's times as sent: `endedAt` blank for one still running. Each
- * must be an ISO 8601 instant with its offset, not in the future (give or
- * take `clockSlackMs`), and the end after the start.
+ * A session's times as sent: `endedAt` blank for one still running,
+ * unless `endRequired`. Each must be an ISO 8601 instant with its offset,
+ * not in the future (give or take `clockSlackMs`), and the end after the
+ * start: every wrong time is refused at once. (An edit learns whether its
+ * session needs an end only from the session, so refuses a missing one on
+ * its own.)
  */
-function parseTimes(input: {
-  startedAt: string;
-  endedAt: string;
-}): Result<{ startedAt: Date; endedAt: Date | null }, SessionTimesError> {
-  const startedAt = parseInstant(input.startedAt);
-  const endedAt = input.endedAt.trim() ? parseInstant(input.endedAt) : null;
-  if (!startedAt || endedAt === undefined) return err("invalid-time");
-  if (endedAt && endedAt <= startedAt) return err("ends-before-start");
+function parseTimes(
+  input: { startedAt: string; endedAt: string },
+  { endRequired }: { endRequired: boolean },
+): Result<{ startedAt: Date; endedAt: Date | null }, never, SessionInputError> {
+  const fieldErrors: FieldErrors<SessionInputError> = {};
   const latest = Date.now() + clockSlackMs;
-  if ((endedAt ?? startedAt).getTime() > latest) return err("in-future");
-  return ok({ startedAt, endedAt });
+  const startedAt = parseInstant(input.startedAt);
+  if (!startedAt) fieldErrors.startedAt = "invalid-time";
+  else if (startedAt.getTime() > latest) fieldErrors.startedAt = "in-future";
+  const endedAt = input.endedAt.trim() ? parseInstant(input.endedAt) : null;
+  if (endedAt === undefined) fieldErrors.endedAt = "invalid-time";
+  else if (endedAt === null) {
+    if (endRequired) fieldErrors.endedAt = "end-required";
+  } else if (startedAt && endedAt <= startedAt) {
+    fieldErrors.endedAt = "ends-before-start";
+  } else if (endedAt.getTime() > latest) fieldErrors.endedAt = "in-future";
+  const refused = refuseFields(fieldErrors);
+  if (refused) return refused;
+  // Neither is undefined (invalid) once refused times are out.
+  return ok({ startedAt: startedAt!, endedAt: endedAt ?? null });
 }
 
 /**

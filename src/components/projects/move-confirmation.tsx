@@ -4,6 +4,15 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import type { MoveState } from "@/app/[locale]/(app)/projects/actions";
+import {
+  CheckedInput,
+  moneyHints,
+  NumberInput,
+} from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,7 +44,7 @@ import { supplyName } from "./supply-name";
  * finishing a project, or that reopening it deletes that again; the price,
  * date and buyer for selling it, or that moving it back deletes the sale.
  * Confirming sends the move once more, through `confirm`; a refusal shows
- * here, and the dialog stays.
+ * here, under each refused input, and the dialog stays.
  */
 export function MoveConfirmation({
   state,
@@ -50,7 +59,10 @@ export function MoveConfirmation({
   confirm: (form: FormData) => void;
 }) {
   const t = useTranslations("Projects");
+  const tError = useTranslations("Projects.errors");
   const format = useFormatter();
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(state.fieldErrors, tError);
   // The state last dismissed: a new one asking again opens it again.
   const [dismissed, setDismissed] = useState<MoveState>();
   const asked = state.confirm;
@@ -67,6 +79,7 @@ export function MoveConfirmation({
     >
       <DialogContent showCloseButton={false} className="sm:max-w-md">
         <form
+          ref={formRef}
           // Sent from onSubmit, not `action`: a form action resets the
           // form, which would clear what was typed when it's refused.
           onSubmit={(event) => {
@@ -87,13 +100,17 @@ export function MoveConfirmation({
               {confirmation.materials.length ? (
                 <ul className="flex flex-col gap-3">
                   {confirmation.materials.map((material) => (
-                    <UsedField key={material.id} material={material} />
+                    <UsedField
+                      key={material.id}
+                      material={material}
+                      error={errors[`used.${material.id}`]}
+                    />
                   ))}
                 </ul>
               ) : (
                 <p className="text-muted-foreground">{t("finish.none")}</p>
               )}
-              <DateField label={t("finish.date")} />
+              <DateField label={t("finish.date")} error={errors.date} />
               <OfferField
                 offers={asked.offers}
                 offerId={confirmation.offerId}
@@ -129,8 +146,12 @@ export function MoveConfirmation({
                     : t("sell.intro")}
                 </DialogDescription>
               </DialogHeader>
-              <PriceField price={confirmation.price} currency={currency} />
-              <DateField label={t("sell.date")} />
+              <PriceField
+                price={confirmation.price}
+                currency={currency}
+                error={errors.price}
+              />
+              <DateField label={t("sell.date")} error={errors.date} />
               <BuyerField buyer={confirmation.buyer} />
             </>
           )}
@@ -168,7 +189,14 @@ export function MoveConfirmation({
 }
 
 /** How much of `material` was used: what it reserves, to start with. */
-function UsedField({ material }: { material: FinishMaterial }) {
+function UsedField({
+  material,
+  error,
+}: {
+  material: FinishMaterial;
+  /** Why the quantity sent was refused, if it was. */
+  error?: string;
+}) {
   const t = useTranslations();
   const locale = useLocale();
   const id = useId();
@@ -178,15 +206,16 @@ function UsedField({ material }: { material: FinishMaterial }) {
       <Label htmlFor={id}>
         {[material.label, supplyName(supply)].filter(Boolean).join(": ")}
       </Label>
-      <Input
+      <NumberInput
         id={id}
         name={`used.${material.id}`}
-        inputMode="decimal"
+        marker={t(`Inventory.unitMarkers.${supply.unit}`)}
         required
         defaultValue={editableNumber(material.reserved, locale, {
           max: quantityDigits,
         })}
         aria-describedby={`${id}-hint`}
+        error={error}
       />
       <span id={`${id}-hint`} className="text-xs text-muted-foreground">
         {t("Projects.finish.used", {
@@ -204,12 +233,19 @@ function UsedField({ material }: { material: FinishMaterial }) {
 }
 
 /** The day the project was finished or sold: today, to start with. */
-function DateField({ label }: { label: string }) {
+function DateField({ label, error }: { label: string; error?: string }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} name="date" type="date" required defaultValue={today()} />
+      <CheckedInput
+        id={id}
+        name="date"
+        type="date"
+        required
+        defaultValue={today()}
+        error={error}
+      />
     </div>
   );
 }
@@ -221,9 +257,12 @@ function DateField({ label }: { label: string }) {
 function PriceField({
   price,
   currency,
+  error,
 }: {
   price: number | null;
   currency: Currency;
+  /** Why the price sent was refused, if it was. */
+  error?: string;
 }) {
   const t = useTranslations("Projects.sell");
   const locale = useLocale();
@@ -232,10 +271,11 @@ function PriceField({
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{t("price", { currency })}</Label>
-      <Input
+      <NumberInput
+        {...moneyHints(currency)}
         id={id}
         name="price"
-        inputMode="decimal"
+        error={error}
         required
         defaultValue={
           price === null
