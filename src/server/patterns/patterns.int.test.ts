@@ -92,23 +92,60 @@ describe("creating a pattern", () => {
   });
 
   test.for([
-    ["without a name", { name: " " }, "name-required"],
-    ["of an unknown difficulty", { difficulty: "hard" }, "invalid-difficulty"],
-    ["taking no time", { estimatedHours: "0" }, "invalid-hours"],
+    ["without a name", { name: " " }, { name: "name-required" }],
+    [
+      "taking no time",
+      { estimatedHours: "0" },
+      { estimatedHours: "invalid-hours" },
+    ],
     [
       "taking a time that isn't a number",
       { estimatedHours: "a day" },
-      "invalid-hours",
+      { estimatedHours: "invalid-hours" },
     ],
     [
       "with a link that isn't a web address",
       { links: [{ url: "javascript:alert(1)", label: "" }] },
-      "invalid-link",
+      { "linkUrl.0": "invalid-link" },
     ],
-  ] as const)("refuses one %s", async ([, change, error], { ctx }) => {
+  ] as const)("refuses one %s", async ([, change, fieldErrors], { ctx }) => {
     expect(await createPattern(ctx, { ...bunny, ...change })).toEqual({
       ok: false,
-      error,
+      fieldErrors,
+    });
+  });
+
+  test("refuses an unknown difficulty for the whole form", async ({ ctx }) => {
+    expect(await createPattern(ctx, { ...bunny, difficulty: "hard" })).toEqual({
+      ok: false,
+      error: "invalid-difficulty",
+    });
+  });
+
+  test("refuses every wrong input at once, each link by its place", async ({
+    ctx,
+  }) => {
+    expect(
+      await createPattern(ctx, {
+        ...bunny,
+        name: "",
+        difficulty: "hard",
+        estimatedHours: "six",
+        links: [
+          { url: "https://example.com/bunny", label: "Notes" },
+          { url: "", label: "Video" },
+          { url: "not a link", label: "" },
+        ],
+      }),
+    ).toEqual({
+      ok: false,
+      error: "invalid-difficulty",
+      fieldErrors: {
+        name: "name-required",
+        estimatedHours: "invalid-hours",
+        "linkUrl.1": "invalid-link",
+        "linkUrl.2": "invalid-link",
+      },
     });
   });
 });
@@ -172,7 +209,10 @@ describe("editing a pattern", () => {
       links: [{ url: "not a link", label: "" }],
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-link" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { "linkUrl.0": "invalid-link" },
+    });
     expect(await getPattern(ctx, created.value.id)).toMatchObject({
       name: "Sleepy bunny",
       links: [{ label: "Video" }, { label: "" }],

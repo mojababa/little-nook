@@ -296,12 +296,27 @@ describe("editing", () => {
 
     expect(
       await addPart(ctx, { patternId, name: " ", repeatCount: "" }),
-    ).toEqual({ ok: false, error: "part-name-required" });
+    ).toEqual({ ok: false, fieldErrors: { name: "part-name-required" } });
     for (const repeatCount of ["0", "-1", "1.5", "two"]) {
       expect(
         await updatePart(ctx, { id: arm, name: "Arm", repeatCount }),
-      ).toEqual({ ok: false, error: "invalid-repeat-count" });
+      ).toEqual({
+        ok: false,
+        fieldErrors: { repeatCount: "invalid-repeat-count" },
+      });
     }
+    expect(
+      await updatePart(ctx, { id: arm, name: "", repeatCount: "two" }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: {
+        name: "part-name-required",
+        repeatCount: "invalid-repeat-count",
+      },
+    });
+    expect(await getInstructions(ctx, patternId)).toMatchObject([
+      { name: "Arm", repeatCount: 1 },
+    ]);
   });
 
   test("refuses a row without an instruction or with a stitch count below 1", async ({
@@ -309,25 +324,26 @@ describe("editing", () => {
   }) => {
     const patternId = await newPattern(ctx);
     const head = await part(ctx, patternId, "Head");
+    const newRow = (instruction: string, stitchCount: string) =>
+      addRow(ctx, { partId: head, instruction, stitchCount, note: "" });
 
-    expect(
-      await addRow(ctx, {
-        partId: head,
-        instruction: "  ",
-        stitchCount: "",
-        note: "",
-      }),
-    ).toEqual({ ok: false, error: "instruction-required" });
+    expect(await newRow("  ", "")).toEqual({
+      ok: false,
+      fieldErrors: { instruction: "instruction-required" },
+    });
     for (const stitchCount of ["0", "6.5", "abc"]) {
-      expect(
-        await addRow(ctx, {
-          partId: head,
-          instruction: "a",
-          stitchCount,
-          note: "",
-        }),
-      ).toEqual({ ok: false, error: "invalid-stitch-count" });
+      expect(await newRow("a", stitchCount)).toEqual({
+        ok: false,
+        fieldErrors: { stitchCount: "invalid-stitch-count" },
+      });
     }
+    expect(await newRow("", "six")).toEqual({
+      ok: false,
+      fieldErrors: {
+        instruction: "instruction-required",
+        stitchCount: "invalid-stitch-count",
+      },
+    });
     expect(await getInstructions(ctx, patternId)).toMatchObject([{ rows: [] }]);
   });
 });

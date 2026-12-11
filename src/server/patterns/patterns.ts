@@ -14,7 +14,13 @@ import {
 } from "@/server/files/files";
 import { deleteUnlessInHistory } from "@/server/history";
 import { isId } from "@/server/inventory/values";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 import { attachedFileIds } from "./attachments";
 import { lockPattern } from "./pattern-lock";
@@ -47,8 +53,13 @@ type PatternInput = {
   typedIn?: Locale;
 };
 
-type PatternDetailsError =
-  "name-required" | "invalid-difficulty" | "invalid-hours" | "invalid-link";
+/**
+ * Refusals of the inputs a pattern's details are typed into: its name, its
+ * hours, and its links' web addresses, keyed `linkUrl.<position>` (in
+ * `links`).
+ */
+export type PatternInputError =
+  "name-required" | "invalid-hours" | "invalid-link";
 
 type ValidPattern = {
   name: string;
@@ -58,31 +69,40 @@ type ValidPattern = {
   links: { url: string; label: string }[];
 };
 
+/**
+ * `input` checked: every wrong input is refused at once. A difficulty that
+ * isn't one (only a hand-made form sends one) is refused for the whole form.
+ */
 function validatePattern(
   input: PatternInput,
-): Result<ValidPattern, PatternDetailsError> {
+): Result<ValidPattern, "invalid-difficulty", PatternInputError> {
+  const fieldErrors: FieldErrors<PatternInputError> = {};
   const name = input.name.trim();
-  if (!name) return err("name-required");
+  if (!name) fieldErrors.name = "name-required";
   const difficulty = input.difficulty.trim() || null;
-  if (difficulty !== null && !isPatternDifficulty(difficulty)) {
-    return err("invalid-difficulty");
-  }
-  let estimatedHours: string | null = null;
-  if (input.estimatedHours.trim()) {
-    const hours = parseHours(input.estimatedHours, input.typedIn);
-    if (hours === undefined) return err("invalid-hours");
-    estimatedHours = hours;
+  const estimatedHours = input.estimatedHours.trim()
+    ? parseHours(input.estimatedHours, input.typedIn)
+    : null;
+  if (estimatedHours === undefined) {
+    fieldErrors.estimatedHours = "invalid-hours";
   }
   const links: ValidPattern["links"] = [];
-  for (const link of input.links) {
+  for (const [position, link] of input.links.entries()) {
     const url = linkUrl(link.url);
-    if (!url) return err("invalid-link");
-    links.push({ url, label: link.label.trim() });
+    if (url) links.push({ url, label: link.label.trim() });
+    else fieldErrors[`linkUrl.${position}`] = "invalid-link";
   }
+  const refused = refuseFields(
+    fieldErrors,
+    difficulty === null || isPatternDifficulty(difficulty)
+      ? undefined
+      : "invalid-difficulty",
+  );
+  if (refused) return refused;
   return ok({
     name,
-    difficulty,
-    estimatedHours,
+    difficulty: difficulty as PatternDifficulty | null,
+    estimatedHours: estimatedHours!,
     // Kept as typed but for blank lines around it.
     overview: input.overview.replace(/^\s*\n|\s+$/g, ""),
     links,
@@ -93,7 +113,7 @@ function validatePattern(
 export async function createPattern(
   ctx: WorkspaceContext,
   input: PatternInput,
-): Promise<Result<{ id: string }, PatternDetailsError>> {
+): Promise<Result<{ id: string }, "invalid-difficulty", PatternInputError>> {
   const valid = validatePattern(input);
   if (!valid.ok) return valid;
   const { links, ...details } = valid.value;
@@ -113,7 +133,9 @@ export async function createPattern(
 export async function updatePattern(
   ctx: WorkspaceContext,
   input: PatternInput & { id: string },
-): Promise<Result<undefined, PatternDetailsError | "not-found">> {
+): Promise<
+  Result<undefined, "invalid-difficulty" | "not-found", PatternInputError>
+> {
   const valid = validatePattern(input);
   if (!valid.ok) return valid;
   if (!isId(input.id)) return err("not-found");

@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { inputsRefusal, type Refusable } from "@/lib/sent-values";
+import { byFormRow, inputsRefusal, type Refusable } from "@/lib/sent-values";
 import {
   archiveCategory,
   createCategory,
@@ -85,26 +85,6 @@ function categoryFields(form: FormData) {
 }
 
 /**
- * Field errors of a category's fields (`fieldName.<position>`) keyed by
- * the form's row instead, as the form lists them.
- */
-function byRow(
-  fieldErrors: FieldErrors<InventoryError> | undefined,
-  rows: number[],
-): FieldErrors<InventoryError> | undefined {
-  if (!fieldErrors) return undefined;
-  return Object.fromEntries(
-    Object.entries(fieldErrors).map(([name, error]) => {
-      const position = /^fieldName\.(\d+)$/.exec(name)?.[1];
-      return [
-        position === undefined ? name : `fieldName.${rows[Number(position)]}`,
-        error,
-      ];
-    }),
-  );
-}
-
-/**
  * The form state of a refusal: the form's error and its inputs', with what
  * the form sent.
  */
@@ -139,7 +119,10 @@ export async function createCategoryAction(
   });
   if (!result.ok) {
     return refused(
-      { ...result, fieldErrors: byRow(result.fieldErrors, rows) },
+      {
+        ...result,
+        fieldErrors: byFormRow(result.fieldErrors, "fieldName", rows),
+      },
       form,
     );
   }
@@ -162,7 +145,10 @@ export async function updateCategoryAction(
   });
   if (!result.ok) {
     return refused(
-      { ...result, fieldErrors: byRow(result.fieldErrors, rows) },
+      {
+        ...result,
+        fieldErrors: byFormRow(result.fieldErrors, "fieldName", rows),
+      },
       form,
     );
   }

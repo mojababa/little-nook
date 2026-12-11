@@ -40,3 +40,26 @@ export function inputsRefusal<E, F>(
     ...(refused.fieldErrors && { fieldErrors: refused.fieldErrors }),
   };
 }
+
+/**
+ * Field errors of a form's repeated rows, keyed `<input>.<position>` by
+ * their position among the rows kept (rows left blank are dropped before
+ * they are checked), keyed by the form's row instead: `rows` holds the
+ * form's row of each row kept. Other field errors are kept as they are.
+ */
+export function byFormRow<F>(
+  fieldErrors: Partial<Record<string, F>> | undefined,
+  input: string,
+  rows: readonly number[],
+): Partial<Record<string, F>> | undefined {
+  if (!fieldErrors) return undefined;
+  const prefix = `${input}.`;
+  return Object.fromEntries(
+    Object.entries(fieldErrors).map(([name, error]) => [
+      name.startsWith(prefix)
+        ? `${prefix}${rows[Number(name.slice(prefix.length))]}`
+        : name,
+      error,
+    ]),
+  );
+}
