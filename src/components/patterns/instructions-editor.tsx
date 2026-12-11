@@ -15,6 +15,7 @@ import {
 } from "@/app/[locale]/(app)/patterns/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
 import {
+  RefusalMessage,
   LabeledInput,
   NumberInput,
   type NumberHints,
@@ -562,11 +563,10 @@ function RowForm({
           }}
           className="min-h-10"
         />
-        {errors.instruction && (
-          <p id={`${instructionId}-error`} className="text-xs text-destructive">
-            {errors.instruction}
-          </p>
-        )}
+        <RefusalMessage
+          id={`${instructionId}-error`}
+          error={errors.instruction}
+        />
         <StitchBar terminology={terminology} onInsert={insert} />
         <RowPreview row={parsed} terminology={terminology} />
       </div>
@@ -605,14 +605,11 @@ function RowForm({
             className="h-10"
           />
         </div>
-        {errors.stitchCount && (
-          <p
-            id={`${stitchCountId}-error`}
-            className="col-span-2 -mt-1 text-xs text-destructive"
-          >
-            {errors.stitchCount}
-          </p>
-        )}
+        <RefusalMessage
+          id={`${stitchCountId}-error`}
+          error={errors.stitchCount}
+          className="col-span-2 -mt-1"
+        />
         <p
           id={`${stitchCountId}-hint`}
           className="col-span-2 -mt-1 text-xs text-muted-foreground"

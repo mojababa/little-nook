@@ -15,6 +15,7 @@ import { CheckedInput, LabeledInput } from "@/components/forms/inputs";
 import {
   inputMessages,
   useFocusOnRefusedInput,
+  useRefusedRows,
 } from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -59,16 +60,14 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
   );
   const sent = useSentValues(state);
   const formRef = useFocusOnRefusedInput(state);
-  const errors = state.fieldErrors ?? {};
-  const messages = inputMessages(errors, tError);
-  const [rows, setRows] = useState<LinkRow[]>(() => {
+  const messages = inputMessages(state.fieldErrors, tError);
+  const [rows, setRows] = useRefusedRows(state, "linkUrl", (): LinkRow[] => {
     if (sent.refused) {
       const labels = sent.all("linkLabel");
       return sent.all("linkUrl").map((url, index) => ({
         ...newRow(),
         url,
         label: labels[index] ?? "",
-        error: errors[`linkUrl.${index}`],
       }));
     }
     return pattern?.links.length
@@ -92,18 +91,6 @@ export function PatternForm({ pattern }: { pattern?: Pattern }) {
   const change =
     (name: keyof typeof details) => (event: { target: { value: string } }) =>
       setDetails({ ...details, [name]: event.target.value });
-  // The form is keyed by refusal, but its rows stay as they were sent:
-  // each refusal marks them again, row by row.
-  const [refusal, setRefusal] = useState(state);
-  if (refusal !== state) {
-    setRefusal(state);
-    setRows(
-      rows.map((row, index) => ({
-        ...row,
-        error: errors[`linkUrl.${index}`],
-      })),
-    );
-  }
   const difficultyId = useId();
   const overviewId = useId();
 

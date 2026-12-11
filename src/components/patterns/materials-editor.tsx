@@ -12,7 +12,7 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/patterns/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { LabeledInput } from "@/components/forms/inputs";
+import { RefusalMessage, LabeledInput } from "@/components/forms/inputs";
 import {
   inputMessages,
   useFocusOnRefusedInput,
@@ -338,11 +338,10 @@ function SlotForm({
               </NativeSelectOption>
             ))}
           </NativeSelect>
-          {errors.categoryId && (
-            <p id={`${categoryId}-error`} className="text-xs text-destructive">
-              {errors.categoryId}
-            </p>
-          )}
+          <RefusalMessage
+            id={`${categoryId}-error`}
+            error={errors.categoryId}
+          />
         </div>
       </div>
       <LabeledInput

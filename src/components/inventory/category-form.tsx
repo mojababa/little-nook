@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 
 import {
   createCategoryAction,
@@ -15,6 +15,7 @@ import { CheckedInput, LabeledInput } from "@/components/forms/inputs";
 import {
   inputMessages,
   useFocusOnRefusedInput,
+  useRefusedRows,
 } from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +25,6 @@ import {
 import { editableNumber } from "@/lib/money";
 import { quantityDigits } from "@/lib/units";
 import type { Category, FieldKind } from "@/server/inventory/categories";
-import type { FieldErrors } from "@/server/result";
 
 import { InventoryFormError, SavedNotice } from "./form-status";
 
@@ -42,11 +42,8 @@ type Row = {
 let nextKey = 0;
 const newRow = (): Row => ({ key: `new-${nextKey++}`, name: "", kind: "text" });
 
-/**
- * The field rows a refused form sent, as it lists them, each with its
- * refusal (`fieldName.<row>`): it stays with the row as rows move.
- */
-function sentRows(sent: SentForm, errors: FieldErrors<InventoryError>): Row[] {
+/** The field rows a refused form sent, as it lists them. */
+function sentRows(sent: SentForm): Row[] {
   const ids = sent.all("fieldId");
   const kinds = sent.all("fieldKind");
   return sent.all("fieldName").map((name, index) => ({
@@ -54,7 +51,6 @@ function sentRows(sent: SentForm, errors: FieldErrors<InventoryError>): Row[] {
     id: ids[index] || undefined,
     name,
     kind: kinds[index] === "number" ? "number" : "text",
-    error: errors[`fieldName.${index}`],
   }));
 }
 
@@ -73,27 +69,14 @@ export function CategoryForm({ category }: { category?: Category }) {
   );
   const sent = useSentValues(state);
   const formRef = useFocusOnRefusedInput(state);
-  const errors = state.fieldErrors ?? {};
-  const messages = inputMessages(errors, tError);
-  const [rows, setRows] = useState<Row[]>(() =>
+  const messages = inputMessages(state.fieldErrors, tError);
+  const [rows, setRows] = useRefusedRows(state, "fieldName", (): Row[] =>
     sent.refused
-      ? sentRows(sent, errors)
+      ? sentRows(sent)
       : (category?.fields.map((field) => ({ key: field.id, ...field })) ?? [
           newRow(),
         ]),
   );
-  // The form is keyed by refusal, but its rows stay as they were sent:
-  // each refusal marks them again, row by row.
-  const [refusal, setRefusal] = useState(state);
-  if (refusal !== state) {
-    setRefusal(state);
-    setRows(
-      rows.map((row, index) => ({
-        ...row,
-        error: errors[`fieldName.${index}`],
-      })),
-    );
-  }
 
   function update(index: number, change: Partial<Row>) {
     setRows(rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
