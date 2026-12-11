@@ -427,7 +427,8 @@ function PartForm({
           label={t("repeatCount")}
           hint={t("repeatCountHint")}
           name="repeatCount"
-          number={countHints}
+          // Blank makes one: the example says so.
+          number={{ ...countHints, example: 1 }}
           value={draft.repeatCount}
           onChange={(event) =>
             setDraft({ ...draft, repeatCount: event.target.value })
