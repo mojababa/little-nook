@@ -102,9 +102,9 @@ export function parseUsed(
   const fieldErrors: FieldErrors<ConsumptionInputError> = {};
   const quantities: UsedQuantities = new Map();
   const named = new Set<string>();
-  let twice = false;
+  let namedTwice = false;
   for (const { materialId, quantity: typed } of used) {
-    if (named.has(materialId)) twice = true;
+    if (named.has(materialId)) namedTwice = true;
     named.add(materialId);
     const quantity = parseQuantity(typed, typedIn);
     if (
@@ -119,29 +119,30 @@ export function parseUsed(
   }
   const refused = refuseFields(
     fieldErrors,
-    twice ? "materials-changed" : undefined,
+    namedTwice ? "materials-changed" : undefined,
   );
   return refused ?? ok(quantities);
 }
 
 /**
- * Records what the project `projectId` used of `materials`, as `used`
- * says (checked by `parseUsed`): one Consumption per material used, at its
- * variant's average unit cost now, dated `date`. `used` names each of
- * `materials`; when it doesn't, they changed since the user was asked.
- * Returns the variants whose stock changed, a variant once per material.
+ * Records what the project `projectId` used of `materials`, as
+ * `quantities` says (checked by `parseUsed`): one Consumption per material
+ * used, at its variant's average unit cost now, dated `date`. `quantities`
+ * names each of `materials`; when it doesn't, they changed since the user
+ * was asked. Returns the variants whose stock changed, a variant once per
+ * material.
  */
 export async function recordConsumption(
   ctx: WorkspaceScope,
   {
     projectId,
     materials,
-    used: quantities,
+    quantities,
     date,
   }: {
     projectId: string;
     materials: FinishMaterial[];
-    used: UsedQuantities;
+    quantities: UsedQuantities;
     date: string;
   },
 ): Promise<Result<string[], ConsumptionError>> {

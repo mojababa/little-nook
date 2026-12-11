@@ -501,6 +501,13 @@ describe("editing a work session", () => {
         endedAt: "",
       }),
     ).toEqual({ ok: false, error: "overlaps" });
+    expect(
+      await updateWorkSession(ctx, {
+        id: running.id,
+        startedAt: new Date(Date.now() + 3_600_000).toISOString(),
+        endedAt: "",
+      }),
+    ).toEqual({ ok: false, fieldErrors: { startedAt: "in-future" } });
   });
 
   test("ends a running timer given an end", async ({ ctx }) => {

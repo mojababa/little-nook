@@ -512,7 +512,7 @@ export async function moveProject(
       const consumed = await recordConsumption(scope, {
         projectId: id,
         materials,
-        used,
+        quantities: used,
         date,
       });
       if (!consumed.ok) return consumed;

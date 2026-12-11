@@ -381,8 +381,7 @@ type VariantInput = {
 export type MaterialInputError = "invalid-quantity";
 
 /** The refusal of a material's planned quantity as typed. */
-const invalidQuantity = () =>
-  refuseFields<MaterialInputError>({ quantity: "invalid-quantity" })!;
+const invalidQuantity = () => refuseFields({ quantity: "invalid-quantity" })!;
 
 /** The planned quantity typed, as stored: above 0. */
 function validQuantity(input: VariantInput) {

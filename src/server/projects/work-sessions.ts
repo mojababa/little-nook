@@ -217,6 +217,7 @@ export async function addWorkSession(
   const times = parseTimes(input, { endRequired: true });
   if (!times.ok) return times;
   const { startedAt } = times.value;
+  // Required, so there is one.
   const endedAt = times.value.endedAt!;
   if (!isId(input.projectId)) return err("not-found");
   return ctx.db.transaction(async (tx) => {
@@ -265,7 +266,7 @@ export async function updateWorkSession(
       .where(eq(workSessions.id, input.id));
     if (!session) return err("not-found");
     if (session.endedAt && !endedAt) {
-      return refuseFields<SessionInputError>({ endedAt: "end-required" })!;
+      return refuseFields({ endedAt: "end-required" })!;
     }
     const edited = { userId: owner, startedAt, endedAt, except: input.id };
     if (await overlaps(tx, edited)) return err("overlaps");
@@ -351,7 +352,9 @@ async function overlaps(
  * A session's times as sent: `endedAt` blank for one still running,
  * unless `endRequired`. Each must be an ISO 8601 instant with its offset,
  * not in the future (give or take `clockSlackMs`), and the end after the
- * start: every wrong time is refused at once.
+ * start: every wrong time is refused at once. (An edit learns whether its
+ * session needs an end only from the session, so refuses a missing one on
+ * its own.)
  */
 function parseTimes(
   input: { startedAt: string; endedAt: string },
@@ -371,7 +374,8 @@ function parseTimes(
   } else if (endedAt.getTime() > latest) fieldErrors.endedAt = "in-future";
   const refused = refuseFields(fieldErrors);
   if (refused) return refused;
-  return ok({ startedAt: startedAt!, endedAt: endedAt! });
+  // Neither is undefined (invalid) once refused times are out.
+  return ok({ startedAt: startedAt!, endedAt: endedAt ?? null });
 }
 
 /**

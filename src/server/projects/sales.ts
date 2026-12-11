@@ -78,7 +78,7 @@ export async function validateSale(
     ? parseMoney(input.price, minorUnitDigits(currency), typedIn)
     : undefined;
   if (amount === undefined) {
-    return refuseFields<SaleInputError>({ price: "invalid-sale-price" })!;
+    return refuseFields({ price: "invalid-sale-price" })!;
   }
   return ok({ amount, buyer: input.buyer.trim() || null });
 }
