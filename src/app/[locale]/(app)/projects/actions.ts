@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { Currency } from "@/lib/currencies";
-import { refusal, type Refusable } from "@/lib/sent-values";
+import { inputsRefusal, refusal, type Refusable } from "@/lib/sent-values";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import { offerChoices, type OfferChoice } from "@/server/offers/offers";
 import type {
@@ -41,7 +41,7 @@ import {
   stopTimer,
   updateWorkSession,
 } from "@/server/projects/work-sessions";
-import type { Result } from "@/server/result";
+import type { FieldErrors, Result } from "@/server/result";
 import {
   requireStorageContext,
   requireUser,
@@ -51,12 +51,16 @@ import {
 import type { ProjectError } from "./errors";
 
 // The projects' server actions: each checks the session, calls the projects
-// module and reports its refusal, if any, as an error code the form shows
-// (messages in `Projects.errors`). Every action is reachable by a direct
+// module and reports its refusal, if any, as error codes the form shows
+// (messages in `Projects.errors`): one for the whole form, and, from forms
+// with inputs the module checks one by one, one for each refused input,
+// keyed by the name it is sent under. Every action is reachable by a direct
 // POST, so nothing here trusts the form beyond what the module checks.
 
 export type FormState = Refusable & {
   error: ProjectError | null;
+  /** Why each refused input was refused, by the name it is sent under. */
+  fieldErrors?: FieldErrors<ProjectError>;
   /**
    * What the change left the project short of, as a warning: it went
    * through all the same. Only from changes that reserve materials.
@@ -109,7 +113,7 @@ export async function createProjectAction(
     offerId: text(form, "offerId"),
     ...(await detailsInput(form)),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return inputsRefusal(result, form);
   const { id } = result.value;
   const unmapped = (await getProjectMaterials(ctx, id)).some(
     (material) => !material.variant,
@@ -127,7 +131,7 @@ export async function updateProjectAction(
     id,
     ...(await detailsInput(form)),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return inputsRefusal(result, form);
   redirect(`/projects/${id}`);
 }
 
@@ -190,7 +194,7 @@ export async function moveProjectAction(
   });
   if (!result.ok) {
     return {
-      ...refusal(result.error, form),
+      ...inputsRefusal(result, form),
       confirm: confirming ? previous.confirm : undefined,
     };
   }
@@ -236,10 +240,10 @@ export async function projectAction(
 
 /** The form's state once a change to materials is in, with its shortfalls. */
 function withShortfalls(
-  result: Result<{ shortfalls: Shortfall[] }, ProjectError>,
+  result: Result<{ shortfalls: Shortfall[] }, ProjectError, ProjectError>,
   form: FormData,
 ): FormState {
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return inputsRefusal(result, form);
   refresh();
   return { error: null, shortfalls: result.value.shortfalls };
 }
@@ -416,7 +420,7 @@ export async function addWorkSessionAction(
     startedAt: text(form, "startedAt"),
     endedAt: text(form, "endedAt"),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return inputsRefusal(result, form);
   refresh();
   return { error: null };
 }
@@ -432,7 +436,7 @@ export async function updateWorkSessionAction(
     startedAt: text(form, "startedAt"),
     endedAt: text(form, "endedAt"),
   });
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return inputsRefusal(result, form);
   refresh();
   return { error: null };
 }

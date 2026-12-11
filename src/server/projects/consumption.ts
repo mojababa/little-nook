@@ -6,7 +6,13 @@ import { fromDecimal, maxQuantity, parseQuantity } from "@/lib/typed-numbers";
 import { quantityDigits } from "@/lib/units";
 import type { WorkspaceScope } from "@/server/context";
 import { stockOf } from "@/server/ledger/stock";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 import type { Supply } from "./materials";
 
@@ -72,44 +78,73 @@ export type UsedInput = {
   quantity: string;
 };
 
-export type ConsumptionError = "invalid-used-quantity" | "materials-changed";
+/**
+ * The refusal of a quantity used as typed, keyed `used.<material id>`:
+ * each wrong one is refused at once.
+ */
+export type ConsumptionInputError = "invalid-used-quantity";
+
+/** Refusal of what was used as a whole: it no longer fits the project. */
+export type ConsumptionError = "materials-changed";
+
+/** How much of each material was used, as stored, by material id. */
+export type UsedQuantities = Map<string, string>;
 
 /**
- * Records what the project `projectId` used of `materials`, as `used`
- * says: one Consumption per material used, at its variant's average unit
- * cost now, dated `date`. `used` names each of `materials` once; when it
- * doesn't, they changed since the user was asked. Returns the variants
- * whose stock changed, a variant once per material.
+ * `used` checked, each quantity 0 or more: every wrong one is refused at
+ * once. A material named twice means the materials changed since the user
+ * was asked.
  */
-export async function recordConsumption(
-  ctx: WorkspaceScope,
-  {
-    projectId,
-    materials,
-    used,
-    date,
-    typedIn,
-  }: {
-    projectId: string;
-    materials: FinishMaterial[];
-    used: UsedInput[];
-    date: string;
-    typedIn?: Locale;
-  },
-): Promise<Result<string[], ConsumptionError>> {
-  const quantities = new Map<string, string>();
+export function parseUsed(
+  used: UsedInput[],
+  typedIn?: Locale,
+): Result<UsedQuantities, ConsumptionError, ConsumptionInputError> {
+  const fieldErrors: FieldErrors<ConsumptionInputError> = {};
+  const quantities: UsedQuantities = new Map();
+  const named = new Set<string>();
+  let twice = false;
   for (const { materialId, quantity: typed } of used) {
+    if (named.has(materialId)) twice = true;
+    named.add(materialId);
     const quantity = parseQuantity(typed, typedIn);
     if (
       quantity === undefined ||
       Number(quantity) < 0 ||
       Number(quantity) >= maxQuantity
     ) {
-      return err("invalid-used-quantity");
+      fieldErrors[`used.${materialId}`] = "invalid-used-quantity";
+    } else {
+      quantities.set(materialId, quantity);
     }
-    if (quantities.has(materialId)) return err("materials-changed");
-    quantities.set(materialId, quantity);
   }
+  const refused = refuseFields(
+    fieldErrors,
+    twice ? "materials-changed" : undefined,
+  );
+  return refused ?? ok(quantities);
+}
+
+/**
+ * Records what the project `projectId` used of `materials`, as `used`
+ * says (checked by `parseUsed`): one Consumption per material used, at its
+ * variant's average unit cost now, dated `date`. `used` names each of
+ * `materials`; when it doesn't, they changed since the user was asked.
+ * Returns the variants whose stock changed, a variant once per material.
+ */
+export async function recordConsumption(
+  ctx: WorkspaceScope,
+  {
+    projectId,
+    materials,
+    used: quantities,
+    date,
+  }: {
+    projectId: string;
+    materials: FinishMaterial[];
+    used: UsedQuantities;
+    date: string;
+  },
+): Promise<Result<string[], ConsumptionError>> {
   if (
     quantities.size !== materials.length ||
     materials.some((material) => !quantities.has(material.id))

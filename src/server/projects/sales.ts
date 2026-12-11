@@ -7,7 +7,7 @@ import { parseMoney } from "@/lib/typed-numbers";
 import { getWorkspace } from "@/server/accounts/workspaces";
 import type { WorkspaceContext, WorkspaceScope } from "@/server/context";
 import { isId } from "@/server/inventory/values";
-import { err, ok, type Result } from "@/server/result";
+import { ok, refuseFields, type Result } from "@/server/result";
 
 // Selling a finished project: moving it from Done to Sold records a Sale
 // transaction, the money received, linked to the project and the offer it
@@ -64,19 +64,22 @@ export type SaleInput = {
 
 export type ValidSale = { amount: number; buyer: string | null };
 
-export type SaleError = "invalid-sale-price";
+/** The refusal of a sale's price as typed, keyed `price`. */
+export type SaleInputError = "invalid-sale-price";
 
 /** `input` checked: the price is required, and may be 0. */
 export async function validateSale(
   ctx: WorkspaceContext,
   input: SaleInput,
   typedIn?: Locale,
-): Promise<Result<ValidSale, SaleError>> {
+): Promise<Result<ValidSale, never, SaleInputError>> {
   const { currency } = await getWorkspace(ctx);
   const amount = input.price.trim()
     ? parseMoney(input.price, minorUnitDigits(currency), typedIn)
     : undefined;
-  if (amount === undefined) return err("invalid-sale-price");
+  if (amount === undefined) {
+    return refuseFields<SaleInputError>({ price: "invalid-sale-price" })!;
+  }
   return ok({ amount, buyer: input.buyer.trim() || null });
 }
 

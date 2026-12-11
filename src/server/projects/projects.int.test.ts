@@ -316,28 +316,35 @@ describe("refuses to start a project", () => {
     expect(Object.values(await getBoard(ctx)).flat()).toEqual([]);
   });
 
-  test("without a name, or with a due date or price that isn't one", async ({
+  test("without a name, or with a due date or price that isn't one: each at once", async ({
     ctx,
   }) => {
     const refused = async (changes: Record<string, string>) =>
       createProject(ctx, details({ name: "Scarf", ...changes }));
 
-    expect(await refused({ name: " " })).toEqual({
+    expect(
+      await refused({ name: " ", dueDate: "tomorrow", agreedPrice: "free" }),
+    ).toEqual({
       ok: false,
-      error: "name-required",
+      fieldErrors: {
+        name: "name-required",
+        dueDate: "invalid-due-date",
+        agreedPrice: "invalid-price",
+      },
     });
     for (const dueDate of ["2027-02-30", "tomorrow"]) {
       expect(await refused({ dueDate })).toEqual({
         ok: false,
-        error: "invalid-due-date",
+        fieldErrors: { dueDate: "invalid-due-date" },
       });
     }
     for (const agreedPrice of ["-5", "12.345", "free"]) {
       expect(await refused({ agreedPrice })).toEqual({
         ok: false,
-        error: "invalid-price",
+        fieldErrors: { agreedPrice: "invalid-price" },
       });
     }
+    expect(Object.values(await getBoard(ctx)).flat()).toEqual([]);
   });
 });
 
@@ -503,17 +510,19 @@ describe("a project's details", () => {
         ...details({ name: "Scarf", ...changes }),
       });
 
-    expect(await edit({ name: "" })).toEqual({
+    expect(
+      await edit({ name: "", dueDate: "15.01.2027", agreedPrice: "-1" }),
+    ).toEqual({
       ok: false,
-      error: "name-required",
+      fieldErrors: {
+        name: "name-required",
+        dueDate: "invalid-due-date",
+        agreedPrice: "invalid-price",
+      },
     });
     expect(await edit({ dueDate: "15.01.2027" })).toEqual({
       ok: false,
-      error: "invalid-due-date",
-    });
-    expect(await edit({ agreedPrice: "-1" })).toEqual({
-      ok: false,
-      error: "invalid-price",
+      fieldErrors: { dueDate: "invalid-due-date" },
     });
     expect((await getProject(ctx, id))?.name).toBe("Scarf");
   });

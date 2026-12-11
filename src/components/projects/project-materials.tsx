@@ -8,6 +8,11 @@ import {
   saveMaterialAction,
   type FormState,
 } from "@/app/[locale]/(app)/projects/actions";
+import { LabeledInput } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -18,7 +23,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   NativeSelect,
@@ -42,7 +46,8 @@ const initialState: FormState = { error: null };
 
 /**
  * `action` as a form's action state, calling `onSettled` with what it
- * returned once it goes through (not when it's refused).
+ * returned once it goes through (not when it's refused, as a whole or
+ * input by input).
  */
 function useSettledAction(
   action: (previous: FormState, form: FormData) => Promise<FormState>,
@@ -50,7 +55,7 @@ function useSettledAction(
 ) {
   return useActionState(async (previous: FormState, form: FormData) => {
     const next = await action(previous, form);
-    if (!next.error) onSettled(next);
+    if (!next.error && !next.fieldErrors) onSettled(next);
     return next;
   }, initialState);
 }
@@ -355,6 +360,7 @@ function MaterialForm({
 }) {
   const t = useTranslations("Projects.materials");
   const tInventory = useTranslations("Inventory");
+  const tError = useTranslations("Projects.errors");
   const locale = useLocale();
   const material = "material" in target ? target.material : undefined;
   const choices = choicesFor(inUse, material);
@@ -368,7 +374,9 @@ function MaterialForm({
     saveMaterialAction,
     (saved) => onDone(saved.shortfalls),
   );
-  const ids = { variant: useId(), quantity: useId() };
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(state.fieldErrors, tError);
+  const variantSelectId = useId();
   const chosen = choices.find((choice) => choice.id === variantId);
 
   function choose(id: string) {
@@ -382,6 +390,7 @@ function MaterialForm({
 
   return (
     <form
+      ref={formRef}
       // Sent from onSubmit, not `action`: a form action resets the form,
       // which would clear what was typed when the save is refused.
       onSubmit={(event) => {
@@ -401,10 +410,10 @@ function MaterialForm({
         />
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={ids.variant}>{t("supply")}</Label>
+        <Label htmlFor={variantSelectId}>{t("supply")}</Label>
         {choices.length ? (
           <NativeSelect
-            id={ids.variant}
+            id={variantSelectId}
             name="variantId"
             value={variantId}
             required={!material?.slot}
@@ -450,33 +459,29 @@ function MaterialForm({
         )}
       </div>
       {(variantId || !material?.slot) && (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={ids.quantity}>
-            {chosen
+        <LabeledInput
+          label={
+            chosen
               ? t("quantityIn", {
                   unit: tInventory(
                     `unitNames.${chosen.unit}`,
                   ).toLocaleLowerCase(locale),
                 })
-              : t("quantity")}
-          </Label>
-          <Input
-            id={ids.quantity}
-            name="quantity"
-            inputMode="decimal"
-            required
-            value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-            aria-describedby={`${ids.quantity}-hint`}
-            className="h-10"
-          />
-          <p
-            id={`${ids.quantity}-hint`}
-            className="text-xs text-muted-foreground"
-          >
-            {t("quantityHint")}
-          </p>
-        </div>
+              : t("quantity")
+          }
+          hint={t("quantityHint")}
+          name="quantity"
+          // In the chosen variant's unit, once one is.
+          number={{
+            marker: chosen
+              ? tInventory(`unitMarkers.${chosen.unit}`)
+              : undefined,
+          }}
+          required
+          value={quantity}
+          onChange={(event) => setQuantity(event.target.value)}
+          error={errors.quantity}
+        />
       )}
       <ProjectFormError code={state.error} />
       <div className="flex justify-end gap-2">

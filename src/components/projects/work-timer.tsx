@@ -20,6 +20,11 @@ import {
 } from "@/app/[locale]/(app)/projects/actions";
 import type { ProjectError } from "@/app/[locale]/(app)/projects/errors";
 import { useNow, useTimeZone } from "@/components/app/use-now";
+import { CheckedInput } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -30,7 +35,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   clock,
@@ -227,7 +231,8 @@ type SessionTarget = { add: string } | { edit: WorkSession };
 
 /**
  * A button opening a form that adds a work session to a project, or edits
- * or deletes one. It closes once saved.
+ * or deletes one. It closes once saved, and stays open when refused, each
+ * refused time marked.
  */
 function SessionDialog({
   target,
@@ -288,6 +293,7 @@ function SessionForm({
   onDone: () => void;
 }) {
   const t = useTranslations("Projects.timer");
+  const tError = useTranslations("Projects.errors");
   const editing = "edit" in target ? target.edit : undefined;
   const stillRunning = editing?.endedAt === null;
   const [state, action, pending] = useActionState(
@@ -295,11 +301,13 @@ function SessionForm({
       const next = await (
         editing ? updateWorkSessionAction : addWorkSessionAction
       )(previous, form);
-      if (!next.error) onDone();
+      if (!next.error && !next.fieldErrors) onDone();
       return next;
     },
     initialState,
   );
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(state.fieldErrors, tError);
   const ids = { startedAt: useId(), endedAt: useId(), endedHint: useId() };
   // A session added by hand starts as the hour up to now.
   const [defaults] = useState(() => {
@@ -319,6 +327,7 @@ function SessionForm({
   return (
     <>
       <form
+        ref={formRef}
         // Sent from onSubmit, not `action`: a form action resets the form,
         // which would clear what was typed when the save is refused.
         onSubmit={(event) => {
@@ -341,26 +350,26 @@ function SessionForm({
       >
         <div className="flex flex-col gap-2">
           <Label htmlFor={ids.startedAt}>{t("startedAt")}</Label>
-          <Input
+          <CheckedInput
             id={ids.startedAt}
             name="startedAt"
             type="datetime-local"
             required
             defaultValue={defaults.startedAt}
-            className="h-10"
+            error={errors.startedAt}
           />
         </div>
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={ids.endedAt}>{t("endedAt")}</Label>
-          <Input
+          <CheckedInput
             id={ids.endedAt}
             name="endedAt"
             type="datetime-local"
             required={!stillRunning}
             defaultValue={defaults.endedAt}
             aria-describedby={stillRunning ? ids.endedHint : undefined}
-            className="h-10"
+            error={errors.endedAt}
           />
           {stillRunning && (
             <p id={ids.endedHint} className="text-sm text-muted-foreground">
