@@ -157,13 +157,17 @@ type OtherInput = Pick<StockChangeInput, "date" | "note" | "typedIn"> & {
   amount: string;
 };
 
-type OtherError = "invalid-amount" | "invalid-date";
+/**
+ * Refusals of an other expense or income's inputs, keyed by input: `amount`
+ * and `date`.
+ */
+type OtherInputError = "invalid-amount" | "invalid-date";
 
 /** Records money paid for anything but stock, e.g. shipping or a market fee. */
 export function recordOtherExpense(
   ctx: WorkspaceContext,
   input: OtherInput,
-): Promise<Result<{ id: string }, OtherError>> {
+): Promise<Result<{ id: string }, never, OtherInputError>> {
   return recordOther(ctx, "other_expense", input);
 }
 
@@ -171,7 +175,7 @@ export function recordOtherExpense(
 export function recordOtherIncome(
   ctx: WorkspaceContext,
   input: OtherInput,
-): Promise<Result<{ id: string }, OtherError>> {
+): Promise<Result<{ id: string }, never, OtherInputError>> {
   return recordOther(ctx, "other_income", input);
 }
 
@@ -179,7 +183,7 @@ async function recordOther(
   ctx: WorkspaceContext,
   type: OtherType,
   input: OtherInput,
-): Promise<Result<{ id: string }, OtherError>> {
+): Promise<Result<{ id: string }, never, OtherInputError>> {
   const values = await validateOther(ctx, input);
   if (!values.ok) return values;
   const [transaction] = await ctx.db
@@ -190,25 +194,32 @@ async function recordOther(
 }
 
 /**
- * The columns an other expense or income stores, checked. (Refused with
- * one error: its form doesn't mark inputs yet.)
+ * The columns an other expense or income stores, checked: every wrong
+ * input is refused at once.
  */
 async function validateOther(
   ctx: WorkspaceContext,
   input: OtherInput,
 ): Promise<
-  Result<{ amount: number; date: string; note: string | null }, OtherError>
+  Result<
+    { amount: number; date: string; note: string | null },
+    never,
+    OtherInputError
+  >
 > {
+  const fieldErrors: FieldErrors<OtherInputError> = {};
   const { currency } = await getWorkspace(ctx);
   const amount = parseMoney(
     input.amount,
     minorUnitDigits(currency),
     input.typedIn,
   );
-  if (!amount) return err("invalid-amount");
+  if (!amount) fieldErrors.amount = "invalid-amount";
   const dated = validateDated(input);
-  if (!dated) return err("invalid-date");
-  return ok({ amount, ...dated });
+  if (!dated) fieldErrors.date = "invalid-date";
+  const refused = refuseFields(fieldErrors);
+  if (refused) return refused;
+  return ok({ amount: amount!, ...dated! });
 }
 
 async function recordStockChange(
@@ -260,7 +271,11 @@ export async function updateTransaction(
   ctx: WorkspaceContext,
   input: TransactionEdit,
 ): Promise<
-  Result<undefined, OtherError | "not-found" | "from-project", StockChangeError>
+  Result<
+    undefined,
+    "not-found" | "from-project",
+    OtherInputError | StockChangeError
+  >
 > {
   if (!isId(input.id)) return err("not-found");
   const [transaction] = await ctx.db

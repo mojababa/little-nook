@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { refusal, type Refusable } from "@/lib/sent-values";
+import { inputsRefusal, type Refusable } from "@/lib/sent-values";
 import {
   archiveCategory,
   createCategory,
@@ -112,10 +112,7 @@ function refused(
   result: { error?: InventoryError; fieldErrors?: FieldErrors<InventoryError> },
   form: FormData,
 ): FormState {
-  return {
-    ...refusal(result.error ?? null, form),
-    ...(result.fieldErrors && { fieldErrors: result.fieldErrors }),
-  };
+  return inputsRefusal(result, form);
 }
 
 function failed(

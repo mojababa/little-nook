@@ -46,17 +46,3 @@ export function refuseFields<F extends string, E extends string = never>(
       : { ok: false, error, fieldErrors }
   ) as Result<never, E, F>;
 }
-
-/**
- * A refusal as one error, for a form that shows one: its own error, or else
- * the first of its field errors.
- */
-export function oneError<E extends string, F extends string>(refusal: {
-  error?: E;
-  fieldErrors?: FieldErrors<F>;
-}): E | F {
-  const error =
-    refusal.error ?? Object.values(refusal.fieldErrors ?? {}).find(Boolean);
-  if (!error) throw new Error("A refusal without an error.");
-  return error;
-}

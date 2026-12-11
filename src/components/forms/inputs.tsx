@@ -1,22 +1,23 @@
 "use client";
 
 import { cn } from "cn";
-import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useRef } from "react";
+import { useLocale } from "next-intl";
+import { useId } from "react";
 
-import type { InventoryError } from "@/app/[locale]/(app)/inventory/errors";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { minorUnitDigits, type Currency } from "@/lib/currencies";
 import { editableNumber } from "@/lib/money";
 
-// The inputs of the inventory forms. Once the server refuses what was typed
-// in one, it is marked invalid (the outline), with the message right under
-// it, which assistive technology reads as its description.
+// The inputs of forms whose inputs the server checks one by one. Once it
+// refuses what was typed in one, it is marked invalid (the outline), with
+// the message right under it, which assistive technology reads as its
+// description.
 
 type CheckedInputProps = Omit<React.ComponentProps<typeof Input>, "id"> & {
   id?: string;
-  /** Why the server refused what was sent in it, if it did. */
-  error?: InventoryError;
+  /** Why the server refused what was sent in it, if it did: the message. */
+  error?: string;
   /** Shown at its right, e.g. a unit. Hidden from assistive technology. */
   marker?: string;
   /** Of the box holding the input and its message: the input fills it. */
@@ -33,7 +34,6 @@ export function CheckedInput({
   "aria-describedby": describedBy,
   ...input
 }: CheckedInputProps) {
-  const t = useTranslations("Inventory.errors");
   const ownId = useId();
   const inputId = id ?? ownId;
   const errorId = `${inputId}-error`;
@@ -68,7 +68,7 @@ export function CheckedInput({
       </div>
       {error && (
         <p id={errorId} className="text-xs text-destructive">
-          {t(error)}
+          {error}
         </p>
       )}
     </div>
@@ -83,7 +83,22 @@ export type NumberHints = {
   example?: number;
   /** The decimals the example is written with. */
   exampleDigits?: number;
+  /** "numeric" for whole numbers: a keyboard without a decimal mark. */
+  inputMode?: "decimal" | "numeric";
 };
+
+/**
+ * The hints of an input taking an amount of `currency`: marked with the
+ * currency, or `marker`, with an example written as amounts of it are:
+ * 12.50, or 1250 in a currency without cents.
+ */
+export function moneyHints(
+  currency: Currency,
+  marker: string = currency,
+): NumberHints {
+  const digits = minorUnitDigits(currency);
+  return { marker, example: digits ? 12.5 : 1250, exampleDigits: digits };
+}
 
 /**
  * An input that takes a number, typed as the user writes numbers. A text
@@ -94,12 +109,13 @@ export function NumberInput({
   marker = "123",
   example = 3.5,
   exampleDigits = 1,
+  inputMode = "decimal",
   ...input
-}: CheckedInputProps & NumberHints) {
+}: Omit<CheckedInputProps, "inputMode"> & NumberHints) {
   const locale = useLocale();
   return (
     <CheckedInput
-      inputMode="decimal"
+      inputMode={inputMode}
       autoComplete="off"
       marker={marker}
       placeholder={editableNumber(example, locale, {
@@ -121,7 +137,7 @@ export function LabeledInput({
   number,
   className,
   ...input
-}: Omit<CheckedInputProps, "marker"> & {
+}: Omit<CheckedInputProps, "marker" | "inputMode"> & {
   label: string;
   hint?: string;
   name: string;
@@ -152,23 +168,4 @@ export function LabeledInput({
       )}
     </div>
   );
-}
-
-/**
- * A ref for a form that moves focus to its first invalid input once the
- * server refused some of its inputs (`state`): the first one to fix.
- */
-export function useFocusOnRefusedInput(state: {
-  fieldErrors?: Partial<Record<string, string>>;
-}) {
-  const form = useRef<HTMLFormElement>(null);
-  // Effects run again when a page kept hidden is shown: a refusal moves
-  // focus once.
-  const focused = useRef<object | null>(null);
-  useEffect(() => {
-    if (!state.fieldErrors || focused.current === state) return;
-    focused.current = state;
-    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [state]);
-  return form;
 }

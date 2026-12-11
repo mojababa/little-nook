@@ -1309,5 +1309,12 @@
       "noHourlyRate": "—",
       "perHour": "{amount}/h"
     }
+  },
+  "Forms": {
+    "markers": {
+      "hours": "h",
+      "perHour": "{currency}/h",
+      "percent": "%"
+    }
   }
 }

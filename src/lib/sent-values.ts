@@ -25,3 +25,18 @@ export function sentValues(form: FormData): SentValues {
 export function refusal<E>(error: E, form: FormData) {
   return { error, values: sentValues(form) };
 }
+
+/**
+ * A server action's refusal of `form` that may refuse inputs one by one:
+ * its error for the whole form (null for none) and, if any, the error of
+ * each refused input by the name it is sent under, with what it sent.
+ */
+export function inputsRefusal<E, F>(
+  refused: { error?: E; fieldErrors?: Partial<Record<string, F>> },
+  form: FormData,
+) {
+  return {
+    ...refusal(refused.error ?? null, form),
+    ...(refused.fieldErrors && { fieldErrors: refused.fieldErrors }),
+  };
+}

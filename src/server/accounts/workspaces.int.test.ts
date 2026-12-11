@@ -25,7 +25,10 @@ describe("renameWorkspace", () => {
 
     const result = await renameWorkspace(ctx, { name: "   " });
 
-    expect(result).toEqual({ ok: false, error: "name-required" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { name: "name-required" },
+    });
     expect(await getWorkspace(ctx)).toMatchObject({ name: "Cosy Corner" });
   });
 
@@ -225,16 +228,37 @@ describe("setWorkspacePricing", () => {
           materialsMarkup: "",
           typedIn: "en",
         }),
-      ).toEqual({ ok: false, error: "invalid-hourly-rate" });
+      ).toEqual({
+        ok: false,
+        fieldErrors: { hourlyRate: "invalid-hourly-rate" },
+      });
     }
     for (const materialsMarkup of ["-5", "10%", "12.345", "10000"]) {
       expect(
         await setWorkspacePricing(ctx, { hourlyRate: "", materialsMarkup }),
-      ).toEqual({ ok: false, error: "invalid-markup" });
+      ).toEqual({
+        ok: false,
+        fieldErrors: { materialsMarkup: "invalid-markup" },
+      });
     }
     expect(await getWorkspace(ctx)).toMatchObject({
       hourlyRate: 1500,
       materialsMarkup: 25,
+    });
+  });
+
+  test("refuses a wrong rate and markup together", async ({ ctx }) => {
+    expect(
+      await setWorkspacePricing(ctx, {
+        hourlyRate: "fifteen",
+        materialsMarkup: "-5",
+      }),
+    ).toEqual({
+      ok: false,
+      fieldErrors: {
+        hourlyRate: "invalid-hourly-rate",
+        materialsMarkup: "invalid-markup",
+      },
     });
   });
 
@@ -258,7 +282,10 @@ describe("setWorkspacePricing", () => {
         hourlyRate: "1.5",
         materialsMarkup: "",
       }),
-    ).toEqual({ ok: false, error: "invalid-hourly-rate" });
+    ).toEqual({
+      ok: false,
+      fieldErrors: { hourlyRate: "invalid-hourly-rate" },
+    });
     await setWorkspacePricing(yen, { hourlyRate: "1500", materialsMarkup: "" });
     expect(await getWorkspace(yen)).toMatchObject({ hourlyRate: 1500 });
   });

@@ -15,7 +15,11 @@ import type { SettingsError } from "@/app/[locale]/(app)/settings/errors";
 import { uploadFile } from "@/components/app/file-uploads";
 import { StoredImage } from "@/components/app/stored-image";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { Field } from "@/components/auth/form-parts";
+import { LabeledInput } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { acceptedTypes, fileLimits } from "@/lib/files";
 
@@ -50,16 +54,27 @@ export function ProfileSection({
   );
 
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(
+    state.fieldErrors,
+    useTranslations("AppPages.settings.errors"),
+  );
 
   return (
     <SettingsSection title={t("title")}>
       <AvatarEditor name={name} avatarId={avatarId} />
-      <form key={sent.key} action={rename} className="flex flex-col gap-3">
-        <Field
+      <form
+        key={sent.key}
+        ref={formRef}
+        action={rename}
+        className="flex flex-col gap-3"
+      >
+        <LabeledInput
           label={t("name")}
           name="name"
           defaultValue={sent.value("name") ?? name}
           autoComplete="name"
+          error={errors.name}
           required
         />
         <SettingsFormError code={state.error} />

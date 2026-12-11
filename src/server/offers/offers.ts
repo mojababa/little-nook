@@ -13,7 +13,13 @@ import {
 } from "@/server/files/files";
 import { deleteUnlessInHistory } from "@/server/history";
 import { isId } from "@/server/inventory/values";
-import { err, ok, type Result } from "@/server/result";
+import {
+  err,
+  ok,
+  refuseFields,
+  type FieldErrors,
+  type Result,
+} from "@/server/result";
 
 // Offers: the catalogue of what the maker sells. A project linked to an
 // offer is a piece of it; its Done pieces are its finished stock.
@@ -37,12 +43,9 @@ export type OfferInput = {
   typedIn?: Locale;
 };
 
-export type OfferDetailsError =
-  | "name-required"
-  | "invalid-price"
-  | "invalid-hourly-rate"
-  | "invalid-hours"
-  | "pattern-not-found";
+/** Refusals of the inputs an offer's details are typed into, keyed by input. */
+export type OfferInputError =
+  "name-required" | "invalid-price" | "invalid-hourly-rate" | "invalid-hours";
 
 export type OfferPhoto = {
   /** The stored file's id. */
@@ -92,60 +95,79 @@ type ValidOffer = {
 };
 
 /**
- * `input` checked. Its pattern has to be one of the workspace's, and not
- * archived unless it is already `current`'s.
+ * `input` checked: every wrong input is refused at once. Its pattern has to
+ * be one of the workspace's, and not archived unless it is already
+ * `current`'s.
  */
 async function validateOffer(
   ctx: WorkspaceContext,
   input: OfferInput,
   current?: { patternId: string | null },
-): Promise<Result<ValidOffer, OfferDetailsError>> {
+): Promise<Result<ValidOffer, "pattern-not-found", OfferInputError>> {
+  const fieldErrors: FieldErrors<OfferInputError> = {};
   const name = input.name.trim();
-  if (!name) return err("name-required");
+  if (!name) fieldErrors.name = "name-required";
+  const estimatedHours = input.estimatedHours.trim()
+    ? parseHours(input.estimatedHours, input.typedIn)
+    : null;
+  if (estimatedHours === undefined) {
+    fieldErrors.estimatedHours = "invalid-hours";
+  }
   const { currency } = await getWorkspace(ctx);
   /** The amount typed in `typed`: null when blank, undefined when invalid. */
   const money = (typed: string) =>
     typed.trim()
       ? parseMoney(typed, minorUnitDigits(currency), input.typedIn)
       : null;
-  const listedPrice = money(input.listedPrice);
-  if (listedPrice === undefined) return err("invalid-price");
   const hourlyRate = money(input.hourlyRate);
-  if (hourlyRate === undefined) return err("invalid-hourly-rate");
-  const estimatedHours = input.estimatedHours.trim()
-    ? parseHours(input.estimatedHours, input.typedIn)
-    : null;
-  if (estimatedHours === undefined) return err("invalid-hours");
+  if (hourlyRate === undefined) fieldErrors.hourlyRate = "invalid-hourly-rate";
+  const listedPrice = money(input.listedPrice);
+  if (listedPrice === undefined) fieldErrors.listedPrice = "invalid-price";
   const patternId = input.patternId.trim() || null;
-  if (patternId !== null && patternId !== current?.patternId) {
-    if (!isId(patternId)) return err("pattern-not-found");
-    const [pattern] = await ctx.db
-      .select({ archivedAt: patterns.archivedAt })
-      .from(patterns)
-      .where(
-        and(
-          eq(patterns.id, patternId),
-          eq(patterns.workspaceId, ctx.workspaceId),
-        ),
-      );
-    if (!pattern || pattern.archivedAt) return err("pattern-not-found");
-  }
+  const refused = refuseFields(
+    fieldErrors,
+    patternId !== null && patternId !== current?.patternId
+      ? await unchoosablePattern(ctx, patternId)
+      : undefined,
+  );
+  if (refused) return refused;
   return ok({
     name,
     // Kept as typed but for blank lines around it.
     description: input.description.replace(/^\s*\n|\s+$/g, ""),
     patternId,
-    listedPrice,
-    hourlyRate,
-    estimatedHours,
+    listedPrice: listedPrice!,
+    hourlyRate: hourlyRate!,
+    estimatedHours: estimatedHours!,
   });
+}
+
+/**
+ * Why the pattern `patternId` can't be newly chosen for an offer, if it
+ * can't: it isn't one of the workspace's, or it is archived.
+ */
+async function unchoosablePattern(
+  ctx: WorkspaceContext,
+  patternId: string,
+): Promise<"pattern-not-found" | undefined> {
+  if (!isId(patternId)) return "pattern-not-found";
+  const [pattern] = await ctx.db
+    .select({ archivedAt: patterns.archivedAt })
+    .from(patterns)
+    .where(
+      and(
+        eq(patterns.id, patternId),
+        eq(patterns.workspaceId, ctx.workspaceId),
+      ),
+    );
+  return !pattern || pattern.archivedAt ? "pattern-not-found" : undefined;
 }
 
 /** Adds an offer to the workspace's catalogue. */
 export async function createOffer(
   ctx: WorkspaceContext,
   input: OfferInput,
-): Promise<Result<{ id: string }, OfferDetailsError>> {
+): Promise<Result<{ id: string }, "pattern-not-found", OfferInputError>> {
   const valid = await validateOffer(ctx, input);
   if (!valid.ok) return valid;
   const [offer] = await ctx.db
@@ -256,7 +278,9 @@ export async function getOffer(
 export async function updateOffer(
   ctx: WorkspaceContext,
   input: OfferInput & { id: string },
-): Promise<Result<undefined, OfferDetailsError | "not-found">> {
+): Promise<
+  Result<undefined, "pattern-not-found" | "not-found", OfferInputError>
+> {
   if (!isId(input.id)) return err("not-found");
   const [current] = await ctx.db
     .select({ patternId: offers.patternId })

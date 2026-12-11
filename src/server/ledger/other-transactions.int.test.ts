@@ -63,7 +63,10 @@ describe("recordOtherIncome", () => {
       date: "2026-11-03",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-amount" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { amount: "invalid-amount" },
+    });
     expect(await listTransactions(workspace)).toEqual([]);
   });
 
@@ -73,7 +76,10 @@ describe("recordOtherIncome", () => {
       date: "2026-02-30",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-date" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { date: "invalid-date" },
+    });
   });
 
   test("refuses a Serbian thousands separator rather than read a decimal", async ({
@@ -85,7 +91,23 @@ describe("recordOtherIncome", () => {
       typedIn: "sr-Latn",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-amount" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { amount: "invalid-amount" },
+    });
+  });
+
+  test("refuses a wrong amount and date together", async ({ ctx }) => {
+    const result = await recordOtherIncome(ctx, {
+      amount: "five",
+      date: "",
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { amount: "invalid-amount", date: "invalid-date" },
+    });
+    expect(await listTransactions(ctx)).toEqual([]);
   });
 });
 
@@ -116,16 +138,19 @@ describe("updateTransaction of an other expense or income", () => {
     ]);
   });
 
-  test("checks the new amount as when recording", async ({ ctx }) => {
+  test("checks the new amount and date as when recording", async ({ ctx }) => {
     const id = await income(ctx, "2026-11-03", "5.00");
 
     const result = await updateTransaction(ctx, {
       id,
       amount: "0",
-      date: "2026-11-03",
+      date: "2026-13-01",
     });
 
-    expect(result).toEqual({ ok: false, error: "invalid-amount" });
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { amount: "invalid-amount", date: "invalid-date" },
+    });
     const [listed] = await listTransactions(ctx);
     expect(listed.amount).toBe(500);
   });

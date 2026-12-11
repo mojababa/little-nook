@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 
-import { refusal, type Refusable } from "@/lib/sent-values";
+import { inputsRefusal, refusal, type Refusable } from "@/lib/sent-values";
 import { isOther } from "@/lib/transaction-types";
 import {
   deleteTransaction,
@@ -10,18 +10,22 @@ import {
   recordOtherIncome,
   updateTransaction,
 } from "@/server/ledger/transactions";
-import { oneError } from "@/server/result";
+import type { FieldErrors } from "@/server/result";
 import { requireUser, requireWorkspaceContext } from "@/server/session";
 
 import type { FinancesError } from "./errors";
 
 // The finances' server actions: each checks the session, calls the ledger
-// and reports its refusal, if any, as an error code the form shows
-// (messages in `Finances.errors`). Every action is reachable by a direct
-// POST, so nothing here trusts the form beyond what the ledger checks.
+// and reports its refusal, if any, as error codes the form shows (messages
+// in `Finances.errors`): one for the whole form, and one for each refused
+// input, keyed by the name it is sent under. Every action is reachable by
+// a direct POST, so nothing here trusts the form beyond what the ledger
+// checks.
 
 export type FormState = Refusable & {
   error: FinancesError | null;
+  /** Why each refused input was refused, by the name it is sent under. */
+  fieldErrors?: FieldErrors<FinancesError>;
   saved?: boolean;
 };
 
@@ -52,7 +56,7 @@ export async function recordOtherAction(
     type === "other_income"
       ? await recordOtherIncome(ctx, input)
       : await recordOtherExpense(ctx, input);
-  if (!result.ok) return refusal(result.error, form);
+  if (!result.ok) return inputsRefusal(result, form);
   refresh();
   return { error: null, saved: true };
 }
@@ -67,8 +71,7 @@ export async function updateOtherAction(
     id: text(form, "id"),
     ...(await otherInput(form)),
   });
-  // A stock change, only sent here by hand, refuses its inputs one by one.
-  if (!result.ok) return refusal(oneError(result), form);
+  if (!result.ok) return inputsRefusal(result, form);
   refresh();
   return { error: null, saved: true };
 }

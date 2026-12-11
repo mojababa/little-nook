@@ -10,7 +10,12 @@ import {
   type FormState,
 } from "@/app/[locale]/(app)/settings/actions";
 import { useSentValues } from "@/components/app/use-sent-values";
-import { CurrencyField, Field } from "@/components/auth/form-parts";
+import { CurrencyField } from "@/components/auth/form-parts";
+import { LabeledInput, moneyHints } from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import { isCurrency, minorUnitDigits, type Currency } from "@/lib/currencies";
 import { editableNumber, fromMinorUnits } from "@/lib/money";
@@ -45,6 +50,7 @@ export function WorkspaceSection({
   materialsMarkup: number;
 }) {
   const t = useTranslations("AppPages.settings.workspace");
+  const tError = useTranslations("AppPages.settings.errors");
   const [renameState, rename, renaming] = useActionState(
     renameWorkspaceAction,
     initialState,
@@ -54,6 +60,8 @@ export function WorkspaceSection({
     initialState,
   );
   const renameSent = useSentValues(renameState);
+  const renameRef = useFocusOnRefusedInput(renameState);
+  const renameErrors = inputMessages(renameState.fieldErrors, tError);
   const currencySent = useSentValues(currencyState);
   const chosenCurrency = currencySent.value("currency");
 
@@ -61,13 +69,15 @@ export function WorkspaceSection({
     <SettingsSection title={t("title")}>
       <form
         key={renameSent.key}
+        ref={renameRef}
         action={rename}
         className="flex flex-col gap-3"
       >
-        <Field
+        <LabeledInput
           label={t("name")}
           name="name"
           defaultValue={renameSent.value("name") ?? name}
+          error={renameErrors.name}
           required
         />
         <SettingsFormError code={renameState.error} />
@@ -132,12 +142,18 @@ function PricingForm({
   materialsMarkup: number;
 }) {
   const t = useTranslations("AppPages.settings.workspace");
+  const tMarker = useTranslations("Forms.markers");
   const locale = useLocale();
   const [state, save, saving] = useActionState(
     setWorkspacePricingAction,
     initialState,
   );
   const sent = useSentValues(state);
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(
+    state.fieldErrors,
+    useTranslations("AppPages.settings.errors"),
+  );
   // Refused, it starts from what was sent.
   const [values, setValues] = useState(() => ({
     hourlyRate:
@@ -160,6 +176,7 @@ function PricingForm({
   return (
     <form
       key={sent.key}
+      ref={formRef}
       action={save}
       className="flex flex-col gap-3 border-t pt-4"
     >
@@ -167,23 +184,23 @@ function PricingForm({
         <h3 className="font-medium">{t("pricingTitle")}</h3>
         <p className="text-sm text-muted-foreground">{t("pricingHint")}</p>
       </div>
-      <Field
+      <LabeledInput
         label={t("hourlyRate", { currency })}
         hint={t("hourlyRateHint")}
         name="hourlyRate"
-        inputMode="decimal"
-        autoComplete="off"
+        number={moneyHints(currency, tMarker("perHour", { currency }))}
         value={values.hourlyRate}
         onChange={change("hourlyRate")}
+        error={errors.hourlyRate}
       />
-      <Field
+      <LabeledInput
         label={t("markup")}
         hint={t("markupHint")}
         name="materialsMarkup"
-        inputMode="decimal"
-        autoComplete="off"
+        number={{ marker: tMarker("percent"), example: 25, exampleDigits: 0 }}
         value={values.materialsMarkup}
         onChange={change("materialsMarkup")}
+        error={errors.materialsMarkup}
       />
       <SettingsFormError code={state.error} />
       {state.saved && <SettingsNoticeText>{t("saved")}</SettingsNoticeText>}

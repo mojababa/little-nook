@@ -9,6 +9,15 @@ import {
   updateOtherAction,
   type FormState,
 } from "@/app/[locale]/(app)/finances/actions";
+import {
+  CheckedInput,
+  moneyHints,
+  NumberInput,
+} from "@/components/forms/inputs";
+import {
+  inputMessages,
+  useFocusOnRefusedInput,
+} from "@/components/forms/refused-inputs";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -44,7 +53,7 @@ export type OtherDialogTarget = { record: OtherType } | { edit: EditableOther };
 
 /**
  * A button opening a form that records an other expense or income, or
- * edits or deletes a recorded one. It closes once saved.
+ * edits or deletes a recorded one. It closes once saved or deleted.
  */
 export function OtherTransactionDialog({
   target,
@@ -126,16 +135,22 @@ function OtherForm({
         previous,
         form,
       );
-      if (!next.error) onDone();
+      if (next.saved) onDone();
       return next;
     },
     initialState,
+  );
+  const formRef = useFocusOnRefusedInput(state);
+  const errors = inputMessages(
+    state.fieldErrors,
+    useTranslations("Finances.errors"),
   );
   const ids = { amount: useId(), date: useId(), note: useId() };
 
   return (
     <>
       <form
+        ref={formRef}
         // Sent from onSubmit, not `action`: a form action resets the form,
         // which would clear what was typed when the save is refused.
         onSubmit={(event) => {
@@ -153,26 +168,25 @@ function OtherForm({
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={ids.amount}>{t("amount", { currency })}</Label>
-          <Input
+          <NumberInput
             id={ids.amount}
             name="amount"
-            inputMode="decimal"
-            autoComplete="off"
+            {...moneyHints(currency)}
             required
             defaultValue={editing?.amount}
-            className="h-10"
+            error={errors.amount}
           />
         </div>
 
         <div className="flex flex-col gap-2">
           <Label htmlFor={ids.date}>{t("date")}</Label>
-          <Input
+          <CheckedInput
             id={ids.date}
             name="date"
             type="date"
             required
             defaultValue={editing?.date ?? today()}
-            className="h-10"
+            error={errors.date}
           />
         </div>
 
